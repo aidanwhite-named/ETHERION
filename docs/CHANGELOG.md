@@ -3,6 +3,22 @@
 버전마다 바뀐 것과 바뀐 파일을 적는다. 새 버전은 맨 위에 쓴다.
 맨 아래 `실행`·`v0.3`·`계정`·`덱`·`규칙`·`파일` 절은 v0.3 무렵의 설명을 그대로 남긴 것이라 지금과 다른 곳이 있다(예: 클래스는 v1.0에서 규칙에서 빠짐). 지금 상태는 `README.md`를 본다.
 
+## 셔플 소리 — 더 카드 섞는 소리로 (2026-11-28, 사용자)
+- **사용자**: 셔플하는 소리가 마음에 안 든다. 좀 더 카드가 셔플되는 소리였으면.
+- 예전 소리: 같은 간격(약 10ms)의 음높이 있는 '딱딱' 22개가 두 번 + 끝의 '탁탁'이 리플보다 10 dB 커서, 카드보다 태엽 · 노크처럼 들렸다.
+- 새 소리(`tools/sfx/synth2/common.py` `shuffle`, 0.96초): **리플**(왼손 · 오른손 묶음 21장씩이 고르지 않은 간격으로 번갈아 떨어짐 — 음높이 없는 짧은 종이 '칙' + 묶음에 닿는 중역, 뒤로 갈수록 촘촘하고 밝게) → **브리지**(56장이 여리고 촘촘하게 '스르륵', 음색은 내려감) → 가지런히 **'탁탁'**(리플보다 작게). 대역: 150~500 Hz 36 → 13% · 0.5~2 kHz 6 → 23% · 2~6 kHz 47 → 53%(뽑기 소리 `draw`와 같은 결).
+- 파일 `audio/sfx/shuffle.ogg · .mp3`, `js/feel.js` `SND_VER.shuffle`, `index.html`(feel.js 꼬리표 `-sh1`). 재생 시점(`shuffleDeckFx`)은 그대로.
+- 이 PC(윈도우)에서 효과음 도구 돌리기: ffmpeg는 winget `Gyan.FFmpeg.Essentials`, 실행은 `PYTHONUTF8=1 python tools/sfx/synth2/render2.py <폴더> <키>`(PYTHONUTF8 없이는 `dump_cards.js` 출력의 한글을 cp949로 읽다 멈춘다).
+
+## 대전 중 이모티콘 · 새 입장 배경 · 새 앱 아이콘 (2026-11-28, 사용자)
+- **사용자**: 이모티콘을 만들었으니 대전 중 채팅처럼 쓸 수 있게. 앱 아이콘도 새 그림으로. 입장 배경은 보낸 4K 그림으로.
+- **이모티콘**(`js/emote.js` · `css/emote.css` · `img/ui/emote/emote_01~12.webp`): 전장 툴바(규칙 단추 옆)의 이모티콘 단추 → 12칸 고르는 판 → 고르면 내 깃발에 그림 + 한마디(안녕! · 잘 부탁해 · 좋은 수! · ㅋㅋㅋ · 헉! · 생각 중… · 엉엉 · 화났어 · 미안 · 고마워 · 수고했어 · 졸려…)가 2.8초 뜬다. 다시 보내기까지 2.5초. 컴퓨터와의 대전에서도 뜬다(내 쪽만).
+  - 온라인: `Online.send({ t: "emote", i })` → 상대 `Online.recv` → `Emote.recv`(번호 0~11 정수만 · 1초에 하나). 판의 수가 아니라 줄(q) · 판 요약(sum)과 무관하다. 이모티콘을 모르는 옛 버전은 처음 보는 메시지를 판의 수로 읽어 "판이 어긋났습니다"를 띄우므로 hello · start에 `em: 1`을 실어 **서로 아는 때에만 보낸다**(`Online.foeEmote`) — 옛 앱 · 실행 파일과 붙으면 내 화면에만 뜬다.
+  - 그림: Gemini 4×3 시트(자홍 바탕) → `python tools/art/emote_slice.py <시트>`가 바탕을 빼고 256² 투명 WebP 12장으로. 프롬프트 `tools/art/prompts/title_icon.md` 3번, 원본 `tools/art/out/raw/ui/emote/`.
+  - 번역: 한마디 12개 + "이모티콘"을 `tools/i18n/extra.json`에 넣고 `build.js`(i18n 꼬리표 i4 → i5).
+- **입장 배경**(`img/title/title_art.jpg` 3840×2160 · 폰 `title_art_m.jpg` 1920×1080): 절대자 셋(왼쪽 거인 · 가운데 신 · 오른쪽 용)과 맨 위 빈 원의 실루엣(아르케), 오른쪽 지평선의 각진 실루엣(바깥의 것), 로고는 한가운데. 받은 원본은 Gemini 2752×1536 — 워터마크를 지우고 양옆 11px씩 잘라 16:9로, PC 판은 1.4배 키운 것이다. **폰 · 앱 타이틀도 같은 그림**(`TITLE_ART` 폰 쪽: `title_art_v2.jpg` → `title_art_m.jpg`, focus [.5, .52]). 부제 · 시작 단추를 조금 내렸다(19vh → 15vh, 로고 밑줄 별과 겹쳐서). 전장 · 덱 조정실의 옅은 배경도 같은 파일이라 함께 바뀐다.
+- **앱 아이콘**: 에테리온 문장 새 그림(Antigravity 3판) — `img/app/icon-512 · icon-192 · apple-touch-icon.png`, `desktop/icon.png · .ico · .icns`, 안드로이드 `ic_launcher.png` 다섯 밀도 · `ic_launcher_foreground.png`(배경 층은 그대로). 문장이 가운데 80% 원 안에 들게 90%로 줄여 얹었다(maskable). **APK · exe는 다시 만들어야 새 아이콘이 들어간다.**
+- 옛 그림은 `_backup_art/20261128-223958-title-icon/`. 파일 `js/emote.js` · `css/emote.css` · `js/game.js`(툴바 단추 · `UI_ICON.emote` · `onBoardClick`) · `js/online.js` · `js/screens.js` `TITLE_ART` · `css/title-art.css` · `index.html` · `tools/art/emote_slice.py`.
 ## 이미 코인을 정한 방어 유닛은 코인 창 없음 · 뇌전 박사 = 번개 거북 (2026-11-28, 사용자, 버전 미정)
 - **사용자**: 한 유닛이 여러 유닛을 상대할 때 코인은 한 번만 도니, 이미 코인을 굴린 유닛은 코인 창조차 안 나오게.
 - 고침: 방어 코인이 이 전투에서 이미 정해졌으면(`keptD`) 코인 창을 아예 띄우지 않는다 — 공격 쪽 코인은 굴린 결과 그대로 쓰고 다시 던지기 단계도 없다(`js/game.js` coinClash 첫머리). 처음 맞붙을 때는 전처럼 두 창.

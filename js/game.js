@@ -2644,6 +2644,7 @@ const UI_ICON = {
   log: '<path d="M5.5 4.5H18v13.2a2.3 2.3 0 01-2.3 2.3H6.8a2.3 2.3 0 01-2.3-2.3V16H14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18 4.5a2 2 0 012 2V8h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 8.5h6M8.5 11.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   rules: '<path d="M12 6.2C9.5 4.6 6.6 4.2 3.8 4.6v13.2c2.8-.4 5.7 0 8.2 1.6 2.5-1.6 5.4-2 8.2-1.6V4.6c-2.8-.4-5.7 0-8.2 1.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.4v12.8" stroke="currentColor" stroke-width="1.6"/>',
   flag: '<path d="M6 21V3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6.6 4.6c3-1.8 5.4 1.7 8.4 0 2.2-1.2 4-.7 4-.7v8.4s-1.8-.5-4 .7c-3 1.7-5.4-1.8-8.4 0z"/>',
+  emote: '<path d="M12 3.6c5 0 9 3.3 9 7.5s-4 7.5-9 7.5c-.9 0-1.8-.1-2.6-.3L5 20.6l.9-3.9C4.1 15.3 3 13.3 3 11.1c0-4.2 4-7.5 9-7.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="9.8" r="1.2"/><circle cx="15" cy="9.8" r="1.2"/><path d="M8.6 13c.9 1.2 2 1.8 3.4 1.8s2.5-.6 3.4-1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
   exit: '<path d="M10 4H5.5v16H10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 12h10M15.5 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   hourglass: '<path d="M6 3h12M6 21h12M7.5 3c0 5 9 5 9 9s-9 4-9 9M16.5 3c0 5-9 5-9 9s9 4 9 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.5 18.5h5l-2.5-2.2z"/>',
   shuffle: '<path d="M3 7h3.2c4.3 0 6.3 10 10.6 10H20M3 17h3.2c1.7 0 2.9-1.5 3.9-3.4M13.9 10.4C15 8.4 16.1 7 17.8 7H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.6 4.2 20.6 7l-3 2.8M17.6 14.2l3 2.8-3 2.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -3051,6 +3052,7 @@ function render() {
           <i class="tb-sep"></i>
           <button type="button" class="tb-btn${G.showLog ? " on" : ""}" data-act="log" aria-label="기록" data-tip="전투 기록">${uiIcon("log")}</button>
           <button type="button" class="tb-btn" data-act="rules" aria-label="규칙" data-tip="규칙">${uiIcon("rules")}</button>
+          ${typeof Emote !== "undefined" ? `<button type="button" class="tb-btn" data-act="emote" aria-label="이모티콘" data-tip="이모티콘">${uiIcon("emote")}</button>` : ""}<!-- 2026-11-28 대전 중 이모티콘(js/emote.js) -->
           ${typeof BGM !== "undefined" && BGM.tbHTML && !isPhone() ? `<i class="tb-sep"></i>${BGM.tbHTML()}` : ""}<!-- 2026-11-25 폰: 소리 단추 둘은 뺀다(설정 창에 있다) — 남은 단추를 키운다(css/mobile.css) -->
           <i class="tb-sep"></i>
           <button type="button" class="tb-btn tb-danger" data-act="surrender" aria-label="나가기" data-tip="나가기">${uiIcon("exit")}</button>
@@ -4545,6 +4547,7 @@ function onBoardClick(e) {
   if (act === "snd-music" && typeof BGM !== "undefined") { BGM.toggleMusic(); return; }   // v3.7.2 소리 단추 둘은 툴바 안에
   if (act === "snd-sfx" && typeof BGM !== "undefined") { BGM.toggleSfx(); return; }
   if (act === "rules") { showRules(); return; }
+  if (act === "emote") { Emote.toggle(t); return; }
   if (act === "surrender") { surrender(); return; }
   if (act === "log") {
     G.showLog = !G.showLog; Prefs.set("logOpen", G.showLog);

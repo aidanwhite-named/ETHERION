@@ -133,16 +133,28 @@ def _():
 
 @recipe("shuffle", peak_db=-3, max_len=1.0)
 def _():
-    m = M(1.2)   # 리플 셔플: 촤르르륵 + 가지런히 '탁탁'
-    for half in (0, 1):
-        t0 = 0.02 + half * 0.36
-        cnt = 22
+    m = M(1.2)   # 리플 셔플: 두 묶음이 엄지에서 풀려 번갈아 떨어지는 '차르르륵' → 브리지 '스르륵' → 가지런히 '탁탁'
+    # 2026-11-28 사용자: 더 카드 섞는 소리로 — 예전 것은 같은 간격의 '딱딱'(음높이 있는 knock) 두 줄에 끝의 '탁'이 10 dB 더 커서 태엽 소리 같았다.
+    # 카드 한 장 = 음높이 없는 아주 짧은 종이 '칙' + 묶음에 닿는 중역. 간격은 고르지 않게(두 손이 따로 푼다), 끝의 '탁'은 리플보다 작게.
+    def leaf(f, tau, body, body_db):
+        x = bp(noise(0.03), f * 0.5, f * 1.9) * env_ad(0.03, 0.0003, tau)
+        return norm(mixa(norm(x), (norm(bp(noise(0.03), body * 0.7, body * 1.6)) * env_ad(0.03, 0.0008, tau * 2.2), body_db)))
+    T = 0.34
+    for hand in (-1, 1):   # 왼손 · 오른손 묶음
+        cnt = 21
         for i in range(cnt):
-            u = i / cnt
-            m.add(card_flick(0.03, U(2000, 3400)), at=t0 + 0.26 * u ** 0.85, gain=-6 + 3 * u + U(-1.5, 0), pan=U(-0.4, 0.4))
-        m.add(card_slide(0.26, 1500, 4200), at=t0, gain=-12, width=1)
-    m.add(card_tap(260, 0.3), at=0.74, gain=-3)
-    m.add(card_tap(280, 0.2), at=0.84, gain=-6)
+            u = (i + U(0.05, 0.95)) / cnt
+            m.add(leaf(2000 * 1.6 ** u * U(0.8, 1.25), U(0.0015, 0.0035), 420 + 380 * u, -5),
+                  at=0.02 + T * u ** 0.75, gain=-5 + 5 * u + U(-3.5, 0), pan=hand * U(0.15, 0.4))
+    m.add(sweep(noise(T), (1800, 3800), 0.8) * ar(T, T * 0.6, curve=1.2), at=0.02, gain=-17, width=1)
+    B, b0 = 0.25, 0.43   # 브리지: 휜 카드가 한꺼번에 펴지며 내려앉는다 — 더 촘촘하고 여리게, 음색은 내려감
+    for i in range(56):
+        u = (i + U(0, 1)) / 56
+        m.add(leaf(3800 * 0.5 ** u * U(0.8, 1.25), U(0.0008, 0.0018), 600, -10),
+              at=b0 + B * u, gain=-12 + 6 * np.sin(np.pi * u ** 0.6) + U(-2.5, 0), pan=U(-0.3, 0.3))
+    m.add(card_slide(B, 3600, 1400), at=b0, gain=-11, width=1)
+    m.add(card_tap(250, 0.35), at=0.74, gain=-9)
+    m.add(card_tap(270, 0.2), at=0.83, gain=-13)
     return room(m, 0.2, 0.07)
 
 

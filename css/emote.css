@@ -1,0 +1,34 @@
+/* ETHERION — 대전 중 이모티콘 (2026-11-28, js/emote.js)
+   고르는 판(.em-pick)과 뜨는 그림(.em-pop)은 #game에 붙는다. 움직임은 투명도 · transform만(css/nopulse.css와 같은 까닭). */
+.em-pick { position: fixed; z-index: 60; display: grid; grid-template-columns: repeat(4, var(--em, 72px)); gap: 4px; padding: 8px; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(26, 25, 38, .97), rgba(12, 12, 19, .97)); border: 1px solid rgba(217, 180, 106, .45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 28px rgba(0, 0, 0, .6); animation: emPick .14s ease-out both; }
+.em-btn { appearance: none; border: 0; padding: 4px; width: var(--em, 72px); height: var(--em, 72px); border-radius: 9px; background: none; cursor: pointer; transition: background .12s, transform .12s; }
+.em-btn img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.em-btn:hover, .em-btn:focus-visible { background: rgba(217, 180, 106, .16); transform: scale(1.08); outline: none; }
+.em-pick.cool .em-btn { opacity: .35; pointer-events: none; }
+@keyframes emPick { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+
+.em-pop { position: fixed; z-index: 55; width: var(--em-pop, 132px); display: grid; justify-items: center; pointer-events: none; transform-origin: 50% 60%;
+  animation: emPop 2.8s cubic-bezier(.2, .9, .3, 1) both; }
+.em-pop img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
+.em-pop b { margin-top: -6px; padding: 3px 12px 4px; border-radius: 999px; white-space: nowrap; font: 700 15px/1.2 var(--serif, "Gowun Batang", serif); color: var(--gold-hi, #f6e2a8);
+  background: rgba(10, 10, 18, .88); border: 1px solid rgba(217, 180, 106, .5); }
+@keyframes emPop {
+  0% { opacity: 0; transform: scale(.3) rotate(-10deg); }
+  7% { opacity: 1; transform: scale(1.14) rotate(4deg); }
+  12% { transform: scale(.96) rotate(-2deg); }
+  17%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-14px) scale(.9); }
+}
+
+/* 폰 · 앱: 가운데 띠가 얇다 — 판 · 그림을 조금 작게 */
+html.mobile .em-pick { --em: 58px; padding: 6px; }
+html.mobile .em-pop { --em-pop: 96px; }
+html.mobile .em-pop b { font-size: 12.5px; padding: 2px 9px 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .em-pick { animation: none; }
+  .em-pop { animation: emFade 2.8s linear both; }
+  @keyframes emFade { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
+}

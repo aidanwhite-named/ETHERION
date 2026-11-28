@@ -199,9 +199,10 @@ function ringSVG() {
 /* v3.55.7 메뉴 배경은 세 존재 그림(scenes.md 2번) 한 장 — 검은 하늘 · 가운데 아래가 비어 메뉴 글자가 읽힌다. 원본 PNG는 tools/art/out/raw/ui/menu/titans_net.png.
    titans · titansM(투명 층)을 다시 주면 그림 위에 겹친다(v3.48.1 방식, 지금은 없음) */
 const MENU_ART = { src: "img/ui/menu/menu_bg.jpg?v=2", m: "img/ui/menu/menu_bg_m.jpg?v=2" };
-/* v3.55.3 폰 · 앱은 제미나이 v2 타이틀(1376×768, 로고가 아래 가운데 · 세 존재가 위). 해상도가 낮아 PC는 4K 그대로.
+/* 2026-11-28 새 타이틀 그림(절대자 셋 · 맨 위 빈 원의 실루엣 · 로고 한가운데) — PC 3840×2160, 폰 · 앱은 같은 그림의 1920×1080 판(title_art_m.jpg).
+   받은 원본은 Gemini 2752×1536(워터마크를 지운 것 tools/art/out/raw/ui/title/title_art_1128.png) — 양옆 11px씩 잘라 16:9로 맞추고 PC 판은 1.4배 키웠다. 예전 폰 전용 그림 title_art_v2.jpg(로고가 아래)는 쓰지 않는다.
    tall = 세로 화면에서 그림을 가로폭의 k배로 키우고 로고를 화면 높이 ly 자리에 둔다(css/title-art.css 와 같은 값을 --tk · --tly 로 넘긴다) */
-const TITLE_ART = document.documentElement.classList.contains("mobile") ? { src: "img/title/title_art_v2.jpg?v=1", w: 1376, h: 768, focus: [.5, .8], tall: { k: 2.36, ly: .4 } } : { src: "img/title/title_art.jpg?v=4k", w: 3840, h: 2160, focus: [.49, .5], tall: { k: 2.05, ly: .45 } };
+const TITLE_ART = document.documentElement.classList.contains("mobile") ? { src: "img/title/title_art_m.jpg?v=1128b", w: 1920, h: 1080, focus: [.5, .52], tall: { k: 2.05, ly: .45 } } : { src: "img/title/title_art.jpg?v=1128b", w: 3840, h: 2160, focus: [.5, .52], tall: { k: 2.05, ly: .45 } };
 function showTitle() {
   App.screen = "title"; Bg.set("title");
   if (TITLE_ART && typeof Titans !== "undefined") Titans.mode(0);   /* 그림이 덮으므로 3D 세 존재는 쉬게 한다 */

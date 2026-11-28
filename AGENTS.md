@@ -234,6 +234,11 @@
 - 사용자가 "로그를 봐 달라"고 하면 고른 폴더(예: `logs/`)의 `ETHERION_전투_*.txt`를 읽는다. 게임 버전을 올리면 `BLOG_VER`도 고친다.
 - 서버로 옮길 때 바꿀 곳은 `docs/SERVER_PLAN.md`.
 
+## 대전 중 이모티콘 (2026-11-28)
+- `js/emote.js`(`EMOTES` = 한마디 12개, 차례 = 그림 번호) · `css/emote.css` · 그림 `img/ui/emote/emote_NN.webp`. 고르는 판 · 뜨는 그림은 `#game`에 붙인다(`#board` 안은 `render()`가 갈아 끼운다).
+- **이모티콘을 더하거나 바꾸면**: 시트를 `python tools/art/emote_slice.py <시트>`로 자르고(4×3 · 자홍 바탕 — 칸 수가 바뀌면 그 파일의 `COLS` · `ROWS`), `EMOTES`와 `tools/i18n/extra.json`의 한마디를 같은 차례로 맞춘 뒤 `node tools/i18n/build.js`.
+- 온라인 메시지 `{ t: "emote", i }`는 판의 수가 아니다 — `Online.recv`가 줄(q)에 넣지 않고 바로 `Emote.recv`로 넘긴다. **판의 수가 아닌 새 메시지를 만들면 이처럼 hello · start에 표시를 실어 상대가 아는 때에만 보낸다**(`em: 1` → `Online.foeEmote`) — 모르는 버전은 처음 보는 메시지를 판의 수로 읽어 "판이 어긋났습니다"를 띄운다.
+
 ## 퀘스트 (v3.46, 화면 이름은 v3.47.1에 '모험 수첩' → '퀘스트')
 - 규칙 · 수치는 `js/quests.js`(게임과 서버 EXTRA가 같이 읽음): 일일 · 주간 퀘스트 `QUEST_DAILY` · `QUEST_WEEKLY`, 별 자리 · 등급 · 도감 `QUEST`, 업적 `ACHIEVEMENTS`, 칭호 `TITLES`(이름은 웅장하게 — 흔한 말(수집가 · 노장 따위) 대신, 칭호 id는 바꾸지 않는다). 새 퀘스트 · 업적은 한 줄씩. 화면은 `js/journal.js` · `css/journal.css`.
 - 진행은 서버가 확인한 판만 센다(`rewards.js` `_settle` → `Store.questMatch`, 로컬은 `screens.js` `onMatchEnd`). 판 밖의 일(강화 · 수레바퀴 · 순례 첫 승)은 quests.js 끝의 감싸기. 새로 셀 일을 만들면 `Store.questEvent`로 보낸다.

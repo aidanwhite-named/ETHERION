@@ -84,14 +84,14 @@ const Online = {
   /* guest: 코드로 방에 들어간다 */
   async join(code, deck) {
     this.reset(); this.role = "guest"; this.deck = deck; this.code = code;
-    if (this.local()) { this.openLocal(); this.send({ t: "hello", v: ONLINE_VER, sig: this.sig(), deck }); return; }
+    if (this.local()) { this.openLocal(); this.send({ t: "hello", v: ONLINE_VER, sig: this.sig(), deck, em: 1 }); return; }
     const Peer = await this.loadPeer();
     await new Promise((res, rej) => {
       const peer = new Peer({ debug: 0 }); this.peer = peer;
       let opened = false;
       peer.on("open", () => {
         const c = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: "json" });
-        this.bind(c, () => { opened = true; this.send({ t: "hello", v: ONLINE_VER, sig: this.sig(), deck }); res(); });
+        this.bind(c, () => { opened = true; this.send({ t: "hello", v: ONLINE_VER, sig: this.sig(), deck, em: 1 }); res(); });
         setTimeout(() => { if (!opened) rej(new Error("timeout")); }, 15000);
       });
       peer.on("error", e => { if (!opened) rej(e); else this.peerError(e); });
@@ -122,7 +122,7 @@ const Online = {
   send(m) { try { if (this.conn && this.conn.open !== false) this.conn.send(m); } catch (e) { console.warn("[online] send", e); } },
   reset() {
     this.close();
-    Object.assign(this, { role: null, code: "", foeDeck: null, foeName: "", q: [], waiters: [], wantAgain: false, foeAgain: false, sums: {}, warned: false, byeSeen: false, expect: null });
+    Object.assign(this, { role: null, code: "", foeDeck: null, foeName: "", q: [], waiters: [], wantAgain: false, foeAgain: false, sums: {}, warned: false, byeSeen: false, expect: null, foeEmote: false });
   },
   close() {
     const c = this.conn, p = this.peer; this.conn = null; this.peer = null;
@@ -149,6 +149,7 @@ const Online = {
         return;
       case "again": this.foeAgain = true; toast(`${this.foeName || "상대"}이(가) 한 번 더 하자고 합니다.`, "good"); this.tryAgain(); return;
       case "sum": return this.onSum(m);
+      case "emote": if (typeof Emote !== "undefined") Emote.recv(m); return;   // 2026-11-28 이모티콘: 판의 수가 아니라 줄(q)을 거치지 않는다
     }
     this.q.push(m);
     if (this.waiters.length) this.waiters.shift()(this.q.shift());
@@ -199,17 +200,18 @@ const Online = {
       setTimeout(() => { if (this.conn && !this.conn.local && !this.inMatch()) { const c = this.conn; this.conn = null; c.close(); } }, 400);
       return;
     }
-    this.foeDeck = m.deck;
+    this.foeDeck = m.deck; this.foeEmote = !!m.em;
     this.startNew();
   },
   startNew() {
     const seed = (Math.random() * 4294967296) >>> 0;
     const decks = [this.deck, this.foeDeck];
-    this.send({ t: "start", seed, decks, v: ONLINE_VER });
+    this.send({ t: "start", seed, decks, v: ONLINE_VER, em: 1 });
     this.begin(seed, decks);
   },
   onStart(m) {
     if (this.role !== "guest") return;
+    this.foeEmote = !!m.em;
     this.begin(m.seed, m.decks);
   },
   validDeck(d) { return d && typeof d === "object" && GROUPS[d.group] && d.cards && Object.keys(d.cards).every(id => CARDS[id]); },
