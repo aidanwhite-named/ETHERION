@@ -145,6 +145,38 @@ const AGREE = { terms: true, privacy: true, age14: true };
     L = await room(C, { a: "list" });
     ok(r.ok && L.rooms.length === 2 && L.rooms.every(x => x.n === 1) && (await room(B, { a: "list" })).mine === r.room.id, "한 사람은 한 방에만");
     ok(!fs.existsSync(DB) || fs.readFileSync(DB, "utf8").indexOf("새 방") < 0, "방은 db.json에 쓰지 않는다");
+    /* 2026-11-28 대전 중계 (server/relay.js) — 서버 모드의 대전 수는 서버가 건넨다 */
+    { const rl = (t, b) => post("/api/relay", b, t);
+      const o = await rl(A, { a: "open" });
+      ok(o.ok && /^[A-Z0-9]{5}$/.test(o.code) && o.key, "중계: 방장이 다섯 글자 번호를 받는다");
+      ok((await rl(C, { a: "join", code: "ZZZZZ" })).none === true || o.code === "ZZZZZ", "중계: 없는 번호");
+      const j = await rl(B, { a: "join", code: o.code.toLowerCase() });
+      ok(j.ok && j.key, "중계: 번호로 들어간다(소문자도)");
+      ok((await rl(C, { a: "join", code: o.code })).full === true, "중계: 둘째 사람은 가득 참");
+      const H = { code: o.code, key: o.key }, Gs = { code: o.code, key: j.key };
+      await rl(B, Object.assign({ a: "send", s: 1, m: { t: "hello", n: 1 } }, Gs));
+      await rl(B, Object.assign({ a: "send", s: 1, m: { t: "hello", n: 1 } }, Gs));   // 다시 보냄
+      await rl(B, Object.assign({ a: "send", s: 2, m: { t: "act", n: 2 } }, Gs));
+      let r = await rl(A, Object.assign({ a: "recv", n: 0 }, H));
+      ok(r.ok && r.ms.length === 2 && r.ms[0].m.t === "hello" && r.ms[1].m.t === "act" && !r.gone, "중계: 차례대로 · 다시 보낸 것은 한 번만");
+      const t0 = Date.now(), wait = rl(A, Object.assign({ a: "recv", n: 2 }, H));
+      await sleep(300); await rl(B, Object.assign({ a: "send", s: 3, m: { t: "ready" } }, Gs));
+      r = await wait;
+      ok(r.ms.length === 1 && r.ms[0].n === 3 && Date.now() - t0 < 5000, "중계: 기다리던 쪽이 바로 받는다(long-poll)");
+      ok(!(await rl(C, Object.assign({ a: "send", s: 9, m: { t: "x" } }, { code: o.code, key: "nope" }))).ok, "중계: 열쇠 없이는 보내지 못함");
+      await rl(A, Object.assign({ a: "send", s: 1, m: { t: "deny" } }, H));
+      await rl(A, Object.assign({ a: "kick" }, H));
+      r = await rl(B, Object.assign({ a: "recv", n: 0 }, Gs));
+      ok(r.ms.length === 1 && r.ms[0].m.t === "deny", "중계: 내보내져도 남은 메시지는 받는다");
+      r = await rl(B, Object.assign({ a: "recv", n: 1 }, Gs));
+      ok(r.gone === true, "중계: 내보내진 쪽은 끊김");
+      const j2 = await rl(C, { a: "join", code: o.code });
+      ok(j2.ok, "중계: 내보낸 뒤 다음 사람이 들어온다");
+      await rl(A, Object.assign({ a: "close" }, H));
+      r = await rl(C, { a: "recv", code: o.code, key: j2.key, n: 0 });
+      ok(r.gone === true, "중계: 방장이 닫으면 상대는 끊김");
+      ok((await post("/api/relay", { a: "open" })).status === 401, "중계: 로그인 없이는 401"); }
+
     ok(!(await room(A, { a: "nope" })).ok, "모르는 요청 거절");
     ok(!/Error|놓친 오류/.test(out), "서버 오류 기록 없음");
   } catch (e) { fail++; console.log("  ✗ 시험이 멈춤:", e); }

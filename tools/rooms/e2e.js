@@ -1,18 +1,18 @@
 /* 온라인 대전 방 — 화면까지 통째 시험 (headless Chrome 두 개 · CDP)
-   node tools/rooms/e2e.js [스크린샷 폴더] [--no-match] [--peerjs] [--dbl]
+   node tools/rooms/e2e.js [스크린샷 폴더] [--no-match] [--local] [--peerjs] [--dbl]
    임시 포트 · 임시 데이터로 서버를 띄우고(진짜 server/data · 8787은 건드리지 않음), 크롬 창 두 개가 두 모험가로 들어와
    방 만들기 → 목록 → 틀린 비밀번호 → 입장 → 채팅 → 깃발 · 덱 점수 → 준비 → 대전 시작 → 한 판 끝까지 → 결과 · 전적 → 내보내기 · 나가기를 해 본다.
-   두 창을 잇는 길은 기본이 게임에 든 시험용 통로(BroadcastChannel)이고, --peerjs 를 주면 진짜 PeerJS(WebRTC · 인터넷 필요)로 잇는다.
+   두 창을 잇는 길은 기본이 진짜 게임과 같은 서버 중계(server/relay.js, 2026-11-28)이고, --local 은 게임에 든 시험용 통로(BroadcastChannel), --peerjs 는 PeerJS(WebRTC · 인터넷 필요 — 서버 없이 연 게임의 길).
    PC 1440×900 · 폰 844×390 스크린샷을 남긴다. */
 "use strict";
 const { spawn } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path");
 const ROOT = path.join(__dirname, "..", "..");
 const SHOTS = path.resolve(process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : path.join(os.tmpdir(), "etherion-rooms-shots"));
-const NO_MATCH = process.argv.includes("--no-match"), PEERJS = process.argv.includes("--peerjs"), DBL = process.argv.includes("--dbl");   // --dbl: 코인 "넘어가기"를 마구 누르는 손(같은 단추를 연달아 · 250ms마다 다시)
+const NO_MATCH = process.argv.includes("--no-match"), PEERJS = process.argv.includes("--peerjs"), LOCAL = process.argv.includes("--local"), DBL = process.argv.includes("--dbl");   // --dbl: 코인 "넘어가기"를 마구 누르는 손(같은 단추를 연달아 · 250ms마다 다시)
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "etherion-rooms-e2e-"));
 const PORT = 22000 + Math.floor(Math.random() * 1000), BASE = `http://127.0.0.1:${PORT}`;
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.CHROME || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");   // 2026-11-28 윈도에서도
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0, srvOut = "";
 const ok = (c, name) => { if (c) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ " + name); } };
@@ -63,11 +63,12 @@ async function browser(token) {
       await sleep(600);
       await B.ev(`showLobby(); 1`);
       await B.until(`App.screen === "lobby" && !!Store.user()`, 8000, "대기실");
-      /* 두 기기를 잇는 길: 기본은 게임에 든 시험용 통로(같은 브라우저의 두 창, BroadcastChannel — online.js openLocal). --peerjs 를 주면 진짜 PeerJS(WebRTC) */
-      if (!PEERJS) await B.ev(`Online.local = () => true; Rooms.on = () => typeof Net !== "undefined" && Net.on && !!Net.token; 1`);
+      /* 두 기기를 잇는 길: 기본은 서버 중계(online.js openRelay). --local = 시험용 통로(같은 브라우저의 두 창, BroadcastChannel — openLocal). --peerjs = PeerJS(WebRTC) */
+      if (PEERJS) await B.ev(`Online.relayOn = () => false; 1`);
+      if (LOCAL) await B.ev(`Online.local = () => true; Rooms.on = () => typeof Net !== "undefined" && Net.on && !!Net.token; 1`);
     } };
   await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable"); await send("Network.setCacheDisabled", { cacheDisabled: true });
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("etherion.pref.bgm", '"off"'); localStorage.setItem("etherion.pref.sfx", '"off"'); localStorage.setItem("etherion.pref.guideDone", "true"); localStorage.setItem("etherion.pref.guideOff", "true"); localStorage.setItem("etherion.pref.logOpen", "false"); localStorage.setItem("etherion.net.token", ${JSON.stringify(token)}); } catch (e) {}` });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("etherion.pref.bgm", '"off"'); localStorage.setItem("etherion.pref.sfx", '"off"'); localStorage.setItem("etherion.pref.guideDone", "true"); localStorage.setItem("etherion.pref.guideOff", "true"); localStorage.setItem("etherion.pref.logOpen", "false"); localStorage.setItem("etherion.pref.introSeen", "true"); localStorage.setItem("etherion.net.token", ${JSON.stringify(token)}); } catch (e) {}` });
   return B;
 }
 /* 판을 대신 두는 손: 멀리건은 그대로, 코인은 넘기고, 내 준비 차례에는 결정화 한 장 + 낼 수 있는 유닛을 내고 준비 완료 */
@@ -166,7 +167,7 @@ const modalBtn = label => `(() => { const b = [...document.querySelectorAll(".mo
       /* 대전 시작 → 한 판 끝까지 */
       await A.ev(click('[data-act="start"]'));
       await Promise.all([A.until(`App.screen === "game" && typeof G !== "undefined" && G && G.online`, 45000, "A 대전 화면(PeerJS 연결)"), B.until(`App.screen === "game" && typeof G !== "undefined" && G && G.online`, 45000, "B 대전 화면(PeerJS 연결)")]);
-      ok(await A.ev(`G.me === 0 && G.players[1].name === "미라"`) && await B.ev(`G.me === 1 && G.players[0].name === "가람"`), "대전 시작: 방장 0번 · 도전자 1번, 번호를 주고받지 않고 연결" + (PEERJS ? " (PeerJS)" : " (시험용 통로)"));
+      ok(await A.ev(`G.me === 0 && G.players[1].name === "미라"`) && await B.ev(`G.me === 1 && G.players[0].name === "가람"`), "대전 시작: 방장 0번 · 도전자 1번, 번호를 주고받지 않고 연결" + (PEERJS ? " (PeerJS)" : LOCAL ? " (시험용 통로)" : " (서버 중계)"));
       const mid = await api("/api/room", { a: "list" }, ra.token);
       ok(mid.rooms[0].status === "play", "목록에 대전 중으로 보임");
       await A.ev(BOT); await B.ev(BOT);

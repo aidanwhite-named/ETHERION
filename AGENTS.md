@@ -201,13 +201,13 @@
 
 ## 온라인 대전 방 (2026-11-26, 사용자)
 - 서버 모드의 온라인 대전은 **방 목록 → 방 대기실 → 대전**이다. 화면은 `js/rooms.js`(`Rooms` · `showRooms` · `showRoom`) · `css/rooms.css`(폰은 `css/mobile.css` 끝), 서버는 `server/rooms.js`(`POST /api/room {a, …}` — list · create · join · quick · poll · flag · ready · chat · kick · leave · start · back). 방은 **서버 메모리에만** 있고(db.json에 쓰지 않음) 서버를 다시 켜면 사라진다.
-- **대전 연결은 예전 그대로 PeerJS**(`js/online.js`)다. 방장이 "대전 시작"을 누르면 `Online.host`로 Peer 코드를 열어 서버에 맡기고(`start {peer}`), 도전자는 방 소식(long-poll `poll {ver}`, 최대 20초 붙잡음)으로 받아 `Online.join` 한다. 방장은 `Online.expect`(그 방 도전자 이름)가 아닌 접속을 돌려보낸다. 판이 끝나면 `cfg.onExit`가 `Rooms.back()`으로 방에 돌아온다(둘 다 돌아와야 방이 대기로). **보상 · 전적 흐름(`rewards.js` `_pairEnd`)은 건드리지 않았다.**
+- **대전 연결은 서버 중계**(2026-11-28, `server/relay.js` · `js/online.js` `openRelay`) — PeerJS 무료 TURN이 죽어 직접 잇지 못하는 망에서 연결이 안 됐다. 서버 모드(`Online.relayOn()`)면 방 · "번호로 직접 연결" 모두 중계, 서버 없이 연 게임만 PeerJS. 방장이 "대전 시작"을 누르면 `Online.host`로 중계 번호를 열어 서버에 맡기고(`start {peer}`), 도전자는 방 소식(long-poll `poll {ver}`, 최대 20초 붙잡음)으로 받아 `Online.join` 한다. 상대를 돌려보낼 때는 `Online.dropFoe()`(중계는 자리만 비움). 방장은 `Online.expect`(그 방 도전자 이름)가 아닌 접속을 돌려보낸다. 판이 끝나면 `cfg.onExit`가 `Rooms.back()`으로 방에 돌아온다(둘 다 돌아와야 방이 대기로). **보상 · 전적 흐름(`rewards.js` `_pairEnd`)은 건드리지 않았다.**
 - 서버 없이 연 게임(파일 · 로컬 앱) · `#local` 시험 · 방 목록의 "번호로 직접 연결"은 예전 코드 창(`onlineDirect`)이다. `startOnline`이 둘을 가른다. **필멸자(로그인 없이 시작)도 온라인 대전을 한다(2026-11-28, 사용자)** — 누구와도 같은 방에 들고 자리에 "필멸자" 표시(`guest-badge`). 필멸자가 낀 판은 **친선전**: 두 사람 모두 보상 · 전적 · 등급 점수 없음(`rewards.js` `matchEnd`가 `_pairEnd` 앞에서 거름).
 - 방 안의 레벨 · 전적 · **깃발 점수 = 덱 점수**(`js/grades.js` `deckScore`, 평가 S~D는 `DECK_TIERS`)는 서버가 저장된 덱으로 계산해 보낸다 — 기기가 보낸 값을 쓰지 않는다. **깃발 공개**를 끈 방은 대전이 시작될 때까지 서로의 깃발 · 덱 점수를 가린다(`view`의 `hide`).
 - 비밀번호는 서버에서만 검사하고 scrypt 해시로만 둔다. 방 제목 24자 · 채팅 200자(제어 글자 뺌, `clean`), 화면에는 `esc()`로만. 빈도 제한은 `ROOM_LIMITS`(server.js `LIMITS`에 합쳐짐). 응답 없는 사람은 45초(대전 중 90초) 뒤 내보내고, 방장이 나가면 남은 사람이 방장, 아무도 없으면 방을 지운다.
 - 방 단추 · 칸에 `data-trial` 속성을 쓰지 않는다(체험 덱 띠 `js/deckcode.js`가 문서 전체에서 잡는다 — 깃발 고르기는 `data-tr`). 상태 클래스는 `is-*` · `s-*`로 쓴다(`ready` · `play` 같은 흔한 이름은 전장 CSS와 겹친다).
 - 그림 자리(로비 배경 · 대기실 배경 · 빈 자리)는 `css/rooms.css` 맨 위 `--rm-art-*`, 프롬프트는 `tools/art/prompts/online_lobby.md`. 지금은 CSS 대체.
-- 시험: `node tools/rooms/test.js`(서버 API 58개) · `node tools/rooms/e2e.js [스크린샷 폴더]`(headless Chrome 창 둘로 방 만들기 → 입장 → 채팅 → 준비 → 한 판 → 전적 → 내보내기 · 나가기, PC · 폰 스크린샷. 임시 서버 · 임시 데이터). 이 맥의 headless Chrome은 WebRTC가 막혀 있어 e2e는 게임의 시험용 통로(BroadcastChannel)로 잇는다 — 진짜 PeerJS로 보려면 `--peerjs`.
+- 시험: `node tools/rooms/test.js`(서버 API 58개) · `node tools/rooms/e2e.js [스크린샷 폴더]`(headless Chrome 창 둘로 방 만들기 → 입장 → 채팅 → 준비 → 한 판 → 전적 → 내보내기 · 나가기, PC · 폰 스크린샷. 임시 서버 · 임시 데이터). e2e는 기본이 서버 중계(진짜 게임과 같은 길), `--local` = 시험용 통로(BroadcastChannel), `--peerjs` = PeerJS. 윈도는 `CHROME` 환경 변수 또는 기본 설치 경로.
 
 ## 다국어 — 한국어 · English · 日本語 · 简体中文 (2026-11-27, 사용자)
 - **게임만** 옮긴다. 소설 · 연대기(`js/chronicle.js`) · 카일란(`js/kailan.js`) · 순례 대사 · 순례기(`js/pilgrimtext.js`, `.pg-say` 등)는 한국어로만 — `js/i18n.js` `SKIP_CLASS` · `data-i18n-skip` 속성. 채팅 · 이름 같은 사람 글에도 `data-i18n-skip`.

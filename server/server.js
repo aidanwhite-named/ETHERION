@@ -22,6 +22,7 @@
      POST /api/ops      {cid, ops:[{seq, fn, target, args}]}   Store 작업(덱 저장 · 사기 · 팔기 · 보상 …)을 차례로
      POST /api/trade    {fn, args}      교역소(TradeLocal 함수 이름 그대로)
      POST /api/room     {a, …}          온라인 대전 방: 목록 · 만들기 · 입장 · 준비 · 채팅 · 내보내기 (메모리에만, long-poll)   — server/rooms.js
+     POST /api/relay    {a, code, …}    온라인 대전 중계: 두 기기가 둔 수를 건넴 (메모리에만, long-poll)   — server/relay.js
    스냅샷(모든 응답에 붙음): { me(암호 뺌), stock, unread, rev, now, others(관리자만) } */
 "use strict";
 const http = require("http");
@@ -35,6 +36,7 @@ const { makeMailer } = require("./mailer.js");
 const { makeAuth, AUTH_LIMITS, LEGAL } = require("./auth.js");
 const { makeBilling } = require("./billing.js");
 const { makeRooms, ROOM_LIMITS } = require("./rooms.js");
+const { makeRelay, RELAY_LIMITS } = require("./relay.js");
 
 const VERSION = "3.27";
 const ROOT = path.join(__dirname, "..");
@@ -164,6 +166,7 @@ const LIMITS = {
 };
 Object.assign(LIMITS, AUTH_LIMITS);   // 메일 코드 요청 · 틀림 (server/auth.js)
 Object.assign(LIMITS, ROOM_LIMITS);   // 2026-11-26 온라인 대전 방: 방 만들기 · 채팅 · 틀린 비밀번호 · 입장 (server/rooms.js)
+Object.assign(LIMITS, RELAY_LIMITS);  // 2026-11-28 대전 중계: 번호 열기 · 들어가기 · 수 주고받기 (server/relay.js)
 if (CFG.codeGapSec != null) LIMITS.codeGap.ms = Math.max(0, +CFG.codeGapSec || 0) * 1000;   // 같은 주소로 코드를 다시 받기까지(기본 60초) — 시험용으로 줄일 수 있다
 const hits = new Map();
 function ipOf(req) {
@@ -515,6 +518,8 @@ const BILL = makeBilling({ db, CFG, markDirty, log,
 AUTH.migrate();
 /* ---------- 2026-11-26 온라인 대전 방 (server/rooms.js) — 메모리에만, 서버를 다시 켜면 사라진다 ---------- */
 const ROOMS = makeRooms({ R, log, limited, hit, hashPw, checkPw });
+/* 2026-11-28 대전 중계 (server/relay.js) — 서버 모드의 대전 수는 PeerJS 대신 서버가 건넨다 */
+const RELAY = makeRelay({ limited, hit });
 /* 메일 코드 확인: 가입한 주소면 로그인, 아니면 가입 표 */
 function authVerify(b, ip) {
   const r = AUTH.authVerify(b, ip);
@@ -696,6 +701,7 @@ const server = http.createServer(async (req, res) => {
     const sess = sessionOf(req);
     if (!sess) return send(res, 401, { ok: false, auth: false, msg: "로그인이 필요합니다. (서버의 세션이 끝났습니다)" });
     if (sess.u.admin && !adminPlaceOk(req)) return send(res, 403, { ok: false, msg: "관리자는 이 주소에서 쓸 수 없습니다." });   // v3.45.2 adminFrom: "tailnet" — 관리자 토큰이 바깥에서 쓰이면 거절
+    if (route === "/api/relay" && req.method === "POST") { const out = await RELAY.handle(sess.u, body, req); if (out === null) return res.end(); return send(res, 200, out); }   // 2026-11-28 대전 중계 — 판 하나에 요청이 많아 api 한도 대신 relayMsg 한도
     if (limited("api", sess.key)) return send(res, 429, { ok: false, msg: "요청이 너무 잦습니다. 잠시 뒤에 다시 해 주세요." });
     hit("api", sess.key);
     current = sess.u;

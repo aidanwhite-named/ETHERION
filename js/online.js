@@ -6,7 +6,9 @@
    - 받은 수는 도착한 차례대로 줄(q)에 쌓였다가 그 수를 기다리는 곳(상대 준비 · 멀리건 · 코인 창)이 하나씩 꺼낸다.
      항복 · 나가기 · 한 번 더 · 점검(sum)은 줄을 거치지 않고 바로 처리한다.
    - 턴마다 판의 요약(sum)을 맞대어, 두 기기의 판이 달라지면 알려 준다.
-   - 시험: 주소 끝에 #local 을 붙이면 같은 컴퓨터의 두 탭끼리 BroadcastChannel로 잇는다(인터넷 없이). */
+   - 시험: 주소 끝에 #local 을 붙이면 같은 컴퓨터의 두 탭끼리 BroadcastChannel로 잇는다(인터넷 없이).
+   - 2026-11-28 서버로 연 게임(방 · 번호로 직접 연결)은 PeerJS 대신 게임 서버가 수를 건넨다(server/relay.js · openRelay).
+     PeerJS는 직접 잇지 못하는 망(LTE · 5G · 회사 망)에서 무료 TURN에 기대는데 그 TURN이 죽어 있어 연결이 되지 않았다. PeerJS는 서버 없이 연 게임에만 쓴다. */
 "use strict";
 
 const ONLINE_VER = "3.10";
@@ -34,6 +36,7 @@ const Online = {
   ui: null, lastSeed: 0,
 
   local() { return /#local\b/.test(location.hash); },
+  relayOn() { return !this.local() && typeof Net !== "undefined" && Net.on && !!Net.token; },
   sig() {   // 카드 데이터가 같은지 (두 사람의 게임 파일 버전이 다르면 판이 어긋난다)
     const s = ONLINE_VER + JSON.stringify(RULES) + JSON.stringify(CARDS);
     let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
@@ -60,6 +63,11 @@ const Online = {
   async host(deck, onStatus) {
     this.reset(); this.role = "host"; this.deck = deck;
     if (this.local()) { this.code = this.newCode(); this.openLocal(); onStatus("ready"); return this.code; }
+    if (this.relayOn()) {
+      const r = await Net.fetch("POST", "/api/relay", { a: "open" });
+      if (!r || !r.ok) throw new Error((r && r.msg) || "relay");
+      this.code = r.code; this.conn = this.openRelay(r.code, r.key); onStatus("ready"); return this.code;
+    }
     const Peer = await this.loadPeer();
     for (let tries = 0; tries < 4; tries++) {
       const code = this.newCode();
@@ -85,6 +93,13 @@ const Online = {
   async join(code, deck) {
     this.reset(); this.role = "guest"; this.deck = deck; this.code = code;
     if (this.local()) { this.openLocal(); this.send({ t: "hello", v: ONLINE_VER, sig: this.sig(), deck, em: 1 }); return; }
+    if (this.relayOn()) {
+      const r = await Net.fetch("POST", "/api/relay", { a: "join", code });
+      if (!r || !r.ok) { const e = new Error(r && r.full ? "full" : (r && r.msg) || "relay"); if (r && r.none) e.type = "peer-unavailable"; throw e; }
+      this.conn = this.openRelay(code, r.key);
+      this.send({ t: "hello", v: ONLINE_VER, sig: this.sig(), deck, em: 1 });
+      return;
+    }
     const Peer = await this.loadPeer();
     await new Promise((res, rej) => {
       const peer = new Peer({ debug: 0 }); this.peer = peer;
@@ -117,6 +132,60 @@ const Online = {
       this.recv(m);
     };
     this.conn = { open: true, local: true, send: m => bc.postMessage({ from: me, m: JSON.parse(JSON.stringify(m)) }), close: () => { try { bc.postMessage({ from: me, m: { t: "__close" } }); } catch (e) {} bc.close(); } };
+  },
+  /* 2026-11-28 서버 중계(server/relay.js): 보내기는 차례 번호를 붙여 하나씩(다시 보내도 한 번만), 받기는 long-poll */
+  openRelay(code, key) {
+    let live = true, s = 0, n = 0, chain = Promise.resolve(), ctl = null;
+    const api = b => Net.fetch("POST", "/api/relay", Object.assign({ code, key }, b));
+    const end = () => { if (!live) return; live = false; conn.open = false; try { if (ctl) ctl.abort(); } catch (e) {} if (this.conn === conn) this.lost(); };
+    const conn = {
+      open: true, relay: true,
+      send: m => {
+        const body = { a: "send", s: ++s, m };
+        chain = chain.then(async () => {
+          for (let i = 0; i < 5 && live; i++) {
+            const r = await api(body);
+            if (r && r.ok) return;
+            if (r && r.gone) return end();
+            if (r && !r.net && !r.retry) { console.warn("[online] relay send", r.msg); return; }
+            await wait(700 * (i + 1));
+          }
+        });
+      },
+      kick: () => { chain = chain.then(() => api({ a: "kick" })); },   // 방장: 들어온 상대만 내보내고 계속 기다린다
+      close: () => {
+        if (!live) return; live = false; conn.open = false;
+        try { if (ctl) ctl.abort(); } catch (e) {}
+        chain = chain.then(() => api({ a: "close" }));   // 앞서 보낸 bye가 먼저 가도록 줄 뒤에
+      }
+    };
+    (async () => {
+      let fails = 0;
+      while (live) {
+        let r = null;
+        try {
+          ctl = new AbortController();
+          const res = await fetch(Net.base + "/api/relay", { method: "POST", signal: ctl.signal,
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + Net.token }, body: JSON.stringify({ a: "recv", code, key, n }) });
+          r = await res.json();
+        } catch (e) { r = null; }
+        if (!live) return;
+        if (r && r.ok) {
+          fails = 0;
+          for (const x of r.ms || []) { if (!live) return; if (x.n <= n) continue; n = x.n; this.recv(x.m); }
+          if (r.gone) return end();
+          continue;
+        }
+        if (++fails >= 8) return end();
+        await wait(r && r.retry ? 3000 : 1500);
+      }
+    })();
+    return conn;
+  },
+  /* 들어온 상대를 돌려보낸다(버전이 다름 · 방의 도전자가 아님). PeerJS는 그 연결만 닫고, 중계는 자리를 비워 다음 사람을 기다린다 */
+  dropFoe() {
+    const c = this.conn; if (!c || c.local) return;
+    if (c.relay) c.kick(); else { this.conn = null; c.close(); }
   },
   peerError(e) { console.warn("[online] peer", e && e.type, e); },
   send(m) { try { if (this.conn && this.conn.open !== false) this.conn.send(m); } catch (e) { console.warn("[online] send", e); } },
@@ -190,14 +259,14 @@ const Online = {
     if (m.v !== ONLINE_VER || m.sig !== this.sig()) {
       this.send({ t: "deny", why: "두 사람의 게임 버전이 다릅니다. 같은 ETHERION 폴더(같은 버전)로 해 주세요." });
       if (this.ui) this.ui.status("상대의 게임 버전이 달라 들어오지 못했습니다. 기다리는 중…");
-      setTimeout(() => { if (this.conn && !this.conn.local) { const c = this.conn; this.conn = null; c.close(); } }, 400);
+      setTimeout(() => this.dropFoe(), 400);
       return;
     }
     if (!this.validDeck(m.deck)) { this.send({ t: "deny", why: "덱을 읽을 수 없습니다." }); return; }
     /* 2026-11-26 방(js/rooms.js)에서 연 대전: 그 방의 도전자만 받는다 — 코드를 어림해 붙은 다른 사람은 돌려보내고 계속 기다린다 */
     if (this.expect && String(m.deck.name || "") !== this.expect) {
       this.send({ t: "deny", why: "이 방의 도전자가 아닙니다." });
-      setTimeout(() => { if (this.conn && !this.conn.local && !this.inMatch()) { const c = this.conn; this.conn = null; c.close(); } }, 400);
+      setTimeout(() => { if (!this.inMatch()) this.dropFoe(); }, 400);
       return;
     }
     this.foeDeck = m.deck; this.foeEmote = !!m.em;
@@ -388,6 +457,7 @@ async function onlineJoinUI(deck, code) {
     console.warn(e);
     if (Online.ui !== ui) return;
     const t = e && e.type === "peer-unavailable" ? "그 코드의 방이 없습니다. 코드를 다시 확인해 주세요."
+      : e && e.message === "full" ? "이 방에는 이미 상대가 있습니다."
       : e && e.message === "load" ? "온라인 연결 도구를 받지 못했습니다. 인터넷 연결을 확인해 주세요."
       : e && e.message === "timeout" ? "방장과 연결하지 못했습니다. (네트워크가 막혀 있을 수 있어요)"
       : "연결하지 못했습니다. 잠시 뒤 다시 해 주세요.";
