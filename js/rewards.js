@@ -142,7 +142,11 @@ Object.assign(Store, {
     u = u || this.user(); const m = u && this._match(u, id);
     if (!m) return { ok: false, msg: "끝났거나 없는 판입니다." };
     rep = rep && typeof rep === "object" ? rep : {}; m.end = Date.now();
-    if (m.mode === "online" && !u.guest) return this._pairEnd(u, m, id, rep);   // v3.44 온라인: 두 사람의 보고가 맞물려야
+    if (m.mode === "online") {   // 2026-11-28 필멸자(모든 카드를 빌려 씀)가 낀 판은 친선전: 두 사람 모두 보상 · 전적 · 등급 점수 없음
+      const foe = rep.room && Object.prototype.hasOwnProperty.call(this.data.users, String(rep.room.foe || "")) ? this.data.users[String(rep.room.foe)] : null;
+      if (u.guest || (foe && foe.guest)) { const msg = "필멸자가 함께한 친선전이라 보상 · 전적이 없습니다."; m.state = "done"; this._arcadeBack(m, msg); this.save(); return { ok: true, pending: false, skip: msg, gold: 0, bonus: 0, brokenGold: 0, arcade: m.arcade, mile: [] }; }
+      return this._pairEnd(u, m, id, rep);   // v3.44 온라인: 두 사람의 보고가 맞물려야
+    }   // v3.44 온라인: 두 사람의 보고가 맞물려야
     if (m.seed != null) {   // v3.40 검산할 판: 덱을 확인하고 서버 일꾼(server/replay.js)에 맡긴다 — 보상은 matchSettle이 나중에
       const bad = this._checkDecks(u, m, rep);
       if (bad) { m.state = "bad"; this._arcadeBack(m, bad); this._rewardNote(u, { id, ok: false, msg: bad }); this.save(); return { ok: true, pending: false, skip: bad, gold: 0, bonus: 0, brokenGold: 0, arcade: m.arcade, mile: [] }; }

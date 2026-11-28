@@ -288,7 +288,7 @@ const Rooms = {
       <div class="rs-cloth"${plate ? ` style="background-image:url('${plate}')"` : ""}>
         ${this.emblem(G ? m.flag : null)}
         <div class="rs-who"><span class="rs-tag">${mine ? "나" : "상대"}${m.host ? ' · <i class="rs-crown">♛ 방장</i>' : ""}</span>
-          <b class="rs-name">${m.admin ? '<span class="admin-badge">ADMIN</span>' : ""}${esc(m.id)}</b></div>
+          <b class="rs-name">${m.admin ? '<span class="admin-badge">ADMIN</span>' : ""}${m.guest ? '<span class="guest-badge" title="로그인 없이 들어온 계정 · 모든 카드를 씁니다. 필멸자가 낀 판은 친선전(보상 · 전적 없음)입니다.">필멸자</span>' : ""}${esc(m.id)}</b></div>
         <span class="rs-lv" title="모험가 레벨"><small>LV</small><b>${+m.lv || 1}</b></span>
       </div>
       <div class="rs-body">${em ? `<i class="rs-mark" style="background-image:url('${em}')" aria-hidden="true"></i>` : ""}

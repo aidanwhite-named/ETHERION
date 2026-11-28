@@ -272,7 +272,7 @@ const Net = {
       };
     }
     /* v3.39 보상은 서버가 정한다 (js/rewards.js). 이 기기에서는 조각 · 카드를 직접 늘리지 않고, 서버의 결과(스냅샷)로만 바뀐다 */
-    /* 필멸자는 예전처럼 이 기기가 센 보상을 받는다(상점 · 거래 · 온라인 대전을 못 하므로) — 필멸자가 아니면 이 기기에서 늘리지 않는다 */
+    /* 필멸자는 예전처럼 이 기기가 센 보상을 받는다(상점 · 거래를 못 하고 온라인 판은 친선전이므로) — 필멸자가 아니면 이 기기에서 늘리지 않는다 */
     { const ag = Store.addGold, gc = Store.grantCard;
       Store.addGold = function (u, n, why) { u = u || this.user(); if (!u) return 0; if (u.guest || N.depth) return ag.apply(this, arguments); return u.gold || 0; };
       Store.grantCard = function (u) { u = u || this.user(); if (u && (u.guest || N.depth)) return gc.apply(this, arguments); return true; }; }

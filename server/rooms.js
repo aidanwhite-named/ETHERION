@@ -58,7 +58,7 @@ function makeRooms({ R, log, limited, hit, hashPw, checkPw }) {
   /* ---------- 모험가 · 깃발 ---------- */
   function profile(u) {
     const s = u.stats || {};
-    return { id: u.id, lv: LEVEL && LEVEL.table ? LEVEL.of(Math.max(0, Math.floor(u.xp || 0))) : 1, w: Math.max(0, Math.floor(+s.w || 0)), l: Math.max(0, Math.floor(+s.l || 0)), admin: !!u.admin };
+    return { id: u.id, lv: LEVEL && LEVEL.table ? LEVEL.of(Math.max(0, Math.floor(u.xp || 0))) : 1, w: Math.max(0, Math.floor(+s.w || 0)), l: Math.max(0, Math.floor(+s.l || 0)), admin: !!u.admin, guest: !!u.guest };
   }
   /* 고른 깃발: 가진 깃발이고 저장한 덱이 있어야 한다. trial = 친구 초대 체험 덱(v3.48) */
   function flagOf(u, flag, trial) {
@@ -91,7 +91,7 @@ function makeRooms({ R, log, limited, hit, hashPw, checkPw }) {
     const hide = !room.showFlag && room.status === "wait";
     return {
       id: room.id, title: room.title, lock: !!room.pw, showFlag: room.showFlag, status: room.status, host: room.host, ver: room.ver, max: 2,
-      members: room.members.map(m => ({ id: m.id, lv: m.lv, w: m.w, l: m.l, admin: m.admin, ready: m.ready, inGame: m.inGame, host: m.id === room.host,
+      members: room.members.map(m => ({ id: m.id, lv: m.lv, w: m.w, l: m.l, admin: m.admin, guest: m.guest, ready: m.ready, inGame: m.inGame, host: m.id === room.host,
         flag: hide && m.id !== uid ? null : m.flag, score: hide && m.id !== uid ? null : m.score, trial: m.id === uid ? m.trial : undefined })),
       chat: room.chat.slice(-ROOM.chatKeep),
       peer: room.status === "play" ? room.peer : null, startAt: room.startAt || 0
@@ -271,7 +271,7 @@ function makeRooms({ R, log, limited, hit, hashPw, checkPw }) {
   }
 
   function handle(u, body, req) {
-    if (!u || u.guest) return fail("필멸자로는 온라인 대전을 할 수 없습니다. '새 모험가'로 등록해 주세요.");   // v3.37 정책 그대로
+    if (!u) return fail("모험가가 없습니다.");   // 2026-11-28 필멸자도 방에 들어온다 (필멸자가 낀 판은 친선전 — js/rewards.js matchEnd)
     const b = body && typeof body === "object" ? body : {}, a = String(b.a || "");
     if (a === "list") {
       const mine = roomOf(u.id);

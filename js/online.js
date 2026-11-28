@@ -317,16 +317,11 @@ const Online = {
 /* 2026-11-26 온라인 대전 = 방 목록(js/rooms.js). 서버 없이 연 게임(파일 · 로컬 앱) · #local 시험은 예전 번호 방식(onlineDirect) */
 async function startOnline(f, opts) {   // opts.trial = v3.48 친구 초대 체험 덱
   if (typeof Intro !== "undefined" && Intro.need()) return Intro.open(() => startOnline(f, opts));   // 2026-11-28 첫 대전 앞 한눈에 보기(js/intro.js)
-  if (typeof Rooms !== "undefined" && Rooms.on() && !(typeof Store !== "undefined" && Store.isGuest())) return Rooms.open(f, opts);
+  if (typeof Rooms !== "undefined" && Rooms.on()) return Rooms.open(f, opts);
   return onlineDirect(f, opts);
 }
 /* 번호로 직접 연결: 한 사람이 방을 열어 받은 다섯 글자 코드를 상대가 넣는다 (v3.10 방식 그대로) */
 async function onlineDirect(f, opts) {
-  /* v3.37 필멸자는 온라인 대전을 하지 않는다(모든 카드를 빌려 쓰는 계정). 컴퓨터와 대전 · 순례 · 덱 꾸리기는 된다 */
-  if (typeof Store !== "undefined" && Store.isGuest()) {
-    await modal(`<h3>온라인 대전</h3><p>필멸자로는 온라인 대전을 할 수 없습니다. 필멸자는 모든 카드를 빌려 쓰는 계정이라 다른 모험가와 겨루지 않습니다.</p><p class="muted">'새 모험가'로 등록하면 온라인 대전 · 상점 · 교역소를 쓸 수 있습니다. 필멸자는 컴퓨터와 대전 · 순례 · 덱 꾸리기를 할 수 있습니다.</p>`, [{ label: "확인", value: null, cls: "primary" }]);
-    return;
-  }
   const u = Store.user();
   const trial = opts && opts.trial && typeof trialDeckOf === "function" ? trialDeckOf(u) : null;
   if (opts && opts.trial && !trial) { toast("체험 기간이 끝났습니다.", "warn"); return; }

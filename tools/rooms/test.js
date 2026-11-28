@@ -29,7 +29,10 @@ const AGREE = { terms: true, privacy: true, age14: true };
 
     /* 필멸자 · 로그인 없이 */
     const g = await post("/api/guest", {});
-    ok(!(await room(g.token, { a: "list" })).ok, "필멸자는 방 목록을 못 본다");
+    ok((await room(g.token, { a: "list" })).ok, "필멸자도 방 목록을 본다 (2026-11-28)");
+    { const gr = await room(g.token, { a: "create", title: "필멸자 방", flag: "A1" });
+      ok(gr.ok && gr.room.members[0].guest === true, "필멸자도 방을 만들고 자리에 필멸자 표시");
+      ok((await room(g.token, { a: "leave" })).ok, "필멸자 방 나가기"); }
     ok((await post("/api/room", { a: "list" })).status === 401, "로그인 없이는 401");
 
     /* 만들기 */
