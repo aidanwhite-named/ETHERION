@@ -124,6 +124,7 @@ html.appui .modal.mull-modal { width: min(1400px, 100%); max-width: none; max-he
 html.appui .mull-modal > h3 { grid-column: 2; grid-row: 1; margin: 6px 0 4px; }
 html.appui .mull-modal > .muted { grid-column: 2; grid-row: 2; margin: 0 0 10px; font-size: 14px; }
 html.appui .mull-modal .mull-tip { display: none; }
+html.appui .mull-modal > .mull-clock { position: relative; top: auto; right: auto; grid-column: 2; grid-row: 3; align-self: start; justify-self: center; }   /* 2026-11-29 시작 핸드 40초: 설명 아래 · 단추 위 */
 html.appui .mull-modal .mull-cards { grid-column: 1; grid-row: 1 / span 3; align-self: center; display: grid; grid-template-columns: repeat(3, max-content); justify-content: center; gap: 10px 14px; margin: 0; }
 html.appui .mull-card .card { --cw: clamp(80px, min(calc((100dvh - 58px) / 2 / 1.4), calc((100vw - 330px) / 3.15)), 300px); }
 html.appui .mull-modal .modal-btns { grid-column: 2; grid-row: 3; align-self: end; display: flex; flex-direction: column-reverse; gap: 12px; margin: 0; padding: 0; border: 0; }

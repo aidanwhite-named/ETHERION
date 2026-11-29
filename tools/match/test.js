@@ -123,6 +123,25 @@ async function game(n, ga, gb) {
   { const cr = await M.create({ uid: "하나", deck: { name: "하나", group: "B1", cards: S.B1 } }, { uid: "두리", deck: { name: "두리", group: "A1", cards: S.A1 } });
     const r = await send("하나", cr.id, { a: "quit" });
     ok(r.result && r.result.winner === 1 && (await send("두리", cr.id, { a: "poll", ver: -1 })).wait === "over", "항복하면 상대가 이긴다"); }
+  /* 2026-11-29 시작 핸드 시한(MATCH.mullMs, 사람마다 처음 물은 때부터): 시간이 다 된 사람은 그대로 시작, 남은 사람은 제 시간까지 기다린다 */
+  { const cr = await M.create({ uid: "세나", deck: { name: "세나", group: "B1", cards: S.B1 } }, { uid: "네오", deck: { name: "네오", group: "A1", cards: S.A1 } }), id = cr.id, m = M.get(id);
+    const a0 = await send("세나", id, { a: "poll", ver: -1 }), b0 = await send("네오", id, { a: "poll", ver: -1 });
+    ok(m.first[0] > 0 && m.first[1] > 0, "시작 핸드 시한: 처음 물은 때를 적는다");
+    m.first[0] = Date.now() - M.MATCH.mullMs - 1000;   // 세나만 시간이 다 됨
+    M.sweep(); await m.chain;
+    ok(m.wait === "mull" && Array.isArray(m.mull[0]) && m.mull[0].length === 0 && m.mull[1] == null, "시간이 다 된 사람만 그대로 시작 · 판은 남은 사람을 기다린다");
+    ok((await send("세나", id, { a: "mull", u: [a0.view.players[0].hand[0].uid] })).ok === false, "시간이 지난 뒤의 바꾸기는 거절");
+    const bu = b0.view.players[1].hand[0].uid, r = await send("네오", id, { a: "mull", u: [bu] });
+    ok(r.ok && r.wait === "prep", "남은 사람이 고르면 준비 단계");
+    ok(JSON.stringify(r.view.players[0].hand.map(h => h.uid)) === JSON.stringify(a0.view.players[0].hand.map(h => h.uid)) && !r.view.players[1].hand.some(h => h.uid === bu), "시간이 다 된 사람의 손패는 그대로 · 고른 사람만 바뀜");
+    M.sweep(); ok(m.log.filter(e => e.t === "mull").length === 2, "시작 핸드는 한 번만 바꾼다");
+    await send("세나", id, { a: "quit" }); }
+  { const cr = await M.create({ uid: "루미", deck: { name: "루미", group: GROUPS[2], cards: S[GROUPS[2]] } }, { uid: "카이", deck: { name: "카이", group: "A1", cards: S.A1 } }), id = cr.id, m = M.get(id);
+    await send("루미", id, { a: "poll", ver: -1 });   // 카이는 한 번도 묻지 않음 → 판을 만든 때부터 잰다
+    m.first[0] = Date.now() - M.MATCH.mullMs - 1000; m.at = Date.now() - M.MATCH.mullMs - 1000;
+    M.sweep(); await new Promise(r => setTimeout(r, 0)); await m.chain;
+    ok(m.wait === "prep", "둘 다 시간이 다 되면 그대로 시작해 준비 단계로");
+    await send("루미", id, { a: "quit" }); }
   console.log(`서버 판 시험: ${pass}개 통과${failN ? " · " + failN + "개 실패" : ""} · ${N}판 ${Date.now() - t0}ms (수 ${acts}개)`);
   M.stop(); process.exit(failN ? 1 : 0);
 })().catch(e => { console.error(e); M.stop(); process.exit(1); });

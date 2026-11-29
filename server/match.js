@@ -22,7 +22,7 @@ const MATCH = {
   max: 300,          // 서버 전체 판 수
   holdMs: 20000,     // poll을 붙잡는 시간
   goneMs: 90000,     // 이만큼 묻지 않으면 끊긴 것으로 — 남은 사람이 이긴다
-  mullMs: 120000,    // 시작 핸드를 이만큼 안 고르면 그대로 시작
+  mullMs: 60000,     // 시작 핸드를 이만큼 안 고르면 그대로 시작 — 사람마다 그 사람이 처음 판을 물은 때부터(못 물었으면 판을 만든 때부터). 2026-11-29 120초 → 60초: 기기 창이 40초에 "그대로 시작"으로 닫으니(js/game.js MULL_LIMIT_MS) 첫 패 돌리기 · 늦은 망을 셈한 여유 20초
   cdoneMs: 600000,   // 전투 재생이 이만큼 지나도 안 끝났다고 하면 넘어간다
   overMs: 600000,    // 끝난 판을 남겨 두는 시간(결과를 다시 물을 수 있게)
   logMax: 4000,      // 한 판에 둘 수 있는 수
@@ -90,7 +90,7 @@ function makeMatches({ log, limited, hit, onEnd }) {
     for (const x of [a, b]) { const old = matches.get(where.get(x.uid)); if (old && !old.result) finish(old, { winner: 1 - old.uids.indexOf(x.uid), reason: `${x.uid}이(가) 경기를 떠났습니다.`, turn: (old.st && old.st.views[0].turn) || 0, broken: [], kills: [0, 0] }, "left"); }
     const id = crypto.randomBytes(8).toString("hex");
     const m = { id, key: crypto.randomBytes(32).toString("hex"), uids: [a.uid, b.uid], decks: [a.deck, b.deck], info: info || {}, log: [], st: null, wait: null, p: null,
-      ver: 0, waiters: [], ev: [], evN: 0, mull: [null, null], cdone: [false, false], cturn: 0, cAt: 0, seen: [Date.now(), Date.now()], at: Date.now(), result: null, chain: Promise.resolve() };
+      ver: 0, waiters: [], ev: [], evN: 0, mull: [null, null], cdone: [false, false], cturn: 0, cAt: 0, seen: [Date.now(), Date.now()], first: [0, 0], at: Date.now(), result: null, chain: Promise.resolve() };
     matches.set(id, m); where.set(a.uid, id); where.set(b.uid, id);
     const r = await replay(m);
     if (!r || r.bad || !m.st) { matches.delete(id); where.delete(a.uid); where.delete(b.uid); return { msg: "판을 시작하지 못했습니다." }; }
@@ -126,6 +126,7 @@ function makeMatches({ log, limited, hit, onEnd }) {
     const m = matches.get(String(b.id || "")), i = m ? m.uids.indexOf(u.id) : -1;
     if (!m || i < 0 || !m.st) return fail("없는 판입니다.", { gone: true });
     m.seen[i] = Date.now();
+    if (!m.first[i]) m.first[i] = m.seen[i];
     if (a === "poll") return poll(m, i, b, req);
     if (limited("matchAct", u.id)) return fail("요청이 너무 잦습니다.", { retry: true });
     hit("matchAct", u.id);
@@ -136,7 +137,7 @@ function makeMatches({ log, limited, hit, onEnd }) {
     await m.chain;   // 앞선 수의 판정이 끝난 뒤의 판을 보고 받는다
     if (m.result) return news(m, i, b);
     if (a === "mull") {
-      if (m.wait !== "mull" || m.mull[i] != null) return fail("지금은 시작 핸드를 바꿀 수 없습니다.");
+      if (m.wait !== "mull" || m.mull[i] != null || m.mullBusy) return fail("지금은 시작 핸드를 바꿀 수 없습니다.");
       if (!ints(b.u, 20)) return fail("올바르지 않은 요청입니다.");
       m.mull[i] = b.u.slice();
       if (m.mull[0] != null && m.mull[1] != null) return mullGo(m, i, b);
@@ -179,6 +180,7 @@ function makeMatches({ log, limited, hit, onEnd }) {
     return fail("모르는 요청입니다.");
   }
   async function mullGo(m, i, b) {
+    m.mullBusy = true;   // 두 번 바꾸지 않게(sweep · 수가 겹칠 때)
     m.log.push({ t: "mull", p: 0, u: m.mull[0] || [] }, { t: "mull", p: 1, u: m.mull[1] || [] });
     const r = await replay(m);
     if (r.bad) { m.log.splice(m.log.length - 2, 2); m.log.push({ t: "mull", p: 0, u: [] }, { t: "mull", p: 1, u: [] }); await replay(m); }
@@ -198,7 +200,10 @@ function makeMatches({ log, limited, hit, onEnd }) {
       if (!m.st) continue;
       const gone = [0, 1].filter(i => now - m.seen[i] > MATCH.goneMs);
       if (gone.length) { const loser = gone.length === 2 ? m.st.views[0].attacker : gone[0]; finish(m, { winner: 1 - loser, reason: "상대와 연결이 끊어졌습니다.", turn: m.st.views[0].turn, broken: [], kills: [0, 0] }, "gone"); continue; }
-      if (m.wait === "mull" && now - m.at > MATCH.mullMs && !m.mullBusy) { m.mullBusy = true; for (const i of [0, 1]) if (m.mull[i] == null) m.mull[i] = []; mullGo(m, null).catch(e => console.error(e)); }
+      if (m.wait === "mull" && !m.mullBusy) {
+        for (const i of [0, 1]) if (m.mull[i] == null && now - (m.first[i] || m.at) > MATCH.mullMs) m.mull[i] = [];   // 시간이 다 된 사람은 그대로 시작
+        if (m.mull[0] != null && m.mull[1] != null) { mullGo(m, null).catch(e => console.error(e)); }
+      }
       if (m.wait === "combat" && now - m.cAt > MATCH.cdoneMs && !(m.cdone[0] && m.cdone[1])) { m.cdone = [true, true]; combatGo(m, null).catch(e => console.error(e)); }
     }
   }

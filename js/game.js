@@ -3,7 +3,7 @@
    - 공격 준비 → 방어 준비 → 전투 → 정리
    - 에테르 = 결정 수(2026-11-22 시작 0 — 위대한 정수 1을 없앰, 첫 턴부터 결정화 1장 · 결정 최대 13). 결정화한 카드는 소각장으로(v3.19.2). 결정화는 턴마다 1장씩 쌓이는 한도 안에서(안 쓰면 다음 턴으로 넘어감), 결정 최대 12(v3.64). Lv N 카드 비용은 에테르 N (규칙 문서 6)
    - 유지비: 레벨 아이콘 중 빈 칸(하늘빛 테두리)의 수, 최대 레벨 − 1. 소환할 때는 레벨만큼 내고, 살아남으면 다음 턴부터 에테르가 유지비만큼 빠진다.
-     준비를 마칠 때 에테르가 모자라면 유지비가 큰 유닛부터 소각된다
+     준비를 마칠 때 에테르가 모자라면 유지비가 큰 유닛부터 소각된다. 유지비는 턴 시작에 낸다 — 그 턴에 유닛이 사라져도 돌아오지 않는다(2026-11-29, upkeepDue)
    - 아이템: 공격·방어 준비 때 전장의 내 유닛 하나에 장착 (유닛 하나에 하나)
    - 마법은 뒷면으로 놓여 상대에게 보이지 않는다 (v3.11: 준비 단계에서만. 전투가 시작되면 앞면으로 보인다)
    - 직접 공격을 받으면 다음 턴 에테르 +1 (일시). 결정은 깨지지 않는다
@@ -91,7 +91,14 @@ function recOf(r) {
 /* ---------- 에테르 ---------- */
 function upkeepOf(p) { return p.field.filter(it => isUnit(it) && it.summoned < G.turn).reduce((s, it) => s + uUpkeepOf(it), 0); }
 function etherTotal(p) { return RULES.essence + p.crystals.length + (p.bonusNow || 0); }
-function ether(p) { return etherTotal(p) - p.reloadNow - upkeepOf(p) - p.spent; }
+/* 2026-11-29 유지비는 턴 시작에 낸다: 그 턴에 유닛이 사라져도(쓰러짐 · 소각 · 빼앗김) 낸 몫은 돌아오지 않는다(p.upkeepNow = 턴 시작에 센 값).
+   사라진 유닛의 몫은 낼 수 있는 만큼만 낸 것으로 친다 — 에테르가 모자라 못 낸 몫은 빚으로 남지 않는다(에테르가 0 위로 돌아오지는 않음).
+   턴 중에 늘어난 유지비(낙인 · 빼앗아 온 유닛)는 그대로 더 낸다 */
+function upkeepDue(p) {
+  const live = upkeepOf(p), gone = Math.max(0, (p.upkeepNow || 0) - live);
+  return live + Math.min(gone, Math.max(0, etherTotal(p) - p.reloadNow - p.spent - live));
+}
+function ether(p) { return etherTotal(p) - p.reloadNow - upkeepDue(p) - p.spent; }
 /* v1.8 라운드: 공격 턴과 방어 턴이 한 번씩 지나가면 한 라운드 (두 플레이어가 한 번씩 공격) */
 const roundOf = t => Math.ceil(t / 2);
 const roundStep = t => ((t - 1) % 2) + 1;   // 이 라운드의 몇 번째 턴인가 (1 또는 2)
@@ -375,7 +382,7 @@ function handSpellValue(p, c) { const o = opp(p); return c.ops.reduce((s, op) =>
 /* ---------- 턴 진행 ---------- */
 function beginTurn() {
   for (const p of G.players) {
-    p.made = 0; p.crysBank = crysLeft(p) + RULES.crystalsPerTurn; p.spent = 0; p.shuffled = false; p.committed = false; p.reloadNow = p.reload; p.reload = 0; p.bonusNow = p.bonus || 0; p.bonus = 0;
+    p.made = 0; p.crysBank = crysLeft(p) + RULES.crystalsPerTurn; p.spent = 0; p.shuffled = false; p.committed = false; p.reloadNow = p.reload; p.reload = 0; p.upkeepNow = 0; p.bonusNow = p.bonus || 0; p.bonus = 0;
     for (const it of p.field) if (isUnit(it)) { const dmg = it.t ? it.t.dmg : 0; resetTurn(it, p.idx === G.attacker); if (G.rules && G.rules.noHeal && dmg) it.t.dmg = Math.min(dmg, it.t.h - 1); }
     prepAura();   // 2026-11-15 턴이 시작되면 레어 오라를 바로 다시 센다
     // v3.61.1 보호막 코인은 턴 시작이 아니라 전투가 시작될 때 던진다(js/engine.js shieldCoinsAtCombat, 기록도 엔진이 남김)
@@ -387,7 +394,7 @@ function beginTurn() {
   log(`── 라운드 ${roundOf(G.turn)} · 턴 ${G.turn} · ${A.name}의 공격 ──`, "turn");
   if (G.turn > 1) { refill(A); refill(D); }
   for (const p of G.players) {
-    const up = upkeepOf(p);
+    const up = p.upkeepNow = upkeepOf(p);   // 이번 턴 유지비를 여기서 정한다(그 턴 동안 줄지 않음)
     if (up || p.reloadNow || p.bonusNow) log(`${p.name}: 이번 턴 에테르 ${etherTotal(p)}${p.bonusNow ? ` (보너스 +${p.bonusNow} 포함 · 직접 공격 · 강탈)` : ""}${up ? ` − 유지비 ${up}` : ""}${p.reloadNow ? ` − 장전 ${p.reloadNow}` : ""}`, "sys");
   }
   if (typeof BLog !== "undefined") BLog.turnStart();   // v3.20.1 전투 로그: 보충한 뒤의 핸드
@@ -834,9 +841,38 @@ function actMulligan(p, uids) {
   log(`${p.name}: 멀리건 — ${back.length}장을 바꿈`, "sys");
   return back.length;
 }
+/* 2026-11-29 시작 핸드 시간 제한(사용자): 창이 뜨면 40초를 거꾸로 세고(턴 시계와 같은 모래시계 · 남은 초, 마지막 10초는 붉게),
+   0이 되면 고른 카드와 상관없이 '그대로 시작'으로 닫는다 — 바꾸기는 사람이 직접 눌렀을 때만. 화면에만 있는 제한이라 판 규칙 · 기록은 그대로.
+   핫시트는 사람마다 40초. 컴퓨터 대전 · 핫시트는 다른 창(설정 · 규칙)이 위에 떠 있는 동안 멈춘다(턴 시계와 같음). 온라인은 서버도 따로 기다림을 끊는다(server/match.js mullMs).
+   관리자 설정 '턴 시간 제한 끔'이면 시계를 띄우지 않는다. 시험이 줄일 수 있게 let */
+let MULL_LIMIT_MS = 40000;
+function mullClockHTML() {
+  return `<span class="turn-clock mull-clock" data-tip="${esc("시작 핸드를 고를 남은 시간 (" + MULL_LIMIT_MS / 1000 + "초)\n0이 되면 고른 카드와 상관없이 그대로 시작합니다.")}" style="--tc-period:${MULL_LIMIT_MS / 1000}s;--tc-delay:0s">${HOURGLASS_SVG}<b class="tc-num">${mullClockText(0)}</b><span class="tc-state">멈춤</span></span>`;
+}
+const mullClockText = ms => { const t = Math.ceil(Math.max(0, MULL_LIMIT_MS - ms) / 1000); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+function mullClockStart(w, onUp) {
+  const el = w.querySelector(".mull-clock"); if (!el) return;
+  const num = el.querySelector(".tc-num");
+  let ms = 0, last = performance.now(), fired = false;
+  const iv = setInterval(() => {
+    if (!w.isConnected || fired) { clearInterval(iv); return; }
+    const now = performance.now();
+    /* 컴퓨터 대전 · 핫시트: 이 창 위에 다른 창이 열려 있으면 멈춤. 온라인은 상대가 기다리므로 그대로 흐른다 */
+    const run = !!(G && G.online) || [...document.querySelectorAll(".modal-wrap")].pop() === w;
+    if (run) ms += Math.min(1100, now - last);   // 뒤 탭(1초 간격)에서도 제대로 흐르게
+    last = now;
+    const txt = mullClockText(ms); if (num.textContent !== txt) num.textContent = txt;
+    const left = MULL_LIMIT_MS - ms;
+    el.classList.toggle("low", left <= 10000);
+    el.classList.toggle("urgent", left <= 5000);
+    if (el.classList.contains("paused") === run) { el.classList.toggle("paused", !run); el.style.setProperty("--tc-delay", (-(ms / 1000)).toFixed(2) + "s"); }
+    if (left <= 0) { fired = true; clearInterval(iv); onUp(); }
+  }, 100);
+}
 async function mulliganUI(p) {
   const picked = new Set();
-  const html = `<h3>시작 핸드</h3><p class="muted">마음에 들지 않는 카드를 눌러 고르면 덱에 되돌리고 같은 장수를 새로 뽑습니다. 한 번만 할 수 있고, 생명은 줄지 않습니다.</p>
+  const limit = turnLimitOn();
+  const html = `<h3>시작 핸드</h3>${limit ? mullClockHTML() : ""}<p class="muted">마음에 들지 않는 카드를 눌러 고르면 덱에 되돌리고 같은 장수를 새로 뽑습니다. 한 번만 할 수 있고, 생명은 줄지 않습니다.</p>
     <div class="mull-cards">${p.hand.map(it => `<button type="button" class="mull-card" data-uid="${it.uid}">${cardHTML(C(it), { size: "md" })}<span class="mull-tag">되돌림</span></button>`).join("")}</div>
     <p class="mull-tip">기준: 1~3레벨 카드가 서너 장은 있어야 첫 턴부터 낼 수 있습니다. 에테르는 1에서 시작해 결정을 만들수록 늘어납니다.</p>`;
   let btnEl = null;
@@ -845,6 +881,7 @@ async function mulliganUI(p) {
     const upd = () => { btnEl.textContent = picked.size ? `${picked.size}장 바꾸기` : "바꾸기"; btnEl.disabled = !picked.size; };
     upd();
     w.addEventListener("click", e => { const b = e.target.closest(".mull-card"); if (!b) return; const id = +b.dataset.uid; if (picked.has(id)) picked.delete(id); else picked.add(id); b.classList.toggle("on", picked.has(id)); upd(); });
+    if (limit) mullClockStart(w, () => { picked.clear(); toast("시간이 다 되어 그대로 시작합니다.", "warn"); const k = w.querySelector(".modal-btns .btn"); if (k) k.click(); });
   } });
   if (r === "swap" && picked.size) sfx("mulligan");
   if (G && G.online) return r === "swap" ? [...picked] : [];   // v3.10 온라인: 고른 것만 돌려주고, 두 사람 것이 모이면 차례대로 바꾼다
@@ -2330,7 +2367,7 @@ function shuffleBtnHTML(p) {
 function etherHTML(p, isMe, ctrlAll) {
   const ctrl = ctrlAll && isMe;
   const selC = selHandCard(p, ctrl);
-  const up = upkeepOf(p), left = ether(p), tot = etherTotal(p);
+  const up = upkeepDue(p), left = ether(p), tot = etherTotal(p);
   // v2.4: 칸 0 = 위대한 정수(맨 위 금 보석), 1~12 = 결정(구슬 둘레). 밝음 = 쓸 수 있음, 어두움 = 이번 턴에 씀, 비어 있음 = 아직 결정이 없음
   const usedN = Math.min(tot, tot - Math.max(0, left));
   const slotsN = RULES.essence + RULES.maxCrystals, slots = [];
@@ -4690,7 +4727,7 @@ function showRules() {
   <ol class="rules-list">
     <li><b>보충</b> — 턴이 시작되면 두 플레이어 모두 핸드를 6장까지 뽑고, 뽑은 장수만큼(최소 1) 생명이 줄어듭니다.</li>
     <li><b>에테르</b> — 처음에는 0입니다. 핸드 1장을 누른 뒤 왼쪽 아래 구슬을 눌러 결정으로 바치면(첫 턴부터 턴당 1장, 최대 ${RULES.maxCrystals}개) 결정마다 바로, 그리고 매 턴 에테르 1을 냅니다. Lv N 카드의 비용은 에테르 N. 남은 에테르는 넘어가지 않습니다.</li>
-    <li><b>유지비</b> — 레벨 아이콘의 빈 칸 수가 유지비입니다. 소환할 때는 레벨만큼 에테르를 내고, 유닛이 살아남으면 다음 턴부터 에테르가 유지비만큼 빠집니다. 준비를 마칠 때 모자라면 유지비가 큰 유닛부터 소각됩니다.</li>
+    <li><b>유지비</b> — 레벨 아이콘의 빈 칸 수가 유지비입니다. 소환할 때는 레벨만큼 에테르를 내고, 유닛이 살아남으면 다음 턴부터 에테르가 유지비만큼 빠집니다. 준비를 마칠 때 모자라면 유지비가 큰 유닛부터 소각됩니다. <span>유지비는 턴을 시작할 때 냅니다 — 그 턴에 유닛이 사라져도 낸 에테르는 돌아오지 않습니다.</span></li>
     <li><b>공격 준비</b> — 공격자가 유닛·공격 마법·공용 마법을 빈 칸에 올립니다 (핸드 더블클릭 = 왼쪽부터 빈 칸). 아이템은 공격·방어 준비 어느 때나 클래스가 맞는 내 유닛에 장착하며(아이템 이름 옆 [○○ 전용]이 유닛 오른쪽 아래 열의 클래스 아이콘과 같으면 장착, [공용]은 누구에게나), 유지비가 없습니다.</li>
     <li><b>방어 준비</b> — 방어자가 공격자의 유닛 배치를 보고 유닛·방어 마법·공용 마법을 올립니다. 마법은 뒷면이라 상대에게 보이지 않습니다.</li>
     <li><b>전투</b> — 공격 유닛이 1번 칸부터 차례로 상대의 맨 앞 유닛과 싸웁니다. <b>맞붙을 때마다 공격하는 유닛의 코인을 던집니다</b>(앞면 50%). <b>방어하는 유닛의 코인은 그 전투에서 처음 맞붙을 때 한 번만</b> 던지고, 전투가 끝날 때까지 그 결과를 그대로 씁니다. <b>한 번 정해진 코인은 마법으로도 바뀌지 않습니다</b>(코인 뒷면 · 운명은 아직 던지지 않은 코인에만). 유닛의 공격·방어·체력 코인은 순번이 같으면 동전 하나라 함께 앞·뒷면이 됩니다(공격 2개·방어 1개면 동전 2개). 장착한 아이템의 코인도 함께 세고, 동전은 최대 5개입니다. 내 코인은 내가 <b>"운명 봉인"</b>으로, 상대 코인은 상대가 세웁니다(5초가 지나면 저절로 멈춤). 양쪽이 멈추면 나온 대로 스탯이 바뀐 뒤 공격 → 반격이 이어집니다. 피해 = 공격 − 방어(최소 0). 쓰러진 유닛과 쓴 마법은 그 자리에서 부서지고 남은 카드는 바로 왼쪽으로 당겨집니다. 피해는 그 턴 안에서만 쌓이고, 턴이 끝나면 회복됩니다.</li>

@@ -169,5 +169,25 @@
   "Leave online battle",
   "オンライン対戦から出る",
   "离开在线对战"
+ ],
+ "시작 핸드를 고를 남은 시간 ({0}초)": [
+  "Time left to choose your opening hand ({0}s)",
+  "初期手札を選ぶ残り時間（{0}秒）",
+  "选择起始手牌的剩余时间（{0}秒）"
+ ],
+ "0이 되면 고른 카드와 상관없이 그대로 시작합니다.": [
+  "At 0, you start with your hand as it is, whatever you picked.",
+  "0になると、選んだカードに関係なくそのまま始まります。",
+  "归零时，无论选了哪些牌，都将按原样开始。"
+ ],
+ "시간이 다 되어 그대로 시작합니다.": [
+  "Time's up — starting with this hand.",
+  "時間切れ — この手札で始めます。",
+  "时间到 — 以当前手牌开始。"
+ ],
+ "유지비는 턴을 시작할 때 냅니다 — 그 턴에 유닛이 사라져도 낸 에테르는 돌아오지 않습니다.": [
+  "Upkeep is paid at the start of the turn — if a Unit leaves that turn, the Ether you paid doesn't come back.",
+  "維持費はターン開始時に払います — そのターンにユニットがいなくなっても、払ったエーテルは戻りません。",
+  "维持费在回合开始时支付 — 即使单位在该回合离场，已付的以太也不会返还。"
  ]
 }

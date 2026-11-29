@@ -76,6 +76,7 @@ const BOT = `(() => { if (window.__bot) return; const DBL_ON = ${DBL}; window.__
   if (typeof G === "undefined" || !G || !G.online || G.phase === "over") return;
   if (G.speed !== 0 && G.speed < 3) G.speed = 3;
   const mb = document.querySelector(".mull-modal .modal-btns .btn"); if (mb) { if (!mb.__hit) { mb.__hit = 1; mb.click(); } return; }
+  if (!window.__stale && Online.srv) { window.__stale = { n: 0 }; const sa = Online.srvApply.bind(Online); Online.srvApply = nw => { const S = Online.srv; if (S && nw && !nw.result && nw.wait === "combat" && nw.combat && nw.combat.turn === S.doneTurn) window.__stale.n++; return sa(nw); }; }   // 전투를 다 그린 뒤 "전투 전" 판으로 덮는가(쓰러진 유닛이 다시 생김)
   if (!window.__coin) { window.__coin = []; const os = Online.send.bind(Online); Online.send = m => { if (m && m.t === "coin") window.__coin.push(m.k + (m.flip == null ? "" : "!") ); return os(m); }; }
   const cp = [...document.querySelectorAll(".cs-pass")].find(b => (DBL_ON || !b.__hit) && b.isConnected); if (cp) { cp.__hit = 1; cp.click(); if (DBL_ON) { cp.click(); document.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true })); } return; }
   if (G.ready && G.control === G.me && !window.__busy) {
@@ -197,6 +198,7 @@ const modalBtn = label => `(() => { const b = [...document.querySelectorAll(".mo
       const coins = [].concat(await A.ev(`window.__coin || []`), await B.ev(`window.__coin || []`));
       ok(new Set(coins).size === coins.length, `코인 결정은 교전마다 한 번만 전해짐 (${coins.length}번${DBL ? " · 넘어가기를 마구 눌러도" : ""})`);
       ok(!(await A.ev(`Online.warned`)) && !(await B.ev(`Online.warned`)), "판이 어긋나지 않음(턴마다 요약 일치)");
+      if (!PEERJS && !LOCAL) ok((await A.ev(`window.__stale ? window.__stale.n : -1`)) === 0 && (await B.ev(`window.__stale ? window.__stale.n : -1`)) === 0, "전투를 그린 뒤 전투 전 판으로 덮지 않음(쓰러진 유닛이 다시 생기지 않는다)");
       await A.shot("pc-4-result");
       /* 전적 · 보상: 서버가 두 보고를 맞대어 정한다 */
       await sleep(2500);

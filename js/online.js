@@ -267,9 +267,15 @@ const Online = {
     S.ver = nw.ver; S.nw = nw;
     if (nw.wait === "combat" && nw.combat && !S.inCombat) S.combat = nw.combat;
     if (nw.result) this.srvOver(nw);
+    else if (this.srvStale(nw)) { /* 전투 전 그림 — 덮지 않는다 */ }
     else if (!S.inCombat && (S.pend === 0 || force) && this.inMatch() && G.phase !== "over") { this.srvApply(nw); render(); }
+    /* 2026-11-29 서버가 시작 핸드 시한(server/match.js mullMs)으로 먼저 넘겼으면 멀리건 창을 '그대로 시작'으로 닫는다 */
+    if (nw.wait !== "mull") { const mb = document.querySelector(".mull-modal .modal-btns .btn"); if (mb) mb.click(); }
     const w = S.wake; S.wake = []; for (const f of w) f();
   },
+  /* 2026-11-29 내 화면은 이 전투를 다 그렸는데 서버는 아직 상대가 다 그리기를 기다리는 동안, 서버의 판은 "전투 전" 그림이다.
+     그것으로 덮으면 쓰러진 유닛이 전장에 다시 생겼다가 다음 턴 판이 올 때 한꺼번에 소각장으로 날아갔다(사용자) — 다음 판이 올 때까지 내가 그린 전투 끝 그림을 둔다 */
+  srvStale(nw) { const S = this.srv; return !!(S && nw && !nw.result && nw.wait === "combat" && nw.combat && nw.combat.turn === S.doneTurn); },
   srvOver(nw) {
     const S = this.srv; if (!this.inMatch() || G.phase === "over") return;
     if (!S.inCombat) this.srvApply(nw);
@@ -370,7 +376,7 @@ const Online = {
         S.doneTurn = nw.combat.turn;
         if (G.phase === "over") break;
         const r = await this.srvPost({ a: "cdone", turn: nw.combat.turn });
-        if (r && r.ok) this.srvTake(r, true); else if (S.nw) { this.srvApply(S.nw); render(); }
+        if (r && r.ok) this.srvTake(r, true); else if (S.nw && !this.srvStale(S.nw)) { this.srvApply(S.nw); render(); }
         continue;
       }
       await changed();

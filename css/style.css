@@ -1558,6 +1558,13 @@ html:not(.appui) .screen-editor.ed-flow .editor .ed-deck { position: sticky; top
 .mull-card.on .mull-tag { opacity: 1; }
 .mull-card.on .c-frame { box-shadow: 0 0 0 .2em var(--bad); }
 .mull-tip { font-size: 13px; color: var(--muted); text-align: center; margin: 4px 0 0; }
+/* 2026-11-29 시작 핸드 시간 제한: 턴 시계(css/battle-v19.css .turn-clock)와 같은 모래시계 · 남은 초를 창 오른쪽 위에(폰은 css/mobile.css — 설명 아래).
+   마지막 10초 숫자가 붉게 깜빡(.low), 5초부터 테두리도 붉게(.urgent) */
+.modal.mull-modal { position: relative; }
+.turn-clock.mull-clock { position: absolute; top: 18px; right: 24px; z-index: 2; height: 40px; padding: 0 10px 0 6px; gap: 6px; margin: 0; }
+.turn-clock.mull-clock .tc-glass { height: 30px; }
+.turn-clock.mull-clock .tc-num { font-size: 19px; min-width: 2.4em; }
+.turn-clock.mull-clock.urgent:not(.paused) { border-color: rgba(239, 106, 92, .85); box-shadow: 0 0 0 1px rgba(239, 106, 92, .35), 0 0 14px rgba(255, 110, 80, .45), inset 0 1px 0 rgba(255, 255, 255, .06); }
 
 /* 첫 판 안내 말풍선 */
 .guide { position: fixed; z-index: 95; width: min(340px, calc(100vw - 24px)); padding: 12px 14px 10px; border-radius: 10px; border: 1px solid var(--gold); background: linear-gradient(180deg, rgba(26, 24, 18, .98), rgba(14, 13, 10, .98)); box-shadow: 0 16px 40px rgba(0, 0, 0, .7), 0 0 30px rgba(217, 180, 106, .18); color: var(--ink); animation: guideIn .3s ease-out; }
