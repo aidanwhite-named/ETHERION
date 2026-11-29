@@ -83,7 +83,17 @@ c.ev(`this.judge=function(mine, foe, setA, setF){ const P=[side(0,['RS-A2-1'].co
 { const r = c.judge(['A2-33', 'A2-01'], ['A2-41', 'A2-05'], null, [{ shield: true }]);
   ok(JSON.stringify(r.hp) === '[1,2]', '심판: 맨 앞이 [보호막]으로 막으면 남은 몫 없음 (' + r.hp + ')'); }
 { const r = c.judge(['A2-33', 'A2-01'], ['G2-30'], [{ lock: true }]);
-  ok(JSON.stringify(r.ad) === '[2,0]' && r.hp[0] === 8, '심판: [저주 면역] 아군은 방어가 안 깎이고 셈에서 빠진다 (' + r.ad + ' / ' + r.hp + ')'); }
+  ok(JSON.stringify(r.ad) === '[0,0]' && r.hp[0] === 6, '심판: [저주 면역]은 내 마법을 막지 않는다 — 깎이고 셈에 든다 (2026-11-29) (' + r.ad + ' / ' + r.hp + ')'); }
+// 2026-11-29 사용자: [저주 면역]은 상대가 거는 약화만 막는다 (addStat — 마법을 쓴 쪽 X.castBy로 가름)
+{ const r = c.ev(`(function(){ const P=[side(0,['A2-33']), side(1,['A2-33'])]; prep(P); const X=ctx(P,0,1,[]);
+    const a=P[0].field[0], b=P[1].field[0]; a.t.lock=b.t.lock=true; X.castBy=0; addStat(X,a,'d',-1); addStat(X,b,'d',-1); X.castBy=null; addStat(X,a,'d',-1);
+    return [a.t.d, b.t.d]; })()`);
+  ok(JSON.stringify(r) === '[1,2]', '[저주 면역]: 내 마법의 방어 −1은 받고, 상대 마법 · 마법 밖의 −1은 막는다 (' + r + ')'); }
+// 2026-11-29 사용자: 고정 · 버팀 방어는 깎이지 않지만 합에는 든다 (새벽빛 방패사자 고정 방 2 · 황혼 장벽의 맹세자 버팀 방 2)
+{ const r = c.judge(['PN-A2-R', 'PN-A2-E'], ['G2-30']);
+  ok(JSON.stringify(r.ad) === '[2,2]' && r.hp[0] === 6, '심판: 고정 · 버팀 방어는 그대로 두고 합 4만큼 깎는다 (' + r.ad + ' / ' + r.hp + ')'); }
+{ const r = c.judge(['PN-A2-E', 'A2-33'], ['G2-30'], [{ d: 4 }]);
+  ok(JSON.stringify(r.ad) === '[2,0]' && r.hp[0] === 4, '심판: 버팀 방 4(버프) → 2까지만 깎이고 합은 4 + 2 (' + r.ad + ' / ' + r.hp + ')'); }
 // 2026-11-22 대신 속죄 → 성흔: 맨 앞 2기 [가호 1] + 이번 턴 아군이 잃은 체력만큼 새벽빛
 { const r = c.ev(`(function(){ const P=[side(0,['PS-A2-1','A2-29','A2-33','A2-13']), side(1,['G2-30'])]; prep(P); P[0].light=0; const X=ctx(P,1,1,[]);
     const w0=P[0].field.slice(1,4).map(u=>u.t.ward||0); castSpell(X,0,P[0].field[0],1); const w1=P[0].field.slice(1,4).map(u=>u.t.ward||0);

@@ -46,18 +46,18 @@ ok(/어둠/.test(CARDS['SA2-02'].flavor) && /서약한 기사/.test(CARDS['MA-10
 // ---------- 새벽의 해방 ----------
 { const r = c.ev(`(function(){ const {P,X}=mk(['MA-14'],['A2-02','A2-42','A2-15']); P[0].light=12; P[0].life=30; P[1].life=30;   // 상대: 1/1/2 · 9/1/1 · 4/1/6
     castSpell(X,0,P[0].field[0],1); return { light:P[0].light, life:P[0].life, u:P[1].field.filter(Boolean).map(u=>[u.id,hpLeft(u),u.t.alive]) }; })()`);
-  ok(r.light === 0, '새벽빛을 모두 쓴다 (' + r.light + ')');
+  ok(r.light === 12 - 1 - 6 - 2 && r.life === 30, '새벽빛을 모두 풀고, 남은 몫 3만 새벽빛으로 돌아온다 · 생명은 그대로 (' + r.light + ' / ' + r.life + ')');
   const u = Object.fromEntries(r.u.map(x => [x[0], x]));
   ok(!u['A2-42'][2] && !u['A2-15'][2] && !u['A2-02'][2], '공격 높은 순(9 → 4 → 1)으로 쓰러뜨리며 남은 몫을 넘긴다 (' + JSON.stringify(r.u) + ')');
-  ok(r.life === 30 + 12 - 1 - 6 - 2, '그래도 남은 빛은 생명으로 (' + r.life + ')'); }
+  }
 { const r = c.ev(`(function(){ const {P,X}=mk(['MA-14'],['A2-15','A2-42']); P[0].light=3; castSpell(X,0,P[0].field[0],1); return [P[1].field[0].t.alive, P[1].field[1].t.alive, hpLeft(P[1].field[1]), P[0].life]; })()`);
   ok(r[0] && !r[1] && r[2] === 0 && r[3] === 40, '공격이 가장 높은 유닛부터: 9/1/1이 쓰러지고 남은 2가 4/1/6에게, 생명으로 올 몫 없음 (' + r + ')'); }
-{ const r = c.ev(`(function(){ const {P,X}=mk(['MA-14'],['A2-42']); P[0].life=50; P[0].light=6; castSpell(X,0,P[0].field[0],1); return P[0].life; })()`);
-  ok(r === 50, '생명은 상한(50)까지만 (' + r + ')'); }
+{ const r = c.ev(`(function(){ const {P,X}=mk(['MA-14'],['A2-42']); P[0].light=A2_LIGHT_CAP; P[0].life=20; P[1].life=40; castSpell(X,0,P[0].field[0],1); return [P[0].light, P[0].life]; })()`);
+  ok(r[0] === 37 && r[1] === 20, '돌아오는 새벽빛은 상한(37)까지만 · 생명은 그대로 (' + r + ')'); }
 { const r = c.ev(`(function(){ const {P,X}=mk(['MA-14'],['A2-42']); castSpell(X,0,P[0].field[0],1); return [P[0].light, P[1].field[0].t.alive]; })()`);
   ok(r[0] === undefined && r[1], '새벽빛을 모으지 않았으면 아무 일도 없다'); }
 { const r = c.ev(`(function(){ const {P,X}=mk(['MA-14'],['A2-15','A2-42']); P[0].light=2; P[0].life=30; P[1].life=37; castSpell(X,0,P[0].field[0],1); return [P[1].field[1].t.alive, hpLeft(P[1].field[0]), P[0].life, P[0].light]; })()`);
-  ok(!r[0] && r[1] === 0 && r[2] === 30 + 2 && r[3] === 0, '밀린 생명 7을 더해 9: 9/1/1 −1 → 4/1/6 −6 → 남은 2는 생명 (' + r + ')'); }
+  ok(!r[0] && r[1] === 0 && r[2] === 30 && r[3] === 2, '밀린 생명 7을 더해 9: 9/1/1 −1 → 4/1/6 −6 → 남은 2는 새벽빛 (' + r + ')'); }
 { const r = c.ev(`(function(){ const {P,X}=mk(['MA-14'],['A2-15']); P[0].light=0; P[0].life=30; P[1].life=34; castSpell(X,0,P[0].field[0],1); return hpLeft(P[1].field[0]); })()`);
   ok(r === 2, '새벽빛 0이어도 생명이 밀린 만큼(4)은 푼다 (' + r + ')'); }
 { const r = c.ev(`(function(){ const {P,X}=mk(['MA-14'],['A2-15']); P[0].life=30; P[1].life=40; castSpell(X,0,P[0].field[0],1); return hpLeft(P[1].field[0]); })()`);

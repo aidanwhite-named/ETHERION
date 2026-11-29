@@ -428,6 +428,8 @@ function ampHit(X, u, amp) {
 }
 function spellDmg(X, u, x, amp, phys) { const left = ampHit(X, u, amp); return (phys ? hit(x, u.t.d) : x) + left; }
 
+/* 2026-11-29 사용자: [저주 면역]은 상대가 거는 약화만 막는다 — 이 유닛 쪽이 쓴 마법(X.castBy)의 약화는 그대로 받는다 */
+function lockBlocks(X, u) { return !!u.t.lock && !(X && X.castBy != null && uSideOf(X, u) === X.P[X.castBy]); }
 function castSpell(X, caster, it, k) {
   X.casting = (X.casting || 0) + 1;   // 2026-11-16 마법이 발동하는 동안 새 오라 연출은 미룬다(step)
   const prevOffer = X.offerNow; X.offerNow = null;   // 2026-11-17 [제물] 증표: 이 마법이 겨눈 상대 유닛 (abOfferOpen · pickTargets · abOfferClose)
@@ -467,7 +469,7 @@ function castSpellCore(X, caster, it, k) {
       if (!src) { lg(X, "바로 뒤에 아군 유닛이 없어 효과가 없다", "sys"); return; }
       const sa = src.t.a, sd = src.t.d, sh = src.t.h;
       for (const u of pickTargets(X, caster, op.side || "both", { t: "all" }, k)) {
-        u.t.a = sa; if (!u.t.lock) u.t.d = sd; u.t.h = sh; applyFloor(u);
+        u.t.a = sa; if (!lockBlocks(X, u)) u.t.d = sd; u.t.h = sh; applyFloor(u);
         if (hpLeft(u) <= 0) u.t.alive = false;
         fl(X, u.uid, `${sa}/${sd}/${sh}`, "buff");
       }
@@ -483,7 +485,7 @@ function castSpellCore(X, caster, it, k) {
           if (op.coin) { const cx = x - (op.x || 0); if (op.cs === "d") md += cx; else if (op.cs === "h") mh += cx; else ma += cx; }
           const b0 = { a: u.t.a, d: u.t.d, h: u.t.h };
           if (ma) u.t.a = u.t.a + ma;
-          if (md && !(u.t.lock && md < 0)) u.t.d += md;   // v3.62.1 [저주 면역]은 깎기만 막음
+          if (md && !(lockBlocks(X, u) && md < 0)) u.t.d += md;   // v3.62.1 [저주 면역]은 깎기만 막음 (2026-11-29 상대가 건 것만)
           if (mh) u.t.h += mh;
           applyFloor(u);
           if (hpLeft(u) <= 0) { u.t.alive = false; lgDeath(X, u); }
@@ -495,7 +497,7 @@ function castSpellCore(X, caster, it, k) {
           if (blk) fl(X, u.uid, PIN_KO[u.t.floor[blk[0]].m] + " " + STAT_KO[blk[0]], "miss");
           break; }
         case "atk0": if (!op.coin || x > 0) { u.t.a = 0; applyFloor(u); fl(X, u.uid, u.t.a ? PIN_KO[u.t.floor.a.m] : "공격 0", u.t.a ? "miss" : "debuff"); } break;
-        case "swap": if (!u.t.lock) { const t = u.t.a; u.t.a = Math.max(0, u.t.d); u.t.d = t; applyFloor(u); fl(X, u.uid, "공방 교환", "debuff"); } break;
+        case "swap": if (!lockBlocks(X, u)) { const t = u.t.a; u.t.a = Math.max(0, u.t.d); u.t.d = t; applyFloor(u); fl(X, u.uid, "공방 교환", "debuff"); } break;
         case "shield": if (!op.coin || x > 0) { u.t.shield = true; fl(X, u.uid, "보호막", "shield"); } break;
         case "thorns": u.t.thorns += x; fl(X, u.uid, "가시 +" + x, "buff"); break;
         case "taunt": u.t.taunt = true; break;
@@ -517,7 +519,7 @@ function castSpellCore(X, caster, it, k) {
           if (abs.includes("수호")) u.t.taunt = false;
           fl(X, u.uid, "강화 해제", "debuff"); break; }
         /* v3.11 새 효과 (소환 마법을 바꾼 카드들) */
-        case "def0": if (!u.t.lock) { u.t.d = 0; applyFloor(u); fl(X, u.uid, u.t.d > 0 ? PIN_KO[u.t.floor.d.m] : "방어 0", u.t.d > 0 ? "miss" : "debuff"); } else fl(X, u.uid, "저주 면역", "miss"); break;
+        case "def0": if (!lockBlocks(X, u)) { u.t.d = 0; applyFloor(u); fl(X, u.uid, u.t.d > 0 ? PIN_KO[u.t.floor.d.m] : "방어 0", u.t.d > 0 ? "miss" : "debuff"); } else fl(X, u.uid, "저주 면역", "miss"); break;
         case "d2a": { const v = Math.max(0, u.t.d); if (v) addStat(X, u, "a", v); break; }
         case "endure": u.t.endure = true; fl(X, u.uid, "불굴", "shield"); break;
         case "pierce": u.t.pierce = true; fl(X, u.uid, "꿰뚫기", "buff"); break;
@@ -893,7 +895,7 @@ function fizzle(X, p, id, from, i, n) {
 /* v3.20 스탯 하나에 v를 더하고 표시를 지킨다. 실제로 바뀐 값을 띄우고 돌려준다 */
 function addStat(X, u, k, v) {
   const b = u.t[k];
-  if (k === "d" && u.t.lock && v < 0) { fl(X, u.uid, "저주 면역", "miss"); return 0; }
+  if (k === "d" && lockBlocks(X, u) && v < 0) { fl(X, u.uid, "저주 면역", "miss"); return 0; }
   u.t[k] = b + v;
   applyFloor(u);
   const r = u.t[k] - b;
@@ -906,7 +908,7 @@ function addStat(X, u, k, v) {
 function setStats(X, u, nv, tag) {
   const b = { a: u.t.a, d: u.t.d, h: hpLeft(u) };
   if (nv.a != null) u.t.a = Math.max(0, nv.a);
-  if (nv.d != null && !(u.t.lock && nv.d < u.t.d)) u.t.d = nv.d;
+  if (nv.d != null && !(lockBlocks(X, u) && nv.d < u.t.d)) u.t.d = nv.d;
   if (nv.h != null) { u.t.h = nv.h; u.t.dmg = 0; }
   applyFloor(u);
   const hl = hpLeft(u);
@@ -1189,7 +1191,7 @@ const SPELL_OPS_2 = {
       u.t.floor = Object.assign({}, u.t.floor);
       for (const s of sts) {
         const m = s === "h" && op.m === "L" ? "U" : op.m;
-        if (op.v != null && s !== "h" && !(s === "d" && u.t.lock)) { u.t[s] = op.v; applyFloor(u); }
+        if (op.v != null && s !== "h" && !(s === "d" && lockBlocks(X, u))) { u.t[s] = op.v; applyFloor(u); }
         const nb = pinBound(m, u.t[s]), ob = u.t.floor[s];
         if (ob) { const lo = ob.lo != null ? (nb.lo != null ? Math.max(ob.lo, nb.lo) : ob.lo) : nb.lo, hi = ob.hi != null ? (nb.hi != null ? Math.min(ob.hi, nb.hi) : ob.hi) : nb.hi;
           nb.lo = lo; nb.hi = hi; nb.m = lo != null && lo === hi ? "L" : hi == null ? "U" : lo == null ? "D" : m; }
@@ -2395,7 +2397,7 @@ Object.assign(SPELL_OPS, {
    켜는 곳: 2026-11-22 천족(A2) 깃발 플레이어는 판 처음부터 0으로 켜져 있다(js/game.js mkPlayer). 전에는 인내의 기도(a2Vigil)로 켰다.
    a2Dawn: 새벽빛을 모두 쓴다 — 새벽빛 + 내 생명이 상대보다 적은 만큼(새벽빛이 켜진 쪽만)을, 공격이 가장 높은 상대 유닛부터(같으면 앞 칸) 그만큼 체력을 깎고(방어 · 보호막 무시), 쓰러뜨리면 남은 몫은 다음 유닛에게.
      (v3.86 잰 값: 밀린 생명을 더하지 않으면 생명 10~19 밀린 판 승률이 그대로 8~9% — 막은 피해가 거의 다라서 앞설 때나 밀릴 때나 똑같이 모였다. 더하면 11%, 전체 승률 그대로)
-     그래도 남은 몫은 흩어진다(2026-11-29 — 전에는 내 생명으로 돌아왔다. 생명은 채우지도 깎지도 않는다). 새벽빛은 0이 되고 켜진 채 다시 모인다.
+     그래도 남은 몫은 새벽빛으로 돌아온다(새벽빛 상한까지 — 2026-11-29 사용자, 전: 내 생명으로). 새벽빛은 0이 된 뒤 남은 몫만큼 차고, 켜진 채 다시 모인다.
    a2Martyr: 이번 턴(이 전투) 이 마법 주인 쪽 유닛이 쓰러질 때마다 양옆(칸 순서로 가장 가까운 살아 있는 아군 유닛)에게 [보호막].
      sweep이 쓰러진 유닛을 치우기 전에(uPreSweep 다음) a2MartyrSweep이 본다. 이미 보호막이 있으면 그대로. */
 const A2_LIGHT_CAP = 37;   // v3.90 12 → 37 (사용자)
@@ -2454,8 +2456,8 @@ Object.assign(SPELL_OPS, {
       fl(X, tg.uid, "새벽빛 −" + x, "dmg big");
       if (hpLeft(tg) <= 0) { tg.t.alive = false; lgDeath(X, tg); }
     }
-    /* 2026-11-29 사용자: 남은 몫은 내 생명으로 돌아오지 않고 사라진다(생명은 채우지도 깎지도 않는다) */
-    lg(X, `[새벽의 해방] 새벽빛 ${L0}${behind ? ` + 밀린 생명 ${behind}` : ""}을 모두 풀었다${hit.length ? " → " + hit.join(" · ") : ""}${rem > 0 ? ` · 남은 ${rem}은 흩어졌다` : ""}`, "spell");
+    const back = rem > 0 ? a2LightAdd(X, caster, rem, "해방", it.uid) : 0;   // 2026-11-29 사용자: 남은 몫은 생명 대신 새벽빛으로 (상한 A2_LIGHT_CAP)
+    lg(X, `[새벽의 해방] 새벽빛 ${L0}${behind ? ` + 밀린 생명 ${behind}` : ""}을 모두 풀었다${hit.length ? " → " + hit.join(" · ") : ""}${back ? ` · 남은 빛 ${back}은 새벽빛으로 돌아왔다` : ""}`, "spell");
   },
   a2Martyr(X, caster, it, k, op) {
     X.a2Mar = X.a2Mar || [false, false]; X.a2Mar[caster] = true;
@@ -2727,7 +2729,8 @@ Object.assign(SPELL_OPS, {
 
 /* ---------- v3.95 천족: 빛의 심판 · 성흔 (카드 데이터는 js/spelltune.js "v3.95 천족") ----------
    a2Judge { n }: 아군 맨 앞 n기(칸 순, [수호] 무시)의 방어가 이번 턴 0이 된다. 실제로 깎인 방어의 합만큼 상대 대기열 맨 앞부터 체력을 깎는다.
-     쓰러뜨리고 남은 몫은 다음 유닛에게(보호막 · 가호에 막힌 몫은 사라진다 — [연쇄]와 같은 셈). [저주 면역] · 버팀/고정 방어는 깎이지 않아 셈에서 빠진다.
+     쓰러뜨리고 남은 몫은 다음 유닛에게(보호막 · 가호에 막힌 몫은 사라진다 — [연쇄]와 같은 셈). [저주 면역] 유닛은 깎이지 않고 셈에서도 빠진다.
+     버팀/고정 방어는 깎이지 않지만 셈에는 든다(2026-11-29 사용자 — 고정을 쓰는 의미). 셈은 깎기 전 방어.
    a2Wound(2026-11-22 성흔, 전 대신 속죄 a2Sub — 사용자: 자리만 옮기면 되는 효과라 바꿈): 이번 턴(이 전투) 이 마법 주인 쪽 아군 유닛이 실제로 잃은 체력만큼
      [새벽빛]이 모인다(X.a2Wound[i], hurt가 a2WoundLight로 센다 — 보호막 · 가호 · 사슬을 거친 뒤 남은 체력까지만, 넘친 피해는 안 셈). 같은 마법의 grant가 맨 앞 2기 [가호 1].
      막은 피해는 원래대로 a2Blk가 센다. 새벽빛이 없는 쪽(천족 깃발 아님)은 아무것도 모이지 않는다. */
@@ -2744,10 +2747,10 @@ Object.assign(SPELL_OPS, {
     let pool = 0;
     for (const u of A) {
       const b = Math.max(0, u.t.d);
-      if (u.t.lock) { fl(X, u.uid, "저주 면역", "miss"); continue; }
+      if (lockBlocks(X, u)) { fl(X, u.uid, "저주 면역", "miss"); continue; }   // 내 마법이라 늘 지나감 (2026-11-29)
       u.t.d = 0; applyFloor(u);
-      const cut = b - Math.max(0, u.t.d); pool += cut;
-      fl(X, u.uid, cut ? "방어 0" : (u.t.floor.d ? PIN_KO[u.t.floor.d.m] + " 방어" : "방어 0"), cut ? "debuff" : "miss");
+      const cut = b - Math.max(0, u.t.d); pool += b;   // 2026-11-29 사용자: 고정 · 버팀 방어는 안 깎여도 피해에는 센다
+      fl(X, u.uid, cut ? "방어 0" : (u.t.floor.d ? PIN_KO[u.t.floor.d.m] + " 방어" : "방어 0"), cut ? "debuff" : b ? "shield" : "miss");
     }
     const amp = pool > 0 && ampKind(C(it)) ? amplify(me) : 0;
     let left = pool, ampLeft = amp;   // [증폭]은 처음 맞는 유닛에 한 번(ampHit)
@@ -2830,7 +2833,8 @@ function a1Cursed(u) { return a1CurseList(u).length > 0 || !!(u && u.t && u.t.cu
 function a1CurseOn(X, u, kind, n, by, cls) {
   if (!u || !u.t || !u.t.alive || !(n > 0) || !A1_CURSE[kind]) return false;
   const ko = A1_CURSE[kind].ko;
-  if (u.t.lock) { fl(X, u.uid, "저주 면역", "miss"); lg(X, `[저주 면역] ${C(u).name}에게 [${ko} ${n}]이 걸리지 않았다`, "good"); return false; }
+  if (u.t.lock && !(by != null && X.P[by] === uSideOf(X, u))) {   // 2026-11-29 내 쪽이 건 [저주]는 막지 않는다
+    fl(X, u.uid, "저주 면역", "miss"); lg(X, `[저주 면역] ${C(u).name}에게 [${ko} ${n}]이 걸리지 않았다`, "good"); return false; }
   const k = uK(u), c = k.curse = k.curse || {};
   (c[kind] = c[kind] || []).push({ n, t: X.turn, by: by == null ? null : by });
   fl(X, u.uid, ko + " " + n, "debuff curse" + (cls ? " " + cls : ""));
