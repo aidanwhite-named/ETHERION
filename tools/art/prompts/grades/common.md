@@ -1,4 +1,4 @@
-# 일반 (Common) — 카드 일러스트 프롬프트 (362장, n2)
+# 일반 (Common) — 카드 일러스트 프롬프트 (360장, n2)
 
 > 1단 — 있는 그대로의 세계. 조용하고 담백하지만 정성껏 그린 그림. 빛은 장면에 쓴 광원뿐(덧붙인 빛 없음), 절제한 흙빛 색, 공기에는 먼지 · 연기 · 안개까지만, 닳고 손때 묻은 꾸밈없는 재질. 화려함이 아니라 관찰 · 질감 · 개성으로 좋은 그림.
 
@@ -617,19 +617,6 @@ ETHERION card art — painterly dark-fantasy illustration: confident visible bru
 Save the image file as: A2-05 문장 독수리.png — this is the name of the downloaded file only; the painting itself stays wordless.
 ```
 
-### A2-06 · 떠도는 후광
-솔란테의 새벽 · 유닛 · 레벨 1 · 일반 · 틀 `ground` L C `firstlight` · 프롬프트 n2 → `tools/art/inbox/A2-06 떠도는 후광.png`
-
-```
-Landscape 5:4 painting. Camera down in wet roadside grass, looking up a pilgrim road lined with knee-high stone saints in little niches. Over the nearest saint's bald stone head hovers a plain ring of golden light, far too wide for it and tilted like an oversized hat, already sliding off to the left toward the next statue in the row. Faint sparks trail from it and bead on the grass blades in the foreground. Blue-grey hour before sunrise; the ring is the warmest thing in sight and gilds the stone head beneath it.
-Colour: first light — cool blue-grey before dawn with a low band of pale gold (#ffe9a8).
-Setting, the land of light: a white citadel facing the first light of day, held together by oaths — pale stone, stained glass, candle wax, gilded shields, feathers and sunbeams with weight.
-Common — the quietest of the six rarity tiers. Mood: grounded, honest, quietly beautiful. Light: only the light the scene itself names, natural and soft. Saturation: restrained and earthy, the palette's key colour its one clear accent. Air: clear and ordinary — dust, smoke or mist at most. Surfaces: plain, worn, well-used materials, lovingly observed.
-Rarity ladder: common → superior → rare → epic → unique → special — each tier looks one clear step more radiant, mysterious and splendid than the tier below, and never outshines the tier above. Every tier is finished, beautiful work: the scene decides what is shown, the tier decides how splendid it looks.
-ETHERION card art — painterly dark-fantasy illustration: confident visible brushwork, deep shadow masses, luminous colour, a clear shape that reads at small size. One continuous painting from edge to edge — no border, frame, title strip or plaque, and no lettering.
-Save the image file as: A2-06 떠도는 후광.png — this is the name of the downloaded file only; the painting itself stays wordless.
-```
-
 ### MA-02 · 솔란테의 가호
 솔란테의 새벽 · 방어 마법 · 레벨 1 · 일반 · 틀 `object` L R `rosedawn` · 프롬프트 n2 → `tools/art/inbox/MA-02 솔란테의 가호.png`
 
@@ -693,19 +680,6 @@ Common — the quietest of the six rarity tiers. Mood: grounded, honest, quietly
 Rarity ladder: common → superior → rare → epic → unique → special — each tier looks one clear step more radiant, mysterious and splendid than the tier below, and never outshines the tier above. Every tier is finished, beautiful work: the scene decides what is shown, the tier decides how splendid it looks.
 ETHERION card art — painterly dark-fantasy illustration: confident visible brushwork, deep shadow masses, luminous colour, a clear shape that reads at small size. One continuous painting from edge to edge — no border, frame, title strip or plaque, and no lettering.
 Save the image file as: SA2-04 정의의 일격.png — this is the name of the downloaded file only; the painting itself stays wordless.
-```
-
-### A2-07 · 맹세의 발키리
-솔란테의 새벽 · 유닛 · 레벨 2 · 일반 · 틀 `profile` L R `whitegold` · 프롬프트 n2 → `tools/art/inbox/A2-07 맹세의 발키리.png`
-
-```
-Landscape 5:4 painting. Strict side view, flat as a carved frieze, along the rail of a narrow stone bridge: at the right a winged shieldmaiden in gold scale armour drops out of the sky feet-first, great white wings swept straight up, her round wood-and-gold shield thrust out to the left. It meets a falling axe-blade that enters from the left edge, a hand's width above a young spearman who has slipped to one knee beneath it. Her spear is still held upright, unused. High clear morning sun from behind the viewer, flat and bright on white stone and feathers, with thin blue shadows.
-Colour: white and gold — sunlit ivory and soft pale gold (#ffe9a8), airy, with cool blue shadow.
-Setting, the land of light: a white citadel facing the first light of day, held together by oaths — pale stone, stained glass, candle wax, gilded shields, feathers and sunbeams with weight.
-Common — the quietest of the six rarity tiers. Mood: grounded, honest, quietly beautiful. Light: only the light the scene itself names, natural and soft. Saturation: restrained and earthy, the palette's key colour its one clear accent. Air: clear and ordinary — dust, smoke or mist at most. Surfaces: plain, worn, well-used materials, lovingly observed.
-Rarity ladder: common → superior → rare → epic → unique → special — each tier looks one clear step more radiant, mysterious and splendid than the tier below, and never outshines the tier above. Every tier is finished, beautiful work: the scene decides what is shown, the tier decides how splendid it looks.
-ETHERION card art — painterly dark-fantasy illustration: confident visible brushwork, deep shadow masses, luminous colour, a clear shape that reads at small size. One continuous painting from edge to edge — no border, frame, title strip or plaque, and no lettering.
-Save the image file as: A2-07 맹세의 발키리.png — this is the name of the downloaded file only; the painting itself stays wordless.
 ```
 
 ### A2-09 · 새벽 수탉 수호병
@@ -994,6 +968,19 @@ ETHERION card art — painterly dark-fantasy illustration: confident visible bru
 Save the image file as: PN-A2-C2 엘라드의 오파님.png — this is the name of the downloaded file only; the painting itself stays wordless.
 ```
 
+### RA2-1 · 심판의 날
+솔란테의 새벽 · 공용 마법 · 레벨 4 · 일반 · 틀 `under` D C `glare` · 프롬프트 n2 → `tools/art/inbox/RA2-1 심판의 날.png`
+
+```
+Landscape 5:4 painting of a spell — the magic itself is the subject. Flat on the ground in the middle of a battle, looking at the sky: spear points, pike shafts and the tops of two different armies' standards lean in from every edge of the frame toward a sky that has become one sheet of white, brighter than noon. Every tip and banner, on both sides alike, is bleaching away from the top down. Directly overhead, one vast feathered wing crosses the glare as a dark shape, and the small patch of air beneath it keeps its ordinary colours. The whole sky is the light source, flat and blinding; only the underside of the wing and what lies beneath it hold shadow and colour.
+Colour: holy glare — blinding white-gold (#ffe9a8) light with dark shapes in front of it.
+Setting, the land of light: a white citadel facing the first light of day, held together by oaths — pale stone, stained glass, candle wax, gilded shields, feathers and sunbeams with weight.
+Common — the quietest of the six rarity tiers. Mood: grounded, honest, quietly beautiful. Light: only the light the scene itself names, natural and soft. Saturation: restrained and earthy, the palette's key colour its one clear accent. Air: clear and ordinary — dust, smoke or mist at most. Surfaces: plain, worn, well-used materials, lovingly observed.
+Rarity ladder: common → superior → rare → epic → unique → special — each tier looks one clear step more radiant, mysterious and splendid than the tier below, and never outshines the tier above. Every tier is finished, beautiful work: the scene decides what is shown, the tier decides how splendid it looks.
+ETHERION card art — painterly dark-fantasy illustration: confident visible brushwork, deep shadow masses, luminous colour, a clear shape that reads at small size. One continuous painting from edge to edge — no border, frame, title strip or plaque, and no lettering.
+Save the image file as: RA2-1 심판의 날.png — this is the name of the downloaded file only; the painting itself stays wordless.
+```
+
 ### A2-27 · 새벽 유니콘
 솔란테의 새벽 · 유닛 · 레벨 5 · 일반 · 틀 `far` L R `rosedawn` · 프롬프트 n2 → `tools/art/inbox/A2-27 새벽 유니콘.png`
 
@@ -1018,19 +1005,6 @@ Common — the quietest of the six rarity tiers. Mood: grounded, honest, quietly
 Rarity ladder: common → superior → rare → epic → unique → special — each tier looks one clear step more radiant, mysterious and splendid than the tier below, and never outshines the tier above. Every tier is finished, beautiful work: the scene decides what is shown, the tier decides how splendid it looks.
 ETHERION card art — painterly dark-fantasy illustration: confident visible brushwork, deep shadow masses, luminous colour, a clear shape that reads at small size. One continuous painting from edge to edge — no border, frame, title strip or plaque, and no lettering.
 Save the image file as: A2-28 광장의 성자상.png — this is the name of the downloaded file only; the painting itself stays wordless.
-```
-
-### RA2-1 · 심판의 날
-솔란테의 새벽 · 공용 마법 · 레벨 5 · 일반 · 틀 `under` D C `glare` · 프롬프트 n2 → `tools/art/inbox/RA2-1 심판의 날.png`
-
-```
-Landscape 5:4 painting of a spell — the magic itself is the subject. Flat on the ground in the middle of a battle, looking at the sky: spear points, pike shafts and the tops of two different armies' standards lean in from every edge of the frame toward a sky that has become one sheet of white, brighter than noon. Every tip and banner, on both sides alike, is bleaching away from the top down. Directly overhead, one vast feathered wing crosses the glare as a dark shape, and the small patch of air beneath it keeps its ordinary colours. The whole sky is the light source, flat and blinding; only the underside of the wing and what lies beneath it hold shadow and colour.
-Colour: holy glare — blinding white-gold (#ffe9a8) light with dark shapes in front of it.
-Setting, the land of light: a white citadel facing the first light of day, held together by oaths — pale stone, stained glass, candle wax, gilded shields, feathers and sunbeams with weight.
-Common — the quietest of the six rarity tiers. Mood: grounded, honest, quietly beautiful. Light: only the light the scene itself names, natural and soft. Saturation: restrained and earthy, the palette's key colour its one clear accent. Air: clear and ordinary — dust, smoke or mist at most. Surfaces: plain, worn, well-used materials, lovingly observed.
-Rarity ladder: common → superior → rare → epic → unique → special — each tier looks one clear step more radiant, mysterious and splendid than the tier below, and never outshines the tier above. Every tier is finished, beautiful work: the scene decides what is shown, the tier decides how splendid it looks.
-ETHERION card art — painterly dark-fantasy illustration: confident visible brushwork, deep shadow masses, luminous colour, a clear shape that reads at small size. One continuous painting from edge to edge — no border, frame, title strip or plaque, and no lettering.
-Save the image file as: RA2-1 심판의 날.png — this is the name of the downloaded file only; the painting itself stays wordless.
 ```
 
 ### A2-29 · 새벽성 발키리 대장

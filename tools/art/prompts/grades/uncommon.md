@@ -1,4 +1,4 @@
-# 고급 (Superior) — 카드 일러스트 프롬프트 (129장, n2)
+# 고급 (Superior) — 카드 일러스트 프롬프트 (131장, n2)
 
 > 2단 — 솜씨와 숙련. 자신 있고 말끔하다. 장면의 빛에 윤곽을 따는 깨끗한 두 번째 빛, 조금 더 맑고 진한 색, 공기는 아직 평범하지만(마법 없음) 모서리 · 금속에 따뜻한 금빛이 몇 점, 잘 만들고 잘 손질한 재질과 더 또렷한 묘사.
 
@@ -186,6 +186,32 @@ Superior — second of the six rarity tiers, one clear step above common. Mood: 
 Rarity ladder: common → superior → rare → epic → unique → special — each tier looks one clear step more radiant, mysterious and splendid than the tier below, and never outshines the tier above. Every tier is finished, beautiful work: the scene decides what is shown, the tier decides how splendid it looks.
 ETHERION card art — painterly dark-fantasy illustration: confident visible brushwork, deep shadow masses, luminous colour, a clear shape that reads at small size. One continuous painting from edge to edge — no border, frame, title strip or plaque, and no lettering.
 Save the image file as: A2-01 견습생의 기도 촛불.png — this is the name of the downloaded file only; the painting itself stays wordless.
+```
+
+### A2-06 · 떠도는 후광
+솔란테의 새벽 · 유닛 · 레벨 1 · 고급 · 틀 `ground` L C `firstlight` · 프롬프트 n2 → `tools/art/inbox/A2-06 떠도는 후광.png`
+
+```
+Landscape 5:4 painting. Camera down in wet roadside grass, looking up a pilgrim road lined with knee-high stone saints in little niches. Over the nearest saint's bald stone head hovers a plain ring of golden light, far too wide for it and tilted like an oversized hat, already sliding off to the left toward the next statue in the row. Faint sparks trail from it and bead on the grass blades in the foreground. Blue-grey hour before sunrise; the ring is the warmest thing in sight and gilds the stone head beneath it.
+Colour: first light — cool blue-grey before dawn with a low band of pale gold (#ffe9a8).
+Setting, the land of light: a white citadel facing the first light of day, held together by oaths — pale stone, stained glass, candle wax, gilded shields, feathers and sunbeams with weight.
+Superior — second of the six rarity tiers, one clear step above common. Mood: assured, polished, capable. Light: the scene's light plus a clean second light tracing the subject's edges. Saturation: a little richer and clearer than everyday. Air: still ordinary, but a few warm-gold (#f2cf3d) glints catch on edges and metal. Surfaces: well-made and well-kept, crisper and finer in detail.
+Rarity ladder: common → superior → rare → epic → unique → special — each tier looks one clear step more radiant, mysterious and splendid than the tier below, and never outshines the tier above. Every tier is finished, beautiful work: the scene decides what is shown, the tier decides how splendid it looks.
+ETHERION card art — painterly dark-fantasy illustration: confident visible brushwork, deep shadow masses, luminous colour, a clear shape that reads at small size. One continuous painting from edge to edge — no border, frame, title strip or plaque, and no lettering.
+Save the image file as: A2-06 떠도는 후광.png — this is the name of the downloaded file only; the painting itself stays wordless.
+```
+
+### A2-07 · 맹세의 발키리
+솔란테의 새벽 · 유닛 · 레벨 2 · 고급 · 틀 `profile` L R `whitegold` · 프롬프트 n2 → `tools/art/inbox/A2-07 맹세의 발키리.png`
+
+```
+Landscape 5:4 painting. Strict side view, flat as a carved frieze, along the rail of a narrow stone bridge: at the right a winged shieldmaiden in gold scale armour drops out of the sky feet-first, great white wings swept straight up, her round wood-and-gold shield thrust out to the left. It meets a falling axe-blade that enters from the left edge, a hand's width above a young spearman who has slipped to one knee beneath it. Her spear is still held upright, unused. High clear morning sun from behind the viewer, flat and bright on white stone and feathers, with thin blue shadows.
+Colour: white and gold — sunlit ivory and soft pale gold (#ffe9a8), airy, with cool blue shadow.
+Setting, the land of light: a white citadel facing the first light of day, held together by oaths — pale stone, stained glass, candle wax, gilded shields, feathers and sunbeams with weight.
+Superior — second of the six rarity tiers, one clear step above common. Mood: assured, polished, capable. Light: the scene's light plus a clean second light tracing the subject's edges. Saturation: a little richer and clearer than everyday. Air: still ordinary, but a few warm-gold (#f2cf3d) glints catch on edges and metal. Surfaces: well-made and well-kept, crisper and finer in detail.
+Rarity ladder: common → superior → rare → epic → unique → special — each tier looks one clear step more radiant, mysterious and splendid than the tier below, and never outshines the tier above. Every tier is finished, beautiful work: the scene decides what is shown, the tier decides how splendid it looks.
+ETHERION card art — painterly dark-fantasy illustration: confident visible brushwork, deep shadow masses, luminous colour, a clear shape that reads at small size. One continuous painting from edge to edge — no border, frame, title strip or plaque, and no lettering.
+Save the image file as: A2-07 맹세의 발키리.png — this is the name of the downloaded file only; the painting itself stays wordless.
 ```
 
 ### A2-41 · 돌격 페가수스

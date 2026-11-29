@@ -56,8 +56,8 @@ Colour: [② 배색 — 깃발의 배색 여섯 가운데 그 카드가 고른 �
 | 등급 | 색 | 장수 | 유닛 · 마법 · 아이템 | 프롬프트 | 파일 |
 |---|---|---|---|---|---|
 | 소환물 (Summoned) | `#8fdcff` | 17 | 13 · 4 · 0 | n2 | `prompts/grades/token.md` |
-| 일반 (Common) | `#f4f1ea` | 362 | 212 · 110 · 40 | n2 | `prompts/grades/common.md` |
-| 고급 (Superior) | `#f2cf3d` | 129 | 78 · 35 · 16 | n2 | `prompts/grades/uncommon.md` |
+| 일반 (Common) | `#f4f1ea` | 360 | 210 · 110 · 40 | n2 | `prompts/grades/common.md` |
+| 고급 (Superior) | `#f2cf3d` | 131 | 80 · 35 · 16 | n2 | `prompts/grades/uncommon.md` |
 | 레어 (Rare) | `#4ea8ff` | 59 | 9 · 41 · 9 | n2 | `prompts/grades/rare.md` |
 | 강화 (Empowered) | `#3fe0c0` | 40 | 40 · 0 · 0 | n2 | `prompts/grades/upgrade.md` |
 | 에픽 (Epic) | `#b46cff` | 63 | 36 · 18 · 9 | n3 | `prompts/grades/epic.md` |

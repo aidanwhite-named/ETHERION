@@ -66,7 +66,8 @@ if (typeof ELF_GRADES !== "undefined") Object.assign(CARD_GRADES, ELF_GRADES);  
 if (typeof GOBLIN_GRADES !== "undefined") Object.assign(CARD_GRADES, GOBLIN_GRADES);   // v3.73 잿불 고블린 [점화] · [화염 갑주] 유닛 · 기폭 (js/goblin.js)
 if (typeof ITEMREWORK_GRADES !== "undefined") Object.assign(CARD_GRADES, ITEMREWORK_GRADES);   // v3.80 아이템 등급 규칙 — 별 고급 2장 · 노래 에픽 (js/itemrework.js)
 if (typeof TROLL_GRADES !== "undefined") Object.assign(CARD_GRADES, TROLL_GRADES);   // v3.85 트롤 마법: 재생의 숲 고급 · 고목 내려찍기 에픽 (js/troll.js)
-if (typeof SPELLTUNE_GRADES !== "undefined") Object.assign(CARD_GRADES, SPELLTUNE_GRADES);   // v3.94 마법 등급 맞추기: 아군 전체 마법은 레어 (js/spelltune.js)
+if (typeof SPELLTUNE_GRADES !== "undefined") Object.assign(CARD_GRADES, SPELLTUNE_GRADES);
+if (typeof CEL_GRADES !== "undefined") Object.assign(CARD_GRADES, CEL_GRADES);   // 2026-11-29 천족 고급: 떠도는 후광 · 맹세의 발키리 · 새벽성 방패병 (js/celestial.js)   // v3.94 마법 등급 맞추기: 아군 전체 마법은 레어 (js/spelltune.js)
 
 function gradeOf(c) { const id = typeof c === "string" ? c : c && c.id; return CARD_GRADES[id] || "common"; }
 for (const c of CARD_LIST) c.grade = gradeOf(c);
