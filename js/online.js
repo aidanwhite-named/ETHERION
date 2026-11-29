@@ -24,6 +24,10 @@ const ORIG_ACT = {};
 for (const name of ACT_FNS) {
   const f = window[name]; ORIG_ACT[name] = f;
   window[name] = function (p, ...a) {
+    if (typeof G !== "undefined" && G && G.cfg && G.cfg.srv && p && p.idx === G.me && !Online.applying) {   // 2026-11-29 서버가 갖는 판: 내 화면에 먼저 두고 서버에 보낸다 — 서버가 판정한 판이 돌아와 덮는다
+      if (name === "actShuffle") { Online.srvAct(name, a); return true; }   // 덱이 기기에 없다 — 서버만 섞는다
+      const ok = f(p, ...a); if (ok) Online.srvAct(name, a); return ok;
+    }
     const r = f(p, ...a);
     if (r && typeof G !== "undefined" && G && G.online && p && p.idx === G.me && !Online.applying) Online.send({ t: "act", fn: name, a });
     return r;
@@ -191,7 +195,7 @@ const Online = {
   send(m) { try { if (this.conn && this.conn.open !== false) this.conn.send(m); } catch (e) { console.warn("[online] send", e); } },
   reset() {
     this.close();
-    Object.assign(this, { role: null, code: "", foeDeck: null, foeName: "", q: [], waiters: [], wantAgain: false, foeAgain: false, sums: {}, warned: false, byeSeen: false, expect: null, foeEmote: false });
+    Object.assign(this, { role: null, code: "", foeDeck: null, foeName: "", q: [], waiters: [], wantAgain: false, foeAgain: false, sums: {}, warned: false, byeSeen: false, expect: null, foeEmote: false, srv: null });
   },
   close() {
     const c = this.conn, p = this.peer; this.conn = null; this.peer = null;
@@ -201,6 +205,181 @@ const Online = {
   },
   /* 경기를 떠날 때 (대기실로) */
   leave() { this.send({ t: "bye" }); setTimeout(() => this.reset(), 150); },
+
+  /* ---------- 2026-11-29 서버가 갖는 판 (server/match.js) ----------
+     시드 · 두 덱 · 판정은 서버만 갖는다. 이 기기는 서버가 준 "내가 볼 판"(내 손패 · 공개된 전장 · 상대 손패 장수 · 덱 장수)을 그리고 수만 보낸다.
+     준비 단계의 수는 내 화면에 먼저 두고(srvAct) 서버의 판이 돌아오면 그것으로 덮는다. 전투는 서버가 준 시드 · 시작 그림으로 이 기기가 그린다(js/game.js runCombat) */
+  srv: null,
+  HID: "__hid",   // 상대가 뒷면으로 놓은 마법의 자리(무슨 카드인지 이 기기는 모른다)
+  srvPost(b) { const S = this.srv; return Net.fetch("POST", "/api/match", Object.assign({ id: S.id, ln: S.ln, en: S.en }, b)); },
+  async srvJoin(id) {
+    this.reset();
+    if (!Object.prototype.hasOwnProperty.call(CARDS, this.HID)) Object.defineProperty(CARDS, this.HID, { value: { id: this.HID, name: "마법 카드", type: "spell", lv: 0, group: null, co: [], text: "", hid: true }, enumerable: false });
+    const S = this.srv = { id, ver: -1, ln: 0, en: 0, nw: null, live: true, chain: Promise.resolve(), pend: 0, wake: [], ctl: null, log: [], combat: null, inCombat: false, doneTurn: 0 };
+    const nw = await this.srvPost({ a: "poll", ver: -1 });
+    if (!nw || !nw.ok || this.srv !== S) { if (this.srv === S) this.srv = null; throw new Error((nw && nw.msg) || "match"); }
+    this.role = "srv"; this.me = nw.you; this.foeName = nw.names[1 - nw.you]; this.foeEmote = true;
+    S.nw = nw; S.ver = nw.ver; S.log = nw.log.slice(); S.ln = nw.ln; S.en = nw.en;
+    this.conn = { open: true, srv: true, send: m => this.srvSend(m), close: () => { if (!S.live) return; S.live = false; try { if (S.ctl) S.ctl.abort(); } catch (e) {} const w = S.wake; S.wake = []; for (const f of w) f(); } };
+    if (this.ui) { this.ui.close(); this.ui = null; }
+    const inRoom = typeof Rooms !== "undefined" && Rooms.inRoom();
+    if (inRoom) Rooms.onBegin();
+    document.querySelectorAll(".result, .modal-wrap").forEach(e => e.remove());
+    const nm = i => String(nw.names[i] || "").replace(/[<>&"'`]/g, "").slice(0, 16) || (i ? "도전자" : "방장");
+    const side = i => ({ name: nm(i), group: nw.groups[i], cards: {}, rec: nw.info && nw.info.rec ? nw.info.rec[i] : null });
+    const cfg = { mode: "online", srv: true, me: this.me, p0: side(0), p1: side(1), trial: !!(nw.info && nw.info.trial && nw.info.trial[this.me]) };
+    if (typeof App !== "undefined") { App.screen = "game"; if (typeof Bg !== "undefined") Bg.set("off"); }
+    cfg.onExit = () => { if (typeof App !== "undefined") App.screen = null; if (typeof Rooms !== "undefined" && Rooms.inRoom()) Rooms.back(); else if (inRoom && typeof showRooms === "function") showRooms(); else if (typeof showLobby === "function") showLobby(); };
+    startMatch(cfg);
+    if (typeof FEEL !== "undefined") FEEL.play("match_found", .9);
+    toast(`${this.foeName}와(과) 연결되었습니다. 행운을!`, "good");
+    this.srvPoll(S);
+  },
+  /* 서버가 준 판을 화면의 판(G)에 옮긴다 */
+  srvApply(nw) {
+    const v = nw && nw.view, S = this.srv; if (!v || !G || !G.cfg.srv) return;
+    G.turn = v.turn; G.attacker = v.attacker; G.rules = v.rules || {}; UID = v.uid; G.leave = Object.assign({}, v.leave || {});
+    if (G.phase !== "over") G.phase = v.phase;
+    v.players.forEach((vp, i) => {
+      const p = G.players[i], keep = { name: p.name, rec: p.rec };
+      Object.assign(p, JSON.parse(JSON.stringify(vp)), keep);
+      p.hand = p.hand.map(h => (h.id ? h : { uid: h.uid, id: this.HID }));
+      p.field = p.field.map(it => (!it ? null : it.hid ? { uid: it.uid, id: this.HID } : it));
+      p.deck = Array(vp.deckN).fill(this.HID);
+      for (const it of p.hand) G.reg[it.uid] = it;
+      for (const it of p.field) if (it) { G.reg[it.uid] = it; if (it.item && it.item.uid != null) G.reg[it.item.uid] = it.item; }
+    });
+    G.log = S.log.map(x => ({ text: x.text, cls: x.cls || "" }));
+    if (G.sel && G.sel.kind === "hand" && !G.players[G.me].hand.some(it => it.uid === G.sel.uid)) G.sel = null;
+  },
+  srvInit() { this.srvApply(this.srv.nw); },
+  /* 서버 소식 하나를 받는다(poll · 수의 답 어느 쪽이든): 기록 · 소식은 겹치지 않게 잇고, 판은 보낸 수가 다 판정된 뒤 · 전투를 그리는 중이 아닐 때만 덮는다 */
+  srvTake(nw, force) {
+    const S = this.srv; if (!S || !nw || !nw.view || !S.live) return;
+    { const from = nw.ln - nw.log.length; for (let k = Math.max(0, S.ln - from); k < nw.log.length; k++) S.log.push(nw.log[k]); S.ln = Math.max(S.ln, nw.ln); }
+    for (const e of nw.ev || []) {
+      if (e.n <= S.en) continue; S.en = e.n;
+      if (e.p === this.me) continue;
+      if (e.t === "emote") { if (typeof Emote !== "undefined") Emote.recv({ i: e.i }); }
+      else if (e.t === "coin") this.recv({ t: "coin", k: e.k, flip: e.flip, heads: e.heads });
+    }
+    if (nw.ver < S.ver && !force) return;
+    S.ver = nw.ver; S.nw = nw;
+    if (nw.wait === "combat" && nw.combat && !S.inCombat) S.combat = nw.combat;
+    if (nw.result) this.srvOver(nw);
+    else if (!S.inCombat && (S.pend === 0 || force) && this.inMatch() && G.phase !== "over") { this.srvApply(nw); render(); }
+    const w = S.wake; S.wake = []; for (const f of w) f();
+  },
+  srvOver(nw) {
+    const S = this.srv; if (!this.inMatch() || G.phase === "over") return;
+    if (!S.inCombat) this.srvApply(nw);
+    G.winner = nw.result.winner; G.reason = nw.result.reason || ""; G.phase = "over";
+    if (nw.result.how && nw.result.how !== "play" && G.winner === this.me && typeof FEEL !== "undefined") FEEL.play("foe_left", .8);
+    const mb = document.querySelector(".mull-modal .modal-btns .btn"); if (mb) mb.click();
+    if (typeof FX !== "undefined" && FX.coinAbort) FX.coinAbort();
+    if (G.ready) { const r = G.ready; G.ready = null; G.control = null; r(); }
+    this.flush();
+    render();
+  },
+  async srvPoll(S) {
+    let fails = 0;
+    while (S.live && this.srv === S) {
+      let r = null;
+      try {
+        S.ctl = new AbortController();
+        const res = await fetch(Net.base + "/api/match", { method: "POST", signal: S.ctl.signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + Net.token }, body: JSON.stringify({ a: "poll", id: S.id, ver: S.ver, ln: S.ln, en: S.en }) });
+        r = await res.json();
+      } catch (e) { r = null; }
+      if (!S.live || this.srv !== S) return;
+      if (r && r.ok) { fails = 0; this.srvTake(r); if (r.result) return; continue; }
+      if ((r && r.gone) || ++fails >= 8) { S.live = false; if (this.conn && this.conn.srv) this.lost(); const w = S.wake; S.wake = []; for (const f of w) f(); return; }
+      await wait(1500);
+    }
+  },
+  /* 준비 단계의 수: 차례대로 보낸다. 둘 수 없다는 답이 오면 서버의 판으로 되돌린다 */
+  srvAct(fn, a) {
+    const S = this.srv; if (!S || !S.live) return;
+    S.pend++;
+    S.chain = S.chain.then(() => this.srvPost({ a: "act", fn, v: a })).then(r => {
+      S.pend--;
+      if (r && r.bad) { toast(r.msg || "둘 수 없는 수입니다.", "warn"); this.srvTake(r, true); }
+      else if (r && r.ok) this.srvTake(r);
+      else if (r && !r.net && this.inMatch() && S.nw) { toast((r && r.msg) || "수를 보내지 못했습니다.", "warn"); if (S.pend === 0) { this.srvApply(S.nw); render(); } }
+    }).catch(e => { S.pend = Math.max(0, S.pend - 1); console.warn("[online] act", e); });
+  },
+  /* 코인 다시 던지기: 결과(앞면인가)는 서버가 정한다. 던질 수 없으면 null */
+  async srvCoin(n, uid, g, k) {
+    const r = await this.srvPost({ a: "coin", n, uid, idx: g, k });
+    if (r && r.ok && typeof r.heads === "boolean") { this.srvTake(r); return r.heads; }
+    return null;
+  },
+  /* 예전 길(상대 기기에 보내기)로 나가던 말을 서버 요청으로 */
+  srvSend(m) {
+    const S = this.srv; if (!S || !S.live || !m) return;
+    if (m.t === "act" && m.fn === "order") this.srvAct("order", m.a);
+    else if (m.t === "coin" && m.flip == null) this.srvPost({ a: "coin", idx: null, k: m.k });
+    else if (m.t === "emote") this.srvPost({ a: "emote", i: m.i });
+    else if (m.t === "surrender" || m.t === "bye") { if (!S.nw || !S.nw.result) this.srvPost({ a: "quit" }); }
+    else if (m.t === "again") toast(typeof Rooms !== "undefined" && Rooms.inRoom() ? "방으로 돌아가 다시 준비해 주세요." : "대기실에서 다시 방을 만들어 주세요.", "warn");
+  },
+  /* 판의 흐름: 서버가 기다리는 것(wait)에 따라 — 시작 핸드 → 준비(내 차례면 내가 두고 준비 완료) → 전투(그리고 끝났다고 알림) → … */
+  async srvLoop(myG, deal) {
+    const S = this.srv; let shown = null, mulled = false, first = false;
+    const live = () => G === myG && S.live && this.srv === S && G.phase !== "over";
+    const changed = () => new Promise(r => S.wake.push(r));
+    if (deal) await openingDeal(myG, deal);
+    while (live()) {
+      const nw = S.nw;
+      if (nw.result) break;
+      if (nw.wait === "mull") {
+        if (!mulled) {
+          mulled = true; G.viewer = G.me; render();
+          const mine = await mulliganUI(G.players[G.me]);
+          if (!live()) break;
+          const r = await this.srvPost({ a: "mull", u: mine }); if (r && r.ok) this.srvTake(r, true);
+          if (live() && S.nw.wait === "mull") toast("상대가 시작 핸드를 고르는 중…", "");
+          else if (mine.length) toast(`${mine.length}장을 새로 뽑았습니다.`, "good");
+          continue;
+        }
+        await changed(); continue;
+      }
+      if (!first) {
+        first = true; G.viewer = G.me; render(); sfx("first_turn");
+        await phaseBanner(G.attacker === G.viewer ? "선공" : "후공", `동전 던지기 결과: ${G.players[G.attacker].name}이(가) 먼저 공격합니다`, "coin", 1500);
+        continue;
+      }
+      const bk = G.turn + ":" + G.phase;
+      if (bk !== shown) { shown = bk; const b = bannerFor(G.phase); if (b) { bannerSfx(b); await phaseBanner(b[0], b[1], b[2], 0, G.phase === "combat" ? 1 : 3, b[3]); } if (!live()) break; continue; }
+      if (nw.wait === "prep") {
+        if (nw.p === G.me) {
+          const key = bk;
+          await humanPrep(G.players[G.me]);
+          if (!live()) break;
+          G.control = null; G.sel = null; render();
+          await S.chain;   // 보낸 수가 다 판정된 뒤에 준비 완료
+          const r = await this.srvPost({ a: "ready" });
+          if (r && r.ok) this.srvTake(r, true);
+          else if (live() && G.turn + ":" + G.phase === key) { await wait(800); }   // 닿지 않았다 — 다시 둔다
+        } else { if (G.control != null) { G.control = null; G.sel = null; render(); } await changed(); }
+        continue;
+      }
+      if (nw.wait === "combat" && nw.combat && S.doneTurn !== nw.combat.turn) {
+        S.combat = nw.combat; S.inCombat = true; G.control = null; G.phase = "combat"; render();
+        try { await runCombat(); } finally { S.inCombat = false; }
+        if (G !== myG || this.srv !== S) return;
+        S.doneTurn = nw.combat.turn;
+        if (G.phase === "over") break;
+        const r = await this.srvPost({ a: "cdone", turn: nw.combat.turn });
+        if (r && r.ok) this.srvTake(r, true); else if (S.nw) { this.srvApply(S.nw); render(); }
+        continue;
+      }
+      await changed();
+    }
+    if (G !== myG) return;
+    if (S.nw && S.nw.result && G.phase !== "over") this.srvOver(S.nw);
+    render(); await T(500);
+    if (G === myG) showResult();
+  },
 
   /* ---------- 받기 ---------- */
   recv(m) {
@@ -280,10 +459,28 @@ const Online = {
   },
   onStart(m) {
     if (this.role !== "guest") return;
+    /* 2026-11-29 방장 기기가 보낸 시작: 덱 두 벌이 올바르고 내 덱이 내가 보낸 그대로여야 한다 */
+    if (!Array.isArray(m.decks) || m.decks.length !== 2 || !this.validDeck(m.decks[0]) || !this.validDeck(m.decks[1]) || !this.deck || m.decks[1].group !== this.deck.group || !this.sameCards(m.decks[1].cards, this.deck.cards) || !Number.isFinite(+m.seed)) {
+      toast("상대가 보낸 대전 정보가 올바르지 않아 시작하지 않았습니다.", "warn"); if (this.ui) this.ui.fail("대전 정보가 올바르지 않습니다."); this.leave(); return;
+    }
     this.foeEmote = !!m.em;
-    this.begin(m.seed, m.decks);
+    this.begin(m.seed >>> 0, m.decks);
   },
-  validDeck(d) { return d && typeof d === "object" && GROUPS[d.group] && d.cards && Object.keys(d.cards).every(id => CARDS[id]); },
+  /* 2026-11-29 상대 기기가 보낸 덱: 그 깃발의 카드 · 같은 카드 최대 장수 · 정확히 RULES.deckSize장 (Store.validateDeck과 같은 규칙, 보유는 서버가 판 끝에 본다).
+     예전엔 카드 ID만 봐서 아무 카드나 몇 장이든 넣은 덱 · 장수 10억(상대 화면 멈춤)이 통했다 */
+  validDeck(d) {
+    if (!d || typeof d !== "object" || typeof d.group !== "string" || !Object.prototype.hasOwnProperty.call(GROUPS, d.group)) return false;
+    const cs = d.cards; if (!cs || typeof cs !== "object" || Array.isArray(cs)) return false;
+    let n = 0;
+    for (const id of Object.keys(cs)) {
+      const k = cs[id], c = Object.prototype.hasOwnProperty.call(CARDS, id) ? CARDS[id] : null;
+      if (k === 0) continue;
+      if (!c || !deckable(c, d.group) || !Number.isInteger(k) || k < 0 || k > maxCopiesOf(c)) return false;
+      n += k;
+    }
+    return n === RULES.deckSize;
+  },
+  sameCards(a, b) { const f = m => Object.keys(m || {}).filter(k => m[k] > 0).sort().map(k => k + ":" + m[k]).join(","); return f(a) === f(b); },
   begin(seed, decks) {
     this.me = this.role === "host" ? 0 : 1;
     this.foeName = decks[1 - this.me].name;
@@ -352,7 +549,7 @@ const Online = {
     return h;
   },
   checkTurn() {
-    if (!this.inMatch() || G.phase === "over") return;
+    if (!this.inMatch() || G.phase === "over" || G.cfg.srv) return;
     const h = this.digest(), k = G.turn;
     this.sums[k] = Object.assign(this.sums[k] || {}, { mine: h });
     this.send({ t: "sum", turn: k, h });

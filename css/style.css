@@ -1547,9 +1547,11 @@ html:not(.appui) .screen-editor.ed-flow .editor .ed-deck { position: sticky; top
 
 /* 멀리건 */
 .mull-modal { max-width: 920px; }
+/* 2026-11-28 시작 핸드 카드 두 배(사용자): 폭 138 → 276까지, 화면 폭 · 높이에 맞춰 한 줄 6장 */
+.modal.mull-modal { width: min(1800px, 100%); max-width: none; }
 .mull-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 10px 0 6px; }
 .mull-card { position: relative; background: none; border: 0; padding: 0; cursor: pointer; border-radius: 10px; transition: transform .15s; }
-.mull-card .card { --cw: clamp(96px, 12vw, 138px); }
+.mull-card .card { --cw: clamp(96px, min(calc((100vw - 200px) / 6.4), calc((100dvh - 330px) / 1.4)), 276px); }
 .mull-card:hover { transform: translateY(-4px); }
 .mull-card .mull-tag { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-8deg); padding: 4px 12px; border-radius: 4px; background: rgba(239, 106, 92, .92); color: #fff; font-weight: 800; letter-spacing: .1em; opacity: 0; transition: opacity .15s; pointer-events: none; }
 .mull-card.on .card { filter: saturate(.3) brightness(.6); }

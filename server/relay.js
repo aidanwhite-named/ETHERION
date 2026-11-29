@@ -19,7 +19,11 @@ const RELAY = {
   holdMs: 20000,     // recv를 붙잡는 시간
   goneMs: 60000,     // 상대가 이만큼 묻지 않으면 끊긴 것으로
   keep: 400,         // 한쪽이 받지 않고 쌓아 둘 메시지 수
-  bytes: 64000       // 메시지 하나 크기(JSON 글자 수) — 덱 두 벌이 든 start도 넉넉히
+  bytes: 64000,      // 메시지 하나 크기(JSON 글자 수) — 덱 두 벌이 든 start도 넉넉히
+  /* 2026-11-29 보안 점검: 받지 않고 쌓아 두는 양 · 한 사람이 열어 두는 번호에 상한 (메모리를 채워 서버를 끄거나 번호 500개를 혼자 다 잡던 구멍) */
+  sideBytes: 300000, // 한쪽이 받지 않고 쌓아 둘 크기(글자 수) — 보통은 받는 쪽이 바로 가져가 거의 비어 있다
+  allBytes: 48e6,    // 서버 전체에 쌓아 둘 크기
+  perUser: 2         // 한 사람이 열어 둘 번호(PC · 폰). 더 열면 가장 오래된 것을 닫는다
 };
 const RELAY_LIMITS = {
   relayOpen: { n: 20, ms: 60e3 },     // 한 사람 1분에 번호 20개
@@ -30,7 +34,11 @@ const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // js/online.js ROOM_ABC와 같
 
 function makeRelay({ limited, hit }) {
   const chans = new Map();   // code → { at, side: [방장, 상대], out: [내보낸 상대] }
-  const side = uid => ({ uid, key: crypto.randomBytes(16).toString("hex"), q: [], n: 0, s: 0, seen: Date.now(), closed: false, kicked: false, wait: null });
+  let total = 0;             // 서버 전체에 쌓인 크기
+  const side = uid => ({ uid, key: crypto.randomBytes(16).toString("hex"), q: [], qb: 0, n: 0, s: 0, seen: Date.now(), closed: false, kicked: false, wait: null });
+  const shiftQ = S => { const x = S.q.shift(); S.qb -= x.z; total -= x.z; };
+  const empty = S => { while (S.q.length) shiftQ(S); };
+  function drop(code) { const ch = chans.get(code); if (!ch) return; for (const x of ch.side.concat(ch.out)) if (x) { x.closed = true; empty(x); wake(x); } chans.delete(code); }
   const fail = (msg, x) => Object.assign({ ok: false, msg }, x);
   function newCode() { for (;;) { let c = ""; for (const b of crypto.randomBytes(5)) c += ABC[b % ABC.length]; if (!chans.has(c)) return c; } }
   function wake(S) { if (S.wait) { const w = S.wait; S.wait = null; w(); } }
@@ -49,8 +57,8 @@ function makeRelay({ limited, hit }) {
     return !!(o && (o.closed || Date.now() - o.seen > RELAY.goneMs));
   }
   function take(S, n) {
-    while (S.q.length && S.q[0].n <= n) S.q.shift();   // 받았다고 알린 것은 버린다
-    return S.q.slice();
+    while (S.q.length && S.q[0].n <= n) shiftQ(S);   // 받았다고 알린 것은 버린다
+    return S.q.map(x => ({ n: x.n, m: x.m }));
   }
 
   function recv(b, req) {
@@ -77,6 +85,8 @@ function makeRelay({ limited, hit }) {
       if (limited("relayOpen", u.id)) return fail("대전을 너무 자주 열었습니다. 잠시 뒤에 다시 해 주세요.");
       if (chans.size >= RELAY.max) return fail("서버가 붐빕니다. 잠시 뒤에 다시 해 주세요.");
       hit("relayOpen", u.id);
+      { const mine = [...chans].filter(([, c]) => c.side[0].uid === u.id).sort((x, y) => x[1].at - y[1].at);   // 한 사람이 열어 둘 번호는 perUser개 — 오래된 것부터 닫는다
+        for (const [c] of mine.slice(0, Math.max(0, mine.length - RELAY.perUser + 1))) drop(c); }
       const code = newCode(), S = side(u.id);
       chans.set(code, { at: Date.now(), side: [S, null], out: [] });
       return { ok: true, code, key: S.key };
@@ -86,6 +96,7 @@ function makeRelay({ limited, hit }) {
       hit("relayJoin", u.id);
       const ch = chans.get(String(b.code || "").toUpperCase());
       if (!ch || ch.side[0].closed) return fail("그 번호의 방이 없습니다.", { none: true });
+      if (ch.only && ch.only !== u.id) return fail("이 방의 도전자가 아닙니다.", { none: true });   // 방에서 연 대전: 그 방의 도전자만 (restrict)
       if (ch.side[1]) return fail("이 방에는 이미 상대가 있습니다.", { full: true });
       const S = side(u.id); ch.side[1] = S;
       return { ok: true, key: S.key };
@@ -102,8 +113,9 @@ function makeRelay({ limited, hit }) {
       if (s <= S.s) return { ok: true };   // 이미 받은 것(다시 보냄)
       let size = 0; try { size = JSON.stringify(b.m).length; } catch (e) { size = Infinity; }
       if (!b.m || typeof b.m !== "object" || size > RELAY.bytes) return fail("보낼 수 없는 메시지입니다.");
-      if (o.q.length >= RELAY.keep) return fail("상대가 받지 않고 있습니다.", { retry: true });
-      S.s = s; o.q.push({ n: ++o.n, m: b.m }); wake(o);
+      if (o.q.length >= RELAY.keep || o.qb + size > RELAY.sideBytes) return fail("상대가 받지 않고 있습니다.", { retry: true });
+      if (total + size > RELAY.allBytes) return fail("서버가 붐빕니다. 잠시 뒤에 다시 해 주세요.", { retry: true });
+      S.s = s; o.q.push({ n: ++o.n, m: b.m, z: size }); o.qb += size; total += size; wake(o);
       return { ok: true };
     }
     if (a === "kick") {
@@ -126,13 +138,24 @@ function makeRelay({ limited, hit }) {
     const now = Date.now();
     for (const [code, ch] of chans) {
       const live = ch.side.filter(x => x && !x.closed && now - x.seen < RELAY.goneMs * 2);
-      if (!live.length) { for (const x of ch.side.concat(ch.out)) if (x) wake(x); chans.delete(code); continue; }
-      ch.out = ch.out.filter(x => now - x.seen < RELAY.goneMs);
+      if (!live.length) { drop(code); continue; }
+      ch.out = ch.out.filter(x => { if (now - x.seen < RELAY.goneMs) return true; empty(x); return false; });
     }
   }
   const timer = setInterval(sweep, 10000); if (timer.unref) timer.unref();
 
-  return { handle, sweep, count: () => chans.size, RELAY };
+  /* 2026-11-29 방(server/rooms.js start)에서 연 대전: 그 번호에는 그 방의 도전자만 들어온다.
+     방장이 연 번호가 아니면 false. 먼저 끼어든 다른 사람이 있으면 내보낸다 */
+  function restrict(code, hostUid, foeUid) {
+    const ch = chans.get(String(code || ""));
+    if (!ch || ch.side[0].uid !== hostUid || ch.side[0].closed) return false;
+    ch.only = foeUid;
+    const o = ch.side[1];
+    if (o && o.uid !== foeUid) { o.kicked = true; ch.side[1] = null; ch.out.push(o); wake(o); }
+    return true;
+  }
+
+  return { handle, sweep, restrict, count: () => chans.size, bytes: () => total, RELAY };
 }
 
 module.exports = { makeRelay, RELAY, RELAY_LIMITS };

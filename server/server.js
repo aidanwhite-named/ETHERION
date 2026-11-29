@@ -22,6 +22,7 @@
      POST /api/ops      {cid, ops:[{seq, fn, target, args}]}   Store 작업(덱 저장 · 사기 · 팔기 · 보상 …)을 차례로
      POST /api/trade    {fn, args}      교역소(TradeLocal 함수 이름 그대로)
      POST /api/room     {a, …}          온라인 대전 방: 목록 · 만들기 · 입장 · 준비 · 채팅 · 내보내기 (메모리에만, long-poll)   — server/rooms.js
+     POST /api/match    {a, id, …}      서버가 갖는 온라인 판: 수 보내기 · 판 소식 (메모리에만, long-poll)   — server/match.js · matchwork.js
      POST /api/relay    {a, code, …}    온라인 대전 중계: 두 기기가 둔 수를 건넴 (메모리에만, long-poll)   — server/relay.js
    스냅샷(모든 응답에 붙음): { me(암호 뺌), stock, unread, rev, now, others(관리자만) } */
 "use strict";
@@ -37,6 +38,7 @@ const { makeAuth, AUTH_LIMITS, LEGAL } = require("./auth.js");
 const { makeBilling } = require("./billing.js");
 const { makeRooms, ROOM_LIMITS } = require("./rooms.js");
 const { makeRelay, RELAY_LIMITS } = require("./relay.js");
+const { makeMatches, MATCH_LIMITS } = require("./match.js");
 
 const VERSION = "3.27";
 const ROOT = path.join(__dirname, "..");
@@ -131,7 +133,7 @@ function writeNow() {
   const json = JSON.stringify(db);
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const tmp = DB_PATH + ".tmp";
-  fs.writeFileSync(tmp, json);
+  fs.writeFileSync(tmp, json, { mode: 0o600 });   // 2026-11-29 이 컴퓨터의 다른 사용자가 읽지 못하게 (암호 해시 · 이메일 암호문)
   try { fs.renameSync(tmp, DB_PATH); }
   catch (e) { fs.copyFileSync(tmp, DB_PATH); try { fs.unlinkSync(tmp); } catch (_) {} }   // 윈도우에서 다른 프로그램이 파일을 잡고 있을 때
   backupDaily();
@@ -166,6 +168,7 @@ const LIMITS = {
 };
 Object.assign(LIMITS, AUTH_LIMITS);   // 메일 코드 요청 · 틀림 (server/auth.js)
 Object.assign(LIMITS, ROOM_LIMITS);   // 2026-11-26 온라인 대전 방: 방 만들기 · 채팅 · 틀린 비밀번호 · 입장 (server/rooms.js)
+Object.assign(LIMITS, MATCH_LIMITS);  // 2026-11-29 서버가 갖는 판: 수 보내기 (server/match.js)
 Object.assign(LIMITS, RELAY_LIMITS);  // 2026-11-28 대전 중계: 번호 열기 · 들어가기 · 수 주고받기 (server/relay.js)
 if (CFG.codeGapSec != null) LIMITS.codeGap.ms = Math.max(0, +CFG.codeGapSec || 0) * 1000;   // 같은 주소로 코드를 다시 받기까지(기본 60초) — 시험용으로 줄일 수 있다
 const hits = new Map();
@@ -305,7 +308,9 @@ function login(b, ip, req) {
   const typed = String(b.id || "").trim().slice(0, 254), pw = String(b.pw || "");
   const byMail = typed.includes("@"), lim = byMail ? AUTH.emailKey(typed.toLowerCase()) : typed.toLowerCase();
   if (limited("loginFail", ip) || limited("loginFailId", lim)) return { ok: false, msg: "암호를 여러 번 틀렸습니다. 15분 뒤에 다시 해 주세요." };   // v3.44
-  const fail = msg => { hit("loginFail", ip); hit("loginFailId", lim); log("로그인 실패", byMail ? "(이메일)" : typed.slice(0, 40), ip); return { ok: false, msg }; };
+  /* 2026-11-29 기록에는 있는 모험가 이름만 — 이름 칸에 잘못 친 암호 · 이메일이 기록에 남지 않게 */
+  const known = !byMail && (Object.prototype.hasOwnProperty.call(db.users, typed) || sameName(typed, ADMIN_NAME));
+  const fail = msg => { hit("loginFail", ip); hit("loginFailId", lim); log("로그인 실패", byMail ? "(이메일)" : known ? typed.slice(0, 40) : "(없는 이름)", ip); return { ok: false, msg }; };
   const id = byMail ? AUTH.idOfLogin(typed) : typed.slice(0, 40);   // v3.27 이름 자리에 이메일을 넣어도 된다
   if (byMail) {   // 이메일로는 가입 여부를 알려 주지 않는다 — 없는 주소 · 틀린 암호 · 암호 없는 계정 모두 같은 답
     const u = id ? db.users[id] : null;
@@ -517,9 +522,16 @@ const BILL = makeBilling({ db, CFG, markDirty, log,
   takeBack: (u, give, why) => { const n = (give && give.gold) || 0; if (!n) return true; if (Store.gold(u) < n) return false; Store.addGold(u, -n, why); return true; } });
 AUTH.migrate();
 /* ---------- 2026-11-26 온라인 대전 방 (server/rooms.js) — 메모리에만, 서버를 다시 켜면 사라진다 ---------- */
-const ROOMS = makeRooms({ R, log, limited, hit, hashPw, checkPw });
 /* 2026-11-28 대전 중계 (server/relay.js) — 서버 모드의 대전 수는 PeerJS 대신 서버가 건넨다 */
 const RELAY = makeRelay({ limited, hit });
+/* 2026-11-29 서버가 갖는 온라인 판 (server/match.js) — 시드 · 덱 · 판정은 서버만. 판이 끝나면 보상 · 전적 · 등급도 서버가 아는 결과로 넣는다 */
+const MATCHES = makeMatches({ log, limited, hit, onEnd: (m, res) => {
+  current = null;
+  try { Store.matchSrvEnd(db.users[m.uids[0]], db.users[m.uids[1]], { winner: res.winner, turns: res.turn, broken: res.broken || [], kills: res.kills || [0, 0], decks: m.decks.map(d => d.cards), id: m.id }); }
+  catch (e) { console.error(e); }
+  markDirty();
+} });
+const ROOMS = makeRooms({ R, log, limited, hit, hashPw, checkPw, relay: RELAY, match: MATCHES });
 /* 메일 코드 확인: 가입한 주소면 로그인, 아니면 가입 표 */
 function authVerify(b, ip) {
   const r = AUTH.authVerify(b, ip);
@@ -531,7 +543,7 @@ function authVerify(b, ip) {
 function wipeUser(u) {
   BILL.detach(u);
   dropSessions(u.id);
-  ROOMS.forget(u.id);
+  ROOMS.forget(u.id); MATCHES.forget(u.id);
   if (db.trade && db.trade.notices) delete db.trade.notices[u.id];
   for (const id in db.matches || {}) if (db.matches[id].uid === u.id) delete db.matches[id];
   delete db.users[u.id];
@@ -652,7 +664,8 @@ function serveFile(req, res, urlPath) {
   const norm = path.normalize(rel).replace(/^[/\\]+/, "");
   const top = norm.split(/[/\\]/)[0];
   if (!WEB_PAGES.includes(norm) && !WEB_DIRS.includes(top)) { res.writeHead(404); return res.end("Not found"); }
-  if (WEB_SKIP.some(d => norm === d || norm.startsWith(d + path.sep))) { res.writeHead(404); return res.end("Not found"); }
+  { const low = norm.toLowerCase();   // 2026-11-29 맥 · 윈도는 대소문자를 가리지 않는다 — /audio/INBOX/… 로 돌아 들어오던 길
+    if (WEB_SKIP.some(d => low === d || low.startsWith(d + path.sep))) { res.writeHead(404); return res.end("Not found"); } }
   if (norm === "index.html") return serveIndex(req, res);
   const full = path.join(ROOT, norm);
   if (!full.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end(); }
@@ -702,6 +715,7 @@ const server = http.createServer(async (req, res) => {
     if (!sess) return send(res, 401, { ok: false, auth: false, msg: "로그인이 필요합니다. (서버의 세션이 끝났습니다)" });
     if (sess.u.admin && !adminPlaceOk(req)) return send(res, 403, { ok: false, msg: "관리자는 이 주소에서 쓸 수 없습니다." });   // v3.45.2 adminFrom: "tailnet" — 관리자 토큰이 바깥에서 쓰이면 거절
     if (route === "/api/relay" && req.method === "POST") { const out = await RELAY.handle(sess.u, body, req); if (out === null) return res.end(); return send(res, 200, out); }   // 2026-11-28 대전 중계 — 판 하나에 요청이 많아 api 한도 대신 relayMsg 한도
+    if (route === "/api/match" && req.method === "POST") { const out = await MATCHES.handle(sess.u, body, req); if (out === null) return res.end(); return send(res, 200, out); }   // 2026-11-29 서버가 갖는 판 — 수가 많아 api 한도 대신 matchAct 한도
     if (limited("api", sess.key)) return send(res, 429, { ok: false, msg: "요청이 너무 잦습니다. 잠시 뒤에 다시 해 주세요." });
     hit("api", sess.key);
     current = sess.u;
@@ -729,12 +743,15 @@ process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 /* 요청 하나에서 놓친 오류가 서버 전체를 끄지 않게 — 기록만 남긴다 */
 process.on("unhandledRejection", e => { console.error("[놓친 오류]", e); });
+/* 2026-11-29 시계 작업(방 · 중계 정리, long-poll 끝내기) 안에서 난 오류도 서버를 끄지 않는다 — 요청은 하나씩 따로 돌아 다음 요청에 영향이 없다 */
+process.on("uncaughtException", e => { console.error("[놓친 오류]", e); });
 
 server.on("error", e => {
   if (e.code === "EADDRINUSE") console.error(`\n!! ${CFG.port}번 포트를 이미 쓰고 있습니다. 서버가 이미 켜져 있는지 보거나, server/config.json의 port를 바꾸세요.`);
   else console.error(e);
   process.exit(1);
 });
+server.maxConnections = Math.max(50, +CFG.maxConnections || 1000);   // 2026-11-29 동시에 붙는 연결 상한 (연결만 열어 두고 서버를 붙잡는 것을 막음)
 server.listen(CFG.port, CFG.host, () => {
   backupDaily();
   const url = `http://localhost:${CFG.port}`;

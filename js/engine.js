@@ -2395,7 +2395,7 @@ Object.assign(SPELL_OPS, {
    켜는 곳: 2026-11-22 천족(A2) 깃발 플레이어는 판 처음부터 0으로 켜져 있다(js/game.js mkPlayer). 전에는 인내의 기도(a2Vigil)로 켰다.
    a2Dawn: 새벽빛을 모두 쓴다 — 새벽빛 + 내 생명이 상대보다 적은 만큼(새벽빛이 켜진 쪽만)을, 공격이 가장 높은 상대 유닛부터(같으면 앞 칸) 그만큼 체력을 깎고(방어 · 보호막 무시), 쓰러뜨리면 남은 몫은 다음 유닛에게.
      (v3.86 잰 값: 밀린 생명을 더하지 않으면 생명 10~19 밀린 판 승률이 그대로 8~9% — 막은 피해가 거의 다라서 앞설 때나 밀릴 때나 똑같이 모였다. 더하면 11%, 전체 승률 그대로)
-     그래도 남은 몫은 내 생명으로(생명 상한까지). 새벽빛은 0이 되고 켜진 채 다시 모인다.
+     그래도 남은 몫은 흩어진다(2026-11-29 — 전에는 내 생명으로 돌아왔다. 생명은 채우지도 깎지도 않는다). 새벽빛은 0이 되고 켜진 채 다시 모인다.
    a2Martyr: 이번 턴(이 전투) 이 마법 주인 쪽 유닛이 쓰러질 때마다 양옆(칸 순서로 가장 가까운 살아 있는 아군 유닛)에게 [보호막].
      sweep이 쓰러진 유닛을 치우기 전에(uPreSweep 다음) a2MartyrSweep이 본다. 이미 보호막이 있으면 그대로. */
 const A2_LIGHT_CAP = 37;   // v3.90 12 → 37 (사용자)
@@ -2454,9 +2454,8 @@ Object.assign(SPELL_OPS, {
       fl(X, tg.uid, "새벽빛 −" + x, "dmg big");
       if (hpLeft(tg) <= 0) { tg.t.alive = false; lgDeath(X, tg); }
     }
-    let heal = 0;
-    if (rem > 0) { const b = p.life; p.life = Math.min(RULES.lifeCap, p.life + rem); heal = p.life - b; if (heal) fl(X, "life" + caster, "+" + heal, "heal"); }
-    lg(X, `[새벽의 해방] 새벽빛 ${L0}${behind ? ` + 밀린 생명 ${behind}` : ""}을 모두 풀었다${hit.length ? " → " + hit.join(" · ") : ""}${heal ? ` · 남은 빛으로 ${p.name} 생명 +${heal}` : ""}`, "spell");
+    /* 2026-11-29 사용자: 남은 몫은 내 생명으로 돌아오지 않고 사라진다(생명은 채우지도 깎지도 않는다) */
+    lg(X, `[새벽의 해방] 새벽빛 ${L0}${behind ? ` + 밀린 생명 ${behind}` : ""}을 모두 풀었다${hit.length ? " → " + hit.join(" · ") : ""}${rem > 0 ? ` · 남은 ${rem}은 흩어졌다` : ""}`, "spell");
   },
   a2Martyr(X, caster, it, k, op) {
     X.a2Mar = X.a2Mar || [false, false]; X.a2Mar[caster] = true;

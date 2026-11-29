@@ -91,7 +91,26 @@
 .rp-txt b em { font-style: normal; font-size: 11px; color: var(--arcane); border: 1px solid currentColor; border-radius: 2px; padding: 0 4px; margin-left: 4px; }
 .rp-txt small { font-size: 12px; color: var(--ink-2); }
 .rm-pick.on .rp-txt b { color: var(--gold-hi); }
-.rm-side-foot { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
+/* 큰 단추 넷 (2026-11-28, js/rooms.js ROOM_ACTS): 그림 + 굵은 이름 + 한 줄 설명. 빠른 입장(금) > 방 만들기(금테) > 번호로 직접 연결 > 대기실로(흐림) */
+.rm-acts { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); flex: none; }
+.btn.rm-act:not(.rb) { --c: 9px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-content: stretch; column-gap: 14px;
+  min-height: 66px; padding: 10px 18px 10px 16px; text-align: left; white-space: normal; letter-spacing: .02em; }
+.rm-act .ra-ico { width: 30px; height: 30px; flex: none; color: var(--gold); }
+.ra-txt { display: grid; gap: 3px; min-width: 0; }
+.ra-txt b { font-size: 19px; line-height: 1.15; letter-spacing: .06em; color: var(--ink); }
+.ra-txt small { font-size: 13px; line-height: 1.3; font-weight: 400; letter-spacing: 0; color: var(--ink-2); }
+.btn.rm-act.is-quick:not(.rb) { --c: 11px; min-height: 80px; }
+.rm-act.is-quick .ra-ico { width: 36px; height: 36px; color: #2a1d08; }
+.rm-act.is-quick .ra-txt b { font-size: 22px; color: #1c1407; }
+.rm-act.is-quick .ra-txt small { color: #3a2a10; font-weight: 600; }
+.rm-act.is-make .ra-txt b { color: var(--gold-hi); }
+.btn.rm-act.is-back:not(.rb) { min-height: 52px; padding-block: 7px; }
+/* 가로 한 줄(폰 · 앱식 배치는 방 목록 칸 위 — js/rooms.js rowActs, 좁은 PC는 아래 1100px 절) */
+.rm-acts.is-row { grid-template-columns: 1.25fr 1fr 1fr .8fr; align-items: stretch; padding: 0 0 10px; border-top: 0; border-bottom: 1px solid var(--line); }
+.rm-list.has-acts { grid-template-rows: auto auto auto minmax(0, 1fr); }
+.rm-act.is-back .ra-ico { width: 24px; height: 24px; color: var(--ink-2); }
+.rm-act.is-back .ra-txt b { font-size: 16px; color: var(--ink-2); }
+.rm-act.is-back .ra-txt small { font-size: 12px; color: var(--muted); }
 
 /* 방 만들기 · 비밀번호 창 */
 .modal.rm-modal { width: min(500px, 100%); }
@@ -188,10 +207,13 @@
 @media (max-width: 1100px) {
   .rooms { grid-template-columns: minmax(0, 1fr); }
   .rm-side { order: -1; } .rm-picks { display: flex; flex-wrap: wrap; } .rm-picks .rm-pick { flex: 0 1 230px; }
+  .rm-acts { grid-template-columns: 1.25fr 1fr 1fr .8fr; align-items: stretch; }
+  .btn.rm-act.is-quick:not(.rb), .btn.rm-act.is-back:not(.rb) { min-height: 66px; }
   .room { grid-template-columns: minmax(0, 1fr); }
   .rr-chat { position: static; height: 340px; }
 }
 @media (max-width: 700px) {
+  .rm-acts { grid-template-columns: 1fr 1fr; } .rm-act.is-quick { grid-column: 1 / -1; }
   .rm-cols { display: none; }
   .rm-row { grid-template-columns: 46px minmax(0, 1fr) auto; row-gap: 4px; }
   .rm-row .rm-host { grid-column: 2; } .rm-row .rm-st { grid-column: 3; grid-row: 1; } .rm-row .rm-n { grid-column: 3; grid-row: 2; }

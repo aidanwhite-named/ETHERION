@@ -442,10 +442,11 @@ async function runCombat() {
   log("⚔ 전투 개시", "sys");
   if (G.players.some(p => p.field.some(isSpell))) log("뒷면 마법 공개: 전투가 시작되어 양쪽 전장의 마법이 모두 앞면으로 드러났다", "sys");   // v3.11
   if (typeof BLog !== "undefined") BLog.board("전투 전");   // v3.20.1 전투 로그
-  const seed = (GRand() * 4294967296) >>> 0, over = {};
+  const SC = G.cfg.srv ? Online.srv.combat : null;   // 2026-11-29 서버가 갖는 판: 전투 시드 · 전투 시작 그림은 서버가 준다(공개된 전장뿐이라 기기가 같은 전투를 그린다). 코인 다시 던지기의 결과도 서버가 정한다
+  const seed = SC ? SC.seed >>> 0 : (GRand() * 4294967296) >>> 0, over = SC ? Object.assign({}, SC.over) : {};
   // v3.9.5 전투 시작 상태를 따로 떠 둔다. 재생하는 동안 applySnap이 G.players · 카드의 t를 전투 중간 상태로 바꾸므로,
   // 코인을 다시 던진 뒤 G.players에서 새로 복제하면 이미 공격한 유닛이 처음부터 또 공격했다 (보이지 않는 앞부분에서)
-  const start = G.players.map(cloneForCombat);
+  const start = SC ? SC.start.map(cloneForCombat) : G.players.map(cloneForCombat);
   const run = () => {
     const rec = [];
     const X = ctx(start.map(cloneForCombat), G.attacker, G.turn, rec, { seed, over, rules: G.rules });
@@ -536,7 +537,7 @@ async function runCombat() {
     if (rec.length) applySnap(rec[rec.length - 1].snap);
   }
   // v3.31 [영혼 강탈] 빼앗은 카드 · [돌아오는 물결] 소각장에서 꺼낸 카드는 핸드로 (전투 복제본에 모아 둔 것)
-  X.P.forEach((q, i) => { const p = G.players[i];
+  if (!G.cfg.srv) X.P.forEach((q, i) => { const p = G.players[i];
     for (const id of q.gain || []) { p.hand.push(mkInst(id)); log(`${p.name}: [영혼 강탈] 「${CARDS[id].name}」을(를) 핸드에 넣었다`, "good"); }
     for (const id of q.back || []) { p.hand.push(mkInst(id)); log(`${p.name}: [돌아오는 물결] 「${CARDS[id].name}」을(를) 핸드에 넣었다`, "good"); } });
   if (G.broken) for (const b of X.broken || []) G.broken.push(b.id);   // v3.40 서버 검산이 세는 부서진 카드
@@ -544,6 +545,7 @@ async function runCombat() {
   // 부서진 카드 → 가격의 2% (economy.js). 소각은 포함되지 않는다
   const gotGold = typeof econBreak === "function" ? econBreak(G, X.broken) : 0;
   if (gotGold) log(`부서진 카드 ${X.broken.length}장 · +${fmtGold(gotGold)}`, "sys");
+  if (G.cfg.srv) { render(); return; }   // 2026-11-29 서버가 갖는 판: 전투 뒤의 판(핸드로 온 카드 · 정렬 · 승패 · 다음 턴 뽑기)은 서버가 준다 — Online.srvLoop
   // 턴이 끝나면 전장을 항상 좌측부터 정렬한다
   if (compactFields()) log("전장 정렬: 남은 카드를 좌측부터 채움", "sys");
   if (typeof BLog !== "undefined") { BLog.board("전투 후"); BLog.saveCur(); }   // v3.20.1 전투 로그 (창을 닫아도 남게 턴마다 저장)
@@ -786,11 +788,11 @@ function startMatch(cfg) {
   if (!cfg.headless && !cfg.replayView && !cfg.replay && cfg.mode !== "online" && typeof Intro !== "undefined" && Intro.need()) { Intro.open(() => startMatch(cfg)); return; }   // 2026-11-28 첫 대전 앞 한눈에 보기(js/intro.js)
   if (typeof FEEL !== "undefined" && !cfg.headless && !cfg.replayView) FEEL.play("sortie", .9);
   UID = 0;
-  const rand = cfg.seed != null ? mulberry32(cfg.seed) : null;   // v3.10 온라인: 두 기기가 같은 시드
+  const rand = cfg.rand || (cfg.seed != null ? mulberry32(cfg.seed) : null);   // v3.10 온라인: 두 기기가 같은 시드 · 2026-11-29 cfg.rand: 서버가 갖는 판(server/matchwork.js)의 난수 — 기기는 알 수 없다
   if (typeof FX !== "undefined") { FX.itemFront.clear(); FX.peek = null; if (FX.curse) FX.curse.clear(); if (FX.scrap) { FX.scrap.clear(); FX.scrapNew.clear(); } }
   G = {
     mode: cfg.mode, turn: 1, attacker: (rand || Math.random)() < 0.5 ? 0 : 1, rand, online: cfg.mode === "online", me: cfg.me || 0, phase: "setup", log: [], sel: null, reg: {},
-    fx: { dying: [] }, viewer: 0, control: null, speed: cfg.speed != null ? cfg.speed : Prefs.get("speed", 1), winner: null, reason: "",
+    fx: { dying: [] }, viewer: 0, control: null, speed: cfg.speed != null ? cfg.speed : cfg.mode === "online" ? 1 : Prefs.get("speed", 1) /* 2026-11-29 온라인 대전은 늘 ×1 — 두 사람의 화면이 같은 빠르기로 흐른다(설정에 저장된 배속은 그대로 두고 이 판에서만) */, winner: null, reason: "",
     onExit: cfg.onExit, cfg, players: null, ready: null, handoff: false, leave: {}, inspect: null, showLog: Prefs.get("logOpen", false) === true && !(typeof document !== "undefined" && isPhone()),   /* 2026-11-25 폰은 늘 닫힌 채 시작 — 폰의 기록은 서랍이라, 연 채로 끝낸 다음 판에 준비 완료 단추 · 시계 · 메뉴를 덮고 시작했다 */
     econ: typeof newEcon === "function" ? newEcon() : null, rules: cfg.rules || {},
     vlog: (cfg.verify || cfg.keepLog) && !cfg.replay ? [] : null, broken: [], kills: [0, 0]   // v3.40 검산 기록 · 부서진 카드(서버 검산이 센다) · v3.46 keepLog: 다시보기 기록 · kills: 쓰러뜨린 유닛
@@ -799,7 +801,8 @@ function startMatch(cfg) {
   if (G.online) G.viewer = G.me;
   G.players = [mkPlayer(0, cfg.p0), mkPlayer(1, cfg.p1)];
   if (typeof FXArt !== "undefined" && !cfg.headless) FXArt.warm();   // 2026-11-24 두 깃발의 효과 그림을 쉬는 틈에 불러 둠
-  for (const p of G.players) draw(p, RULES.handSize);
+  if (cfg.srv) Online.srvInit();   // 2026-11-29 서버가 갖는 판: 손패 · 선공은 서버가 준 것으로 (덱은 기기에 없다)
+  else for (const p of G.players) draw(p, RULES.handSize);
   if (typeof BLog !== "undefined") BLog.begin(G);   // v3.20.1 전투 로그: 판 머리(모드 · 덱 목록)
   const gname = p => (p.group ? GROUPS[p.group].name : FACTIONS[p.faction].name);
   log(`${G.players[0].name}(${gname(G.players[0])}) vs ${G.players[1].name}(${gname(G.players[1])})`, "sys");
@@ -816,7 +819,7 @@ function startMatch(cfg) {
   // v3.7.2 첫 손패를 보여 주며 뽑는다: 잠깐 빈 손(카드는 덱에)으로 그린 뒤 loop가 되돌려 덱에서 한 장씩 날아오게 한다
   const deal = G.speed !== 0 && !RM() ? G.players.map(p => { const k = { hand: p.hand, deck: p.deck }; p.deck = p.deck.concat(p.hand.map(it => it.id)); p.hand = []; return k; }) : null;
   mountBoard();
-  loop(G, deal);
+  if (cfg.srv) Online.srvLoop(G, deal); else loop(G, deal);
   return G;
 }
 /* 멀리건: 시작 핸드 중 고른 카드를 덱에 되돌리고 같은 장수를 다시 뽑는다 (한 번, 생명 소모 없음) */
@@ -1248,7 +1251,7 @@ async function showSettings() {
     <div class="speed set-lang" data-i18n-skip>${I18N.LANGS.map(([v, n]) => `<button type="button" class="btn xs ${I18N.lang === v ? "on" : ""}" data-lang="${v}" lang="${v}">${n}</button>`).join("")}</div>` : "";
   const html = `<h3>설정</h3>${langs}${mt}${lay}
     <p class="pick-label">연출 속도 <small class="muted">— 전투 장면·카드 이동·띠 모두 같이 빨라지거나 느려집니다 (전투 중에도 바꿀 수 있음)</small></p>
-    <div class="speed set-speed">${SPEEDS.map(s => `<button type="button" class="btn xs ${(G ? G.speed : Prefs.get("speed", 1)) === s ? "on" : ""}" data-sp="${s}">×${s}</button>`).join("")}</div>
+    ${G && G.online ? `<p class="muted small">온라인 대전 중에는 배속을 바꿀 수 없습니다 (늘 ×1).</p>` : `<div class="speed set-speed">${SPEEDS.map(s => `<button type="button" class="btn xs ${(G ? G.speed : Prefs.get("speed", 1)) === s ? "on" : ""}" data-sp="${s}">×${s}</button>`).join("")}</div>`}
     ${document.documentElement.classList.contains("mobile")
       ? `<p class="pick-label">연출 <small class="muted">— 폰 · 앱은 저사양(가장 가벼운 연출)으로 돌아갑니다. 끄기: 공격 · 마법 연출 없이 숫자만 바로 바뀌고 전투가 빨라집니다</small></p>
     <div class="speed set-fx">${[["off", "끄기"], ["low", "저사양 (기본)"]].map(([v, n]) => `<button type="button" class="btn xs ${(Prefs.get("fx", "lite") === "off" ? "off" : "low") === v ? "on" : ""}" data-fx="${v}">${n}</button>`).join("")}</div>`
@@ -1295,7 +1298,7 @@ async function showSettings() {
     });
   } });
 }
-function setSpeed(s) { if (!G) return; G.speed = s; Prefs.set("speed", s); render(); }
+function setSpeed(s) { if (!G) return; if (G.online) return;   /* 2026-11-29 온라인 대전은 배속을 바꿀 수 없다(단추 · 단축키 · 설정 어느 길로도) */ G.speed = s; Prefs.set("speed", s); render(); }
 /* v3.32.4 코인 '자동으로 봉인' 단축키(A). 코인 창의 상자가 있으면 그것을 눌러(그 창의 change 처리로 바로 봉인까지), 없으면 설정만 바꾼다 */
 function toggleCoinAuto() {
   const box = document.querySelector(".coinstage .cs-auto:not(.cs-noflip) input");
@@ -1859,7 +1862,7 @@ function coinClash(info) {
           Online.next("coin").then(m => {
             if (finished || !st.isConnected) return;
             if (m && m.k !== ckey(sd)) Online.desync("coin " + m.k + " ≠ " + ckey(sd));
-            if (m && m.flip != null) doFlip(sd, m.flip, m.heads);
+            if (m && m.flip != null) doFlip(sd, G.cfg.srv ? sd.groups.findIndex(o => o.g === m.flip) : m.flip, m.heads);   // 서버가 갖는 판: 서버는 코인 묶음 번호(g)로 알려 준다
             else { panel(sd).querySelector(".cs-flip").innerHTML = ""; done(sd.who, 900); }
           });
         } else {
@@ -1893,7 +1896,7 @@ function coinClash(info) {
         }
       };
       skipSide = sd => {
-        if (!sd.human || !left.has(sd.who) || sd.decided) return;
+        if (!sd.human || !left.has(sd.who) || sd.decided || sd.asking) return;
         sd.decided = true;   // v3.10 다시 굴리는 연출 중에 '넘기기'가 한 번 더 들어오지 않게
         panel(sd).classList.remove("cs-deciding");
         if (G.online) Online.send({ t: "coin", k: ckey(sd), flip: null });
@@ -1904,6 +1907,11 @@ function coinClash(info) {
       };
       doFlip = (sd, i, forced) => {
         if (!left.has(sd.who) || sd.decided) return;
+        if (G.cfg.srv && sd.human && forced == null) {   // 2026-11-29 서버가 갖는 판: 다시 던진 결과는 서버가 정한다 — 물어보고 받은 값으로 돌린다(못 던지는 코인이면 넘어가기)
+          if (sd.asking) return; sd.asking = true;
+          Online.srvCoin(info.n, sd.u.uid, sd.groups[i].g, ckey(sd)).then(h => { sd.asking = false; if (finished || !st.isConnected) return; if (h == null) skipSide(sd); else doFlip(sd, i, h); });
+          return;
+        }
         const el = panel(sd), c = el.querySelector(`.cs-coin[data-i="${i}"]`); if (!c) return;
         sd.decided = true; el.classList.remove("cs-deciding");
         if (sd.hide) {   // v3.12.6 가린 상대는 조용히 다시 던진다 (결과와 에테르는 창을 열 때 보인다)
@@ -3048,8 +3056,8 @@ function render() {
         <div class="rd-wrap">${ctrl ? `${clockHTML()}<button type="button" class="ready-btn ${G.phase === "atkPrep" ? "rd-atk" : "rd-def"}" data-act="ready"><svg class="rd-ico" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">${G.phase === "atkPrep" ? RITE_ICON.atk : RITE_ICON.def}</svg><span class="rd-t">${G.phase === "atkPrep" ? "공격 준비 완료" : "방어 준비 완료"}</span><kbd>Enter</kbd></button>`
           : `<div class="ready-btn rd-wait" aria-hidden="true"><span class="rd-t">${G.phase === "combat" ? "전투 중" : G.phase === "over" ? "경기 종료" : "상대 준비 중"}</span></div>`}</div>
         <div class="toolbar" role="toolbar" aria-label="메뉴">
-          <button type="button" class="tb-btn tb-speed" data-act="speed-cycle" aria-label="연출 속도" data-tip="연출 속도 ×${G.speed}\n누를 때마다 ${SPEEDS.join(" → ")}">${uiIcon("hourglass")}<span>×${G.speed}</span></button>
-          <i class="tb-sep"></i>
+          ${G.online ? "" : `<button type="button" class="tb-btn tb-speed" data-act="speed-cycle" aria-label="연출 속도" data-tip="연출 속도 ×${G.speed}\n누를 때마다 ${SPEEDS.join(" → ")}">${uiIcon("hourglass")}<span>×${G.speed}</span></button>
+          <i class="tb-sep"></i>`}
           <button type="button" class="tb-btn${G.showLog ? " on" : ""}" data-act="log" aria-label="기록" data-tip="전투 기록">${uiIcon("log")}</button>
           <button type="button" class="tb-btn" data-act="rules" aria-label="규칙" data-tip="규칙">${uiIcon("rules")}</button>
           ${typeof Emote !== "undefined" ? `<button type="button" class="tb-btn" data-act="emote" aria-label="이모티콘" data-tip="이모티콘">${uiIcon("emote")}</button>` : ""}<!-- 2026-11-28 대전 중 이모티콘(js/emote.js) -->

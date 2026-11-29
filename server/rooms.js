@@ -42,7 +42,7 @@ const ROOM_LIMITS = {
   roomJoin: { n: 20, ms: 60e3 }       // 한 사람 1분에 입장 20번
 };
 
-function makeRooms({ R, log, limited, hit, hashPw, checkPw }) {
+function makeRooms({ R, log, limited, hit, hashPw, checkPw, relay, match }) {
   const { Store, GROUPS, LEVEL } = R;
   const deckScore = R.ctx.deckScore, trialDeckOf = R.ctx.trialDeckOf;
   const rooms = new Map();      // id → room
@@ -94,7 +94,7 @@ function makeRooms({ R, log, limited, hit, hashPw, checkPw }) {
       members: room.members.map(m => ({ id: m.id, lv: m.lv, w: m.w, l: m.l, admin: m.admin, guest: m.guest, ready: m.ready, inGame: m.inGame, host: m.id === room.host,
         flag: hide && m.id !== uid ? null : m.flag, score: hide && m.id !== uid ? null : m.score, trial: m.id === uid ? m.trial : undefined })),
       chat: room.chat.slice(-ROOM.chatKeep),
-      peer: room.status === "play" ? room.peer : null, startAt: room.startAt || 0
+      peer: room.status === "play" ? room.peer : null, match: room.status === "play" ? room.match || null : null, startAt: room.startAt || 0
     };
   }
   function listRow(room) {
@@ -120,7 +120,7 @@ function makeRooms({ R, log, limited, hit, hashPw, checkPw }) {
   /* 대전 중이던 방: 남은 사람이 모두 방 화면으로 돌아왔으면 대기로 */
   function settle(room) {
     if (room.status !== "play" || room.members.some(m => m.inGame)) return;
-    room.status = "wait"; room.peer = null; room.startAt = 0;
+    room.status = "wait"; room.peer = null; room.match = null; room.startAt = 0;
     for (const m of room.members) m.ready = false;
   }
   function leaveAll(uid) { const id = where.get(uid), room = id && rooms.get(id); if (room) drop(room, uid, "left"); else where.delete(uid); }
@@ -231,7 +231,11 @@ function makeRooms({ R, log, limited, hit, hashPw, checkPw }) {
       if (room.status !== "wait") return fail("이미 대전 중입니다.");
       if (room.members.length < 2) return fail("상대가 아직 없습니다.");
       if (room.members.some(m => !m.ready)) return fail("두 사람 모두 준비해야 시작할 수 있습니다.");
+      /* 2026-11-29 서버가 갖는 판(server/match.js): 연결 번호 없이 시작하면 서버가 두 사람의 저장된 덱으로 판을 만든다 — 시드 · 덱은 기기에 가지 않는다.
+         연결 번호(peer)를 보내는 것은 예전 방식(서버 없이 두 기기가 계산 — 시험용 · 보상 없음) */
+      if (!b.peer && match) return startSrv(u, room);
       const peer = String(b.peer || ""); if (!/^[A-Z0-9]{5}$/.test(peer)) return fail("연결 번호가 올바르지 않습니다.");
+      if (relay) relay.restrict(peer, u.id, room.members.find(m => m.id !== u.id).id);   // 2026-11-29 그 중계 번호에는 이 방의 도전자만 들어온다 (번호를 어림해 끼어들기 막음)
       room.status = "play"; room.peer = peer; room.startAt = Date.now();
       for (const m of room.members) { m.inGame = true; m.seen = Date.now(); }
       say(room, "대전을 시작합니다.");
@@ -249,6 +253,25 @@ function makeRooms({ R, log, limited, hit, hashPw, checkPw }) {
     }),
     ping: (u, b) => inRoom(u, b, room => ({ ok: true, ver: room.ver, status: room.status }))
   };
+
+  async function startSrv(u, room) {
+    if (room.busy) return fail("대전을 여는 중입니다.");
+    const side = m => { const x = Store.data.users[m.id]; if (!x) return null; const f = flagOf(x, m.flag, m.trial); if (f.msg) return null;
+      const T = m.trial && typeof trialDeckOf === "function" ? trialDeckOf(x) : null;
+      return { uid: x.id, deck: { name: x.id, group: m.flag, cards: JSON.parse(JSON.stringify(T ? T.cards : Store.deck(x, m.flag).cards)) } }; };
+    const host = room.members.find(m => m.id === room.host), foe = room.members.find(m => m.id !== room.host);
+    const a = side(host), c = side(foe);
+    if (!a || !c) return fail("저장된 덱을 읽지 못했습니다. 다시 준비해 주세요.");
+    room.busy = true;
+    let r; try { r = await match.create(a, c, { room: room.id, trial: [!!host.trial, !!foe.trial], rec: [{ w: host.w, l: host.l }, { w: foe.w, l: foe.l }] }); } finally { room.busy = false; }
+    if (!r || !r.id) return fail((r && r.msg) || "판을 시작하지 못했습니다.");
+    if (!rooms.has(room.id) || room.status !== "wait" || room.members.length < 2) { match.forget(a.uid); return fail("방이 바뀌어 시작하지 못했습니다."); }
+    room.status = "play"; room.peer = null; room.match = r.id; room.startAt = Date.now();
+    for (const m of room.members) { m.inGame = true; m.seen = Date.now(); }
+    say(room, "대전을 시작합니다.");
+    log("방", `대전 시작 「${room.title}」`, room.members.map(m => m.id).join(" vs "));
+    bump(room); return { ok: true, room: view(room, u.id) };
+  }
 
   /* long-poll: 방이 바뀌었으면 바로, 아니면 바뀔 때까지(최대 holdMs) 기다린다 */
   function poll(u, b, req) {

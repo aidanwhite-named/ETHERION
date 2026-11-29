@@ -196,6 +196,7 @@
 - 바꾼 뒤에는 `node tools/replay_check.js 40` · `node tools/replay_check.js 10 hard`가 모두 "같음"이어야 한다.
 
 ## 온라인 대전 (v3.10)
+- **2026-11-29부터 서버 모드의 온라인 대전은 서버가 판을 갖는다**(`server/match.js` · `server/matchwork.js` · `js/online.js` `srv*`). 시드 · 두 덱 · 판정은 서버만, 기기는 서버가 준 "내가 볼 판"을 그리고 수만 보낸다. 지킬 것: ① 기기에 보내는 것(`matchwork.js` `mView`)에 상대 손패 · 덱 · 준비 단계의 뒷면 마법을 넣지 않는다 — 새 숨은 정보(새 칸 · 새 규칙)를 만들면 `mView`에서 가리고 `node tools/match/test.js`가 통과해야 한다. ② 사람이 둘 수 있는 새 행동은 `REPLAY_ACTS`(game.js) · `ACT_FNS`(online.js) · `ACTS`(match.js) 세 곳에. ③ 전투는 공개된 전장만으로 계산돼야 한다(`cloneForCombat`에 손패 · 덱을 넣지 않는다) — 기기가 서버가 준 시드로 같은 전투를 그린다. ④ 전투 밖에서 판을 바꾸는 코드는 `G.cfg.srv`면 기기에서 돌지 않게(서버가 준 판이 덮는다). ⑤ 온라인 판은 늘 ×1(`setSpeed`). 아래의 "두 기기가 같은 시드로" 방식은 서버 없이 연 게임 · "번호로 직접 연결"에만 남았고 그 판은 친선전(보상 없음)이다.
 - 두 기기가 같은 시드로 같은 판을 계산한다(`js/online.js`). **판의 결과를 바꾸는 난수는 `GRand()` · `shuffleG()`만 쓴다.** `Math.random`은 연출(흔들림 · 소리)에만.
 - 사람이 둘 수 있는 새 행동을 만들면 `js/online.js`의 `ACT_FNS`에 넣어 상대에게도 보낸다. 핸드 순서도 판에 영향이 있다(맨 왼쪽 카드를 겨냥하는 마법).
 
@@ -203,6 +204,7 @@
 - 서버 모드의 온라인 대전은 **방 목록 → 방 대기실 → 대전**이다. 화면은 `js/rooms.js`(`Rooms` · `showRooms` · `showRoom`) · `css/rooms.css`(폰은 `css/mobile.css` 끝), 서버는 `server/rooms.js`(`POST /api/room {a, …}` — list · create · join · quick · poll · flag · ready · chat · kick · leave · start · back). 방은 **서버 메모리에만** 있고(db.json에 쓰지 않음) 서버를 다시 켜면 사라진다.
 - **대전 연결은 서버 중계**(2026-11-28, `server/relay.js` · `js/online.js` `openRelay`) — PeerJS 무료 TURN이 죽어 직접 잇지 못하는 망에서 연결이 안 됐다. 서버 모드(`Online.relayOn()`)면 방 · "번호로 직접 연결" 모두 중계, 서버 없이 연 게임만 PeerJS. 방장이 "대전 시작"을 누르면 `Online.host`로 중계 번호를 열어 서버에 맡기고(`start {peer}`), 도전자는 방 소식(long-poll `poll {ver}`, 최대 20초 붙잡음)으로 받아 `Online.join` 한다. 상대를 돌려보낼 때는 `Online.dropFoe()`(중계는 자리만 비움). 방장은 `Online.expect`(그 방 도전자 이름)가 아닌 접속을 돌려보낸다. 판이 끝나면 `cfg.onExit`가 `Rooms.back()`으로 방에 돌아온다(둘 다 돌아와야 방이 대기로). **보상 · 전적 흐름(`rewards.js` `_pairEnd`)은 건드리지 않았다.**
 - 서버 없이 연 게임(파일 · 로컬 앱) · `#local` 시험 · 방 목록의 "번호로 직접 연결"은 예전 코드 창(`onlineDirect`)이다. `startOnline`이 둘을 가른다. **필멸자(로그인 없이 시작)도 온라인 대전을 한다(2026-11-28, 사용자)** — 누구와도 같은 방에 들고 자리에 "필멸자" 표시(`guest-badge`). 필멸자가 낀 판은 **친선전**: 두 사람 모두 보상 · 전적 · 등급 점수 없음(`rewards.js` `matchEnd`가 `_pairEnd` 앞에서 거름).
+- **중계 · 대전의 보안 규칙(2026-11-29 점검)**: 중계는 쌓아 두는 양(`RELAY.sideBytes` · `allBytes`)과 한 사람의 번호 수(`perUser`)에 상한이 있고, 방에서 연 번호에는 그 방의 도전자만 들어온다(`relay.restrict`). 상대 기기가 보낸 것은 믿지 않는다 — 덱은 `Online.validDeck`(깃발 · 장수 · 장 수), 화면에 넣는 글은 `textContent` · `esc()`, 판에서 쓴 덱은 서버가 두 보고를 맞춰 본다(`_pairEnd` `foeDeck`). 새 메시지 · 새 칸을 만들 때도 같은 규칙. 관리자는 `config.json` `adminFrom: "tailnet"`.
 - 방 안의 레벨 · 전적 · **깃발 점수 = 덱 점수**(`js/grades.js` `deckScore`, 평가 S~D는 `DECK_TIERS`)는 서버가 저장된 덱으로 계산해 보낸다 — 기기가 보낸 값을 쓰지 않는다. **깃발 공개**를 끈 방은 대전이 시작될 때까지 서로의 깃발 · 덱 점수를 가린다(`view`의 `hide`).
 - 비밀번호는 서버에서만 검사하고 scrypt 해시로만 둔다. 방 제목 24자 · 채팅 200자(제어 글자 뺌, `clean`), 화면에는 `esc()`로만. 빈도 제한은 `ROOM_LIMITS`(server.js `LIMITS`에 합쳐짐). 응답 없는 사람은 45초(대전 중 90초) 뒤 내보내고, 방장이 나가면 남은 사람이 방장, 아무도 없으면 방을 지운다.
 - 방 단추 · 칸에 `data-trial` 속성을 쓰지 않는다(체험 덱 띠 `js/deckcode.js`가 문서 전체에서 잡는다 — 깃발 고르기는 `data-tr`). 상태 클래스는 `is-*` · `s-*`로 쓴다(`ready` · `play` 같은 흔한 이름은 전장 CSS와 겹친다).

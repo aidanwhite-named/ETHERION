@@ -139,12 +139,17 @@ Object.assign(Store, {
   },
   /* 판 끝: rep = { won, turns, broken: [카드 ID …] }. 조각 · 행운 · 승리 카드 · 수레바퀴 표 · 순례 완주 · 순례 이정표를 서버가 정해 준다 */
   matchEnd(u, id, rep) {
-    u = u || this.user(); const m = u && this._match(u, id);
+    u = u || this.user();
+    { const d = u && this._matches()[id]; if (d && d.uid === u.id && d.srvOut && !this._srvCall) return d.srvOut; }   // 2026-11-29 서버가 가진 판은 서버가 이미 정산했다 — 그 결과를 돌려준다
+    const m = u && this._match(u, id);
     if (!m) return { ok: false, msg: "끝났거나 없는 판입니다." };
     rep = rep && typeof rep === "object" ? rep : {}; m.end = Date.now();
     if (m.mode === "online") {   // 2026-11-28 필멸자(모든 카드를 빌려 씀)가 낀 판은 친선전: 두 사람 모두 보상 · 전적 · 등급 점수 없음
       const foe = rep.room && Object.prototype.hasOwnProperty.call(this.data.users, String(rep.room.foe || "")) ? this.data.users[String(rep.room.foe)] : null;
       if (u.guest || (foe && foe.guest)) { const msg = "필멸자가 함께한 친선전이라 보상 · 전적이 없습니다."; m.state = "done"; this._arcadeBack(m, msg); this.save(); return { ok: true, pending: false, skip: msg, gold: 0, bonus: 0, brokenGold: 0, arcade: m.arcade, mile: [] }; }
+      /* 2026-11-29 보상 · 전적 · 등급은 서버가 가진 판(server/match.js → matchSrvEnd)만. 기기끼리 계산한 판(서버 없이 연 게임 · 시험용 통로)은 친선전 —
+         두 기기의 보고를 믿으면 고친 기기 둘이서(또는 혼자 계정 둘로) 결과를 지어낼 수 있다 */
+      if (!this._srvCall) { const msg = "서버가 진행하지 않은 대전이라 보상 · 전적이 없습니다."; m.state = "done"; this._arcadeBack(m, msg); this.save(); return { ok: true, pending: false, skip: msg, gold: 0, bonus: 0, brokenGold: 0, arcade: m.arcade, mile: [] }; }
       return this._pairEnd(u, m, id, rep);   // v3.44 온라인: 두 사람의 보고가 맞물려야
     }   // v3.44 온라인: 두 사람의 보고가 맞물려야
     if (m.seed != null) {   // v3.40 검산할 판: 덱을 확인하고 서버 일꾼(server/replay.js)에 맡긴다 — 보상은 matchSettle이 나중에
@@ -222,15 +227,19 @@ Object.assign(Store, {
     if (!saved || JSON.stringify(cleanCards(saved.cards)) !== JSON.stringify(mine)) return skip("저장한 덱과 다른 덱으로 둔 판입니다.");
     const broken = (Array.isArray(rep.broken) ? rep.broken : []).filter(isCardId).slice(0, REWARD.maxBroken);
     const kn = x => x == null ? null : Math.max(0, Math.min(REWARD.maxBroken, Math.floor(+x || 0)));   // v3.46 쓰러뜨린 유닛 (내 쪽 · 상대 쪽)
-    m.state = "pair"; m.claim = { seed, foe, won: !!rep.won, turns: Math.floor(+rep.turns || 0), broken, deck: mine, kills: kn(rep.kills), killsFoe: kn(rep.killsFoe) };
+    m.state = "pair"; m.claim = { seed, foe, won: !!rep.won, turns: Math.floor(+rep.turns || 0), broken, deck: mine, kills: kn(rep.kills), killsFoe: kn(rep.killsFoe),
+      foeDeck: rep.p1 && rep.p1.cards && typeof rep.p1.cards === "object" ? cleanCards(rep.p1.cards) : null };   // 2026-11-29 내 기기가 본 상대 덱 — 상대가 서버에 저장한 덱과 같아야 한다
     const D = this._matches();
     const oid = Object.keys(D).find(k => { const o = D[k]; return o.mode === "online" && o.state === "pair" && o.uid === foe && o.claim && o.claim.seed === seed && o.claim.foe === u.id; });
     if (!oid) { this.save(); return { ok: true, pending: true, id, arcade: m.arcade }; }
     const o = D[oid], v = this.data.users[foe], a = m.claim, b = o.claim;
     const bag = L => L.slice().sort().join(",");
+    const sameDeck = (x, y) => { const f = d => Object.keys(d || {}).filter(k => d[k] > 0).sort().map(k => k + ":" + d[k]).join(","); return f(x) === f(y); };
     let bad = null;
     if (a.won === b.won || a.turns !== b.turns || bag(a.broken) !== bag(b.broken)) bad = "두 사람이 보낸 판 결과가 다릅니다.";
     else if (a.kills != null && b.killsFoe != null && (a.kills !== b.killsFoe || a.killsFoe !== b.kills)) bad = "두 사람이 보낸 판 결과가 다릅니다.";   // v3.46
+    /* 2026-11-29 실제로 둔 덱 = 저장한 덱: 보고에는 저장한 덱을 적고 판에서는 다른 덱(없는 카드 · 장수 넘김)을 쓰던 구멍 — 상대 기기가 본 덱과 맞춰 본다 */
+    else if ((a.foeDeck && !sameDeck(a.foeDeck, b.deck)) || (b.foeDeck && !sameDeck(b.foeDeck, a.deck))) bad = "판에서 쓴 덱이 저장한 덱과 다릅니다.";
     else {   // 부서진 카드는 두 덱에 든 카드 · 장수 안에서
       const pool = Object.assign({}, a.deck); for (const k in b.deck) pool[k] = (pool[k] || 0) + b.deck[k];
       const cnt = {}; for (const k of a.broken) { cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > (pool[k] || 0)) { bad = "두 덱에 없는 카드가 부서졌다고 합니다."; break; } }
@@ -247,8 +256,29 @@ Object.assign(Store, {
     /* v3.46 온라인 등급: 두 사람 모두 보상을 받은 판만 (짜고 치기 막는 하루 판 수 제한 그대로) */
     if (okU && okV && this.rankMatch && !outU.skip && !outV.skip && !u.admin && !v.admin) {   // 2026-11-27 관리자(모든 카드)와 둔 판은 등급 점수가 움직이지 않는다 (조각 보상은 그대로)
     const ru = { rank: Object.assign({}, u.rank) }, rv = { rank: Object.assign({}, v.rank) }; outU.rank = this.rankMatch(u, rv, a.won); outV.rank = this.rankMatch(v, ru, b.won); }
+    m.pairOut = outU; o.pairOut = outV;   // 2026-11-29 서버가 가진 판: 두 사람의 결과를 각자 판 기록에 붙인다(matchSrvEnd)
     this.save();
     return outU;
+  },
+  /* 2026-11-29 서버가 가진 판이 끝났다(server/server.js MATCHES onEnd): 서버가 아는 결과로 두 사람을 정산한다.
+     res = { winner: 0 | 1, turns, broken, kills: [0번이 쓰러뜨린 수, 1번], decks: [0번 덱, 1번 덱] }. 각자 기기가 판을 시작하며 연 판 기록(matchStart, mode online)에 결과를 붙여 둔다(srvOut) —
+     기기의 판 끝 요청(matchEnd)은 그것을 받아 결과 화면에 쓴다. 규칙(하루 판 수 · 같은 상대 · 너무 짧은 판 · 필멸자 친선전)은 _pairEnd · _settle 그대로 */
+  matchSrvEnd(a, b, res) {
+    if (!a || !b) return;
+    const D = this._matches(), open = u => Object.keys(D).filter(k => D[k].uid === u.id && D[k].mode === "online" && !D[k].end).sort((x, y) => D[y].at - D[x].at)[0];
+    const ids = [open(a), open(b)], us = [a, b], seed = (Math.floor(Math.random() * 4294967295) + 1) >>> 0;
+    this._srvCall = true;
+    try {
+      for (const i of [0, 1]) {
+        if (!ids[i] || !ids[1 - i]) continue;   // 한쪽 기기가 판 기록을 열지 않았다 — 맞출 수 없다
+        const out = this.matchEnd(us[i], ids[i], { won: res.winner === i, turns: res.turns, broken: res.broken, kills: res.kills[i], killsFoe: res.kills[1 - i],
+          p0: { cards: res.decks[i] }, p1: { cards: res.decks[1 - i] }, room: { seed, foe: us[1 - i].id } });
+        D[ids[i]].srvOut = out;
+      }
+      for (const i of [0, 1]) { const m = ids[i] && D[ids[i]]; if (m && m.pairOut) { m.srvOut = Object.assign({ ok: true, pending: false, gold: 0, bonus: 0, brokenGold: 0, arcade: m.arcade, mile: [] }, m.pairOut); delete m.pairOut; } }
+      for (const i of [0, 1]) { const m = ids[i] && D[ids[i]], o = ids[1 - i] && D[ids[1 - i]]; if (m && m.srvOut && m.srvOut.pending && o && o.srvOut && !o.srvOut.pending) m.srvOut = Object.assign({}, o.srvOut, { arcade: m.arcade }); }   // 맞지 않아 보상이 없는 판: 먼저 넣은 쪽도 같은 까닭을 본다
+    } finally { this._srvCall = false; }
+    this.save();
   },
   /* v3.44 시계 작업(server.js 20초마다): 상대 보고가 오지 않은 온라인 판을 닫는다 */
   matchSweep() {

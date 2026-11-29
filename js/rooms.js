@@ -4,7 +4,7 @@
    도전자는 방 소식(long-poll)으로 그 코드를 받아 붙는다 — 번호를 사람이 주고받지 않는다.
    파일로 연 게임(서버 없음) · #local 시험은 예전 "번호로 직접 연결" 창(online.js onlineDirect)을 그대로 쓴다.
 
-   - 방 목록 화면 showRooms(): 5초마다 다시 묻는다(새로고침 단추는 바로). 방 만들기 · 빠른 입장 · 비밀번호 방 입장.
+   - 방 목록 화면 showRooms(): 5초마다 다시 묻는다(새로고침 단추는 바로). 방 만들기 · 빠른 입장 · 비밀번호 방 입장. 큰 단추 넷은 ROOM_ACTS.
    - 방 대기실 showRoom(): 왼쪽 = 나, 오른쪽 = 상대. 아이디 · 레벨 · 전적 · 깃발 · 덱 점수(평가) · 준비. 깃발 고르기, 채팅, 준비 · 시작 · 내보내기 · 나가기.
    - 깃발의 점수 = 덱 조정실의 덱 점수(js/grades.js deckScore)와 평가 S~D(DECK_TIERS). 서버가 저장된 덱으로 계산해 보낸다.
    - 이름 · 방 제목 · 채팅은 모두 esc()를 거쳐 넣는다. */
@@ -195,6 +195,11 @@ const Rooms = {
     if (me && me.flag) { this.flag = me.flag; this.trial = !!me.trial; }
     /* 도전자: 방장이 시작했다 → 받은 코드로 붙는다 */
     if (room.status === "play" && room.peer && me && me.inGame && !this.amHost() && room.peer !== this.lastPeer && !this.connecting && !(typeof Online !== "undefined" && Online.inMatch())) this.connect(room.peer);
+    /* 2026-11-29 서버가 갖는 판: 방이 대전 중이 되면 두 사람 모두 그 판(room.match)에 붙는다 — 덱 · 시드는 서버에만 있다 */
+    if (room.status === "play" && room.match && me && me.inGame && room.match !== this.lastMatch && typeof Online !== "undefined" && !Online.inMatch()) {
+      this.lastMatch = room.match; this.connecting = true; clearTimeout(this.linkTimer);
+      Online.srvJoin(room.match).catch(e => { console.warn(e); if (this.connecting || this.starting) this.failLink("대전을 열지 못했습니다. 다시 준비해 주세요."); });
+    }
     if (room.status === "wait" && (this.starting || this.connecting) && !(typeof Online !== "undefined" && Online.inMatch())) this.unlink();   // 상대가 연결 실패를 알렸다
     if (App.screen === "room") this.paint();
     else { const last = room.chat[room.chat.length - 1]; if (last) this.chatN = Math.max(this.chatN, last.n); }
@@ -221,6 +226,12 @@ const Rooms = {
     const foe = this.foe(); if (!foe) return;
     this.starting = true; this.paintActs();
     try {
+      if (Online.relayOn()) {   // 2026-11-29 서버가 판을 만든다(연결 번호 없음) — apply가 room.match를 보고 붙는다
+        const r = await this.api("start", {});
+        if (!r || !r.ok) { this.starting = false; toast((r && r.msg) || "시작하지 못했습니다.", "warn"); this.paintActs(); return; }
+        this.apply(r.room);
+        return;
+      }
       const p = Online.host(this.deck(), () => {});
       Online.expect = foe.id; Online.ui = this.linkUI();
       const code = await p;
@@ -357,24 +368,36 @@ const Rooms = {
 };
 
 /* ---------- 화면: 방 목록 ---------- */
+/* 2026-11-28 방 목록의 큰 단추 넷(오른쪽 칸 아래, 폰 · 좁은 화면은 위 한 줄): 그림 + 굵은 이름 + 한 줄 설명.
+   금 명판은 가장 많이 쓰는 빠른 입장 하나(한 줄에 금 명판은 하나 — 스타일 가이드 2.5), 방 만들기는 금테, 번호로 직접 연결은 어두운 명판, 대기실로는 흐린 명판.
+   [data-rm, 클래스, 그림, 이름, 설명, 말풍선] — 그림은 MENU_ICON과 같은 24×24 선 그림(대기실로 = 대기실 아치 문) */
+const RA_ICO = d => `<svg class="ra-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ROOM_ACTS = [
+  ["quick", "primary is-quick", RA_ICO('<path d="M5 4l9.6 9.6M19 4l-9.6 9.6M4.2 19.8l3.3-3.3M19.8 19.8l-3.3-3.3M6.3 14.3l3.4 3.4M17.7 14.3l-3.4 3.4"/>'), "빠른 입장", "기다리는 상대와 바로 붙기", "비밀번호 없는 대기 방에 바로 들어갑니다"],
+  ["create", "gold is-make", RA_ICO('<path d="M5 21V11a7 7 0 0114 0v10"/><path d="M3 21h18"/><path d="M12 11.6v6M9 14.6h6"/>'), "방 만들기", "내 방을 열고 도전자 기다리기", ""],
+  ["direct", "is-code", RA_ICO('<path d="M10.2 13.8a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1.1 1.1"/><path d="M13.8 10.2a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1.1-1.1"/>'), "번호로 직접 연결", "다섯 글자 번호로 친구와 잇기", "예전 방식: 다섯 글자 번호를 주고받아 바로 잇습니다"],
+  ["back", "ghost is-back", RA_ICO('<path d="M4 21V10.5L12 4l8 6.5V21"/><path d="M9.5 21v-5a2.5 2.5 0 015 0v5"/><path d="M2.5 21h19"/>'), "대기실로", "온라인 대전에서 나가기", ""],
+];
 function showRooms() {
   const u = Store.user(); if (!u) return showLogin();
   if (!Rooms.on()) return showLobby();
   if (!Rooms.pickDefault(u, Rooms.flag || App.lobbyGroup, Rooms.trial)) { showLobby(); toast(`저장된 ${RULES.deckSize}장 덱이 있어야 대전할 수 있습니다.`, "warn"); return; }
   App.screen = "rooms"; Bg.set("calm");
   const R = sealRecord(u), lv = typeof LEVEL !== "undefined" ? LEVEL.info(Store.xp(u)).lv : 1;
+  /* 폰 · 앱식 배치(오른쪽 칸이 좁고 낮다)에서는 큰 단추 넷을 방 목록 칸 위 가로 한 줄로 — 오른쪽 칸에 두면 깃발 목록이 눌린다 */
+  const rowActs = document.documentElement.classList.contains("appui");
+  const acts = `<div class="rm-acts${rowActs ? " is-row" : ""}">${ROOM_ACTS.map(([k, cls, ico, name, sub, tip]) => `<button type="button" class="btn rm-act ${cls}" data-rm="${k}"${tip ? ` title="${tip}"` : ""}>${ico}<span class="ra-txt"><b>${name}</b><small>${sub}</small></span></button>`).join("")}</div>`;
   $("#app").innerHTML = `<section class="screen screen-rooms">
     ${headerHTML("온라인 대전")}
     <div class="rooms">
-      <main class="rm-frame rm-list" aria-label="방 목록">
+      <main class="rm-frame rm-list${rowActs ? " has-acts" : ""}" aria-label="방 목록">
         <div class="rm-head">
           <h3 class="panel-title">방 목록 <small id="rm-count"></small></h3>
           <div class="rm-tools">
             <button type="button" class="btn sm ghost" data-rm="refresh" title="방 목록을 다시 받습니다">새로고침</button>
-            <button type="button" class="btn sm" data-rm="quick" title="비밀번호 없는 대기 방에 바로 들어갑니다">빠른 입장</button>
-            <button type="button" class="btn sm primary" data-rm="create">방 만들기</button>
           </div>
         </div>
+        ${rowActs ? acts : ""}
         <div class="rm-cols" aria-hidden="true"><span></span><span>방</span><span>방장</span><span>상태</span><span>인원</span></div>
         <div class="rm-table" id="rm-table"><div class="rm-empty"><i class="ol-spin"></i><small>방 목록을 받는 중…</small></div></div>
       </main>
@@ -382,10 +405,7 @@ function showRooms() {
         <div class="rm-me"><span class="rs-lv"><small>LV</small><b>${lv}</b></span><span><b class="rm-me-name">${esc(u.id)}</b>${Rooms.recHTML(R)}</span></div>
         <h3 class="panel-title">출전 깃발</h3>
         <div class="rm-picks" id="rm-picks">${Rooms.pickHTML(u)}</div>
-        <div class="rm-side-foot">
-          <button type="button" class="btn sm ghost" data-rm="direct" title="예전 방식: 다섯 글자 번호를 주고받아 바로 잇습니다">번호로 직접 연결</button>
-          <button type="button" class="btn sm" data-rm="back">대기실로</button>
-        </div>
+        ${rowActs ? "" : acts}
       </aside>
     </div>
   </section>`;
