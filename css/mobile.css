@@ -20,6 +20,7 @@ html.mobile .sfx-screen { mix-blend-mode: normal; }
 /* v3.16.2 폰 · 앱: 전투 코인 창을 절반쯤으로 (js/game.js coinClash의 fitStage도 폰에서는 배율 1배)
    창 폭 980 × 1.25 → 600 × 1, 안쪽 여백 · 빈 높이를 줄인다. 코인은 89 → 72px 정도로 조금만 작아진다 */
 html.mobile .coinstage { width: 600px; gap: 12px; }
+html.mobile .coinstage.cs-solo { width: 300px; }   /* 2026-11-29 공격 쪽 창 하나만 (js/game.js coinClash) */
 html.mobile .cs-side { padding: 10px 12px 14px; gap: 5px; }
 html.mobile .cs-side::before { inset: 4px; }
 html.mobile .cs-coins { min-height: 74px; gap: 10px; }
