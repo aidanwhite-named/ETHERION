@@ -841,11 +841,11 @@ function actMulligan(p, uids) {
   log(`${p.name}: 멀리건 — ${back.length}장을 바꿈`, "sys");
   return back.length;
 }
-/* 2026-11-29 시작 핸드 시간 제한(사용자): 창이 뜨면 40초를 거꾸로 세고(턴 시계와 같은 모래시계 · 남은 초, 마지막 10초는 붉게),
+/* 2026-11-29 시작 핸드 시간 제한(사용자): 창이 뜨면 20초를 거꾸로 세고(턴 시계와 같은 모래시계 · 남은 초, 마지막 10초는 붉게),
    0이 되면 고른 카드와 상관없이 '그대로 시작'으로 닫는다 — 바꾸기는 사람이 직접 눌렀을 때만. 화면에만 있는 제한이라 판 규칙 · 기록은 그대로.
-   핫시트는 사람마다 40초. 컴퓨터 대전 · 핫시트는 다른 창(설정 · 규칙)이 위에 떠 있는 동안 멈춘다(턴 시계와 같음). 온라인은 서버도 따로 기다림을 끊는다(server/match.js mullMs).
+   핫시트는 사람마다 20초. 컴퓨터 대전 · 핫시트는 다른 창(설정 · 규칙)이 위에 떠 있는 동안 멈춘다(턴 시계와 같음). 온라인은 서버도 따로 기다림을 끊는다(server/match.js mullMs).
    관리자 설정 '턴 시간 제한 끔'이면 시계를 띄우지 않는다. 시험이 줄일 수 있게 let */
-let MULL_LIMIT_MS = 40000;
+let MULL_LIMIT_MS = 20000;   // 2026-11-29 40 → 20초 (사용자)
 function mullClockHTML() {
   return `<span class="turn-clock mull-clock" data-tip="${esc("시작 핸드를 고를 남은 시간 (" + MULL_LIMIT_MS / 1000 + "초)\n0이 되면 고른 카드와 상관없이 그대로 시작합니다.")}" style="--tc-period:${MULL_LIMIT_MS / 1000}s;--tc-delay:0s">${HOURGLASS_SVG}<b class="tc-num">${mullClockText(0)}</b><span class="tc-state">멈춤</span></span>`;
 }
