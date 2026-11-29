@@ -12,14 +12,14 @@ const GNOME_AMP = (n) => ({ evName: "증폭 " + n, evText: "이 유닛이 전장
 /* ---------- 새 공격 마법 ---------- */
 const GNOME_SPELLS = [
   { id: "GN-B3-1", n: "번개 바늘", g: "B3", camp: "B", lv: 2, kind: "atk",
-    text: "상대 유닛 중 남은 체력이 가장 낮은 2기에게 피해 2 +1C.",
-    ops: [{ op: "dmg", side: "foe", area: { t: "minH", n: 2 }, x: 2, coin: [1, 1] }],
-    brief: "{적 체력 낮은 2} 피해2 +1C",
+    text: "상대 유닛 중 남은 체력이 가장 낮은 2기에게 체력 −1C×2.",   // 2026-11-29 사용자: 전 피해 2 +1C
+    ops: [{ op: "dmg", side: "foe", area: { t: "minH", n: 2 }, x: 0, coin: [2, 1] }],
+    brief: "{적 체력 낮은 2} ♥−1C×2",
     desc: "볼타리움 공방의 구리 바늘은 가장 약한 맥을 찾아 꽂힌다. 버티던 자는 그 한 땀에 무너진다." },
   { id: "GN-B3-2", n: "뇌명 포격", g: "B3", camp: "B", lv: 4, kind: "atk",
-    text: "상대 맨 앞 유닛에게 피해 4. 상대 유닛 전체에게 피해 1 +1C.",
-    ops: [{ op: "dmg", side: "foe", area: { t: "front", n: 1 }, x: 4 }, { op: "dmg", side: "foe", area: { t: "all" }, x: 1, coin: [1, 1] }],
-    brief: "{적 앞1} 피해4|{적 전체} 피해1 +1C",
+    text: "상대 맨 앞 유닛에게 피해 4. 상대 유닛 전체에게 체력 −1C.",   // 2026-11-29 사용자: 전 전체 피해 1 +1C
+    ops: [{ op: "dmg", side: "foe", area: { t: "front", n: 1 }, x: 4 }, { op: "dmg", side: "foe", area: { t: "all" }, x: 0, coin: [1, 1] }],
+    brief: "{적 앞1} 피해4|{적 전체} ♥−1C",
     desc: "뇌명 고원의 축전탑이 한꺼번에 방전한다. 맨 앞을 꿰뚫은 벼락이 땅을 타고 뒤까지 번진다." }
 ];
 

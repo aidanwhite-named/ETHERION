@@ -476,6 +476,7 @@ function castSpellCore(X, caster, it, k) {
       return;
     }
     const T = pickTargets(X, caster, op.side, op.area, k);
+    X.opHit = T.length;   // 2026-11-29 ifPrev: 앞 효과가 대상을 맞혔는지 (낙뢰 조준)
     const x = coinX(op, faces.get(op)), ax = op.op === "dmg" && op.side === "foe" ? amp : 0;
     for (const u of T) {
       switch (op.op) {
@@ -536,7 +537,8 @@ function castSpellCore(X, caster, it, k) {
     }
   };
   const neg0 = X.negated || 0;   // v3.68 ifNeg: 이 마법의 [무효]가 상대 마법을 부쉈을 때만 내는 효과 (씻김의 노래)
-  ops.forEach((op, i) => { if (op.ifNeg && !((X.negated || 0) > neg0)) return; const solo0 = X.linkSolo; X.linkSolo = linkSoloOp(op); castOp(op); X.linkSolo = solo0; pinPass(X); if (i < ops.length - 1) opBeat(X, it); });
+  // 2026-11-29 ifPrev: 바로 앞 효과가 대상을 하나라도 맞혔을 때만 내는 효과 (낙뢰 조준 — 아군을 파괴하면 상대를 파괴)
+  ops.forEach((op, i) => { if (op.ifNeg && !((X.negated || 0) > neg0)) return; if (op.ifPrev && !X.opHit) return; X.opHit = 0; const solo0 = X.linkSolo; X.linkSolo = linkSoloOp(op); castOp(op); X.linkSolo = solo0; pinPass(X); if (i < ops.length - 1) opBeat(X, it); });
 }
 /* 2026-11-22 (사용자) 효과가 여럿인 마법은 효과 하나가 끝날 때마다 화면 기록을 한 수 끊는다 — 철골 해머처럼 아군 방어 +1이 보인 다음에 상대 체력이 깎이게.
    기록(recPush)만 남기고 step처럼 오라를 다시 세지 않으므로 판 셈은 예전과 같다. 띄울 글자가 없으면 끊지 않는다 */
