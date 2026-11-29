@@ -251,7 +251,7 @@
 | 로그인 토큰 | `db.sessions` | 열쇠가 토큰의 SHA-256. 예전 로그인은 켤 때 옮겨져 그대로 이어진다 |
 | 계정 관리 | `/api/account` `…/code` `…/email` `…/password` `…/logoutAll` `…/delete`, 화면 `js/account.js`(설정 → 계정 관리) | 이메일 연결 · 바꾸기, 암호 정하기 · 바꾸기 · 없애기, 다른 기기에서 나가기. 암호 바꾸기 · 탈퇴는 본인 확인(지금 암호 또는 내 메일로 받은 코드) |
 | 탈퇴 | `AUTH.accountDelete` → `wipeUser` | 바로 지움(계정 · 이메일 · 로그인 · 소식 · 못 끝낸 판). 교역소에 맡긴 것이 있으면 먼저 거두게 한다. 이름은 30일 잠금 |
-| 메일 보내기 | `server/mailer.js` | `config.json`의 `mail: { provider: "resend" | "brevo", apiKey, from, fromName }`. 비어 있으면 **시험 방식 — 코드를 서버 창에 찍는다**(집 안 시험용). 메일에 링크를 넣지 않는다 |
+| 메일 보내기 | `server/mailer.js` | `config.json`의 `mail: { provider: "resend" | "brevo", apiKey, from, fromName }` 또는 `{ provider: "smtp", user, pass, fromName }`(Gmail 앱 비밀번호 — 도메인 없이). 비어 있으면 **시험 방식 — 코드를 서버 창에 찍는다**(집 안 시험용). 메일에 링크를 넣지 않는다 |
 | 입장 화면 | `js/screens.js` `showLogin` · `css/account.css` | 로그인 탭: 이름 또는 이메일 + 암호 / "메일 코드로 로그인". 새 모험가 탭: 이메일 · 코드 받기 · 코드 줄, 동의 3칸과 수집 안내 한 줄. 서버 모드에서만 — 파일로 연 게임(오프라인)은 예전 그대로 |
 | 문서 | `privacy.html` · `terms.html`(맨 위 폴더, 서버가 내줌) | 초안. **노란 칸(운영자 이름 · 문의 메일 · 메일 업체 · 호스팅)** 을 채워야 한다. 고치면 `server/auth.js`의 `LEGAL` 날짜도 올린다 |
 | 시험 | `node tools/auth/test.js` (70개) | 임시 폴더에 시험 서버를 띄운다. db에 이메일 · 토큰 · 코드 · 암호 원문이 없는지까지 본다 |

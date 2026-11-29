@@ -51,7 +51,7 @@
 | `openBrowser` | true | 켤 때 브라우저를 연다 |
 | `backupKeep` | 14 | 남길 하루 백업 수 |
 | `secret` · `emailEncKey` | (처음 켤 때 무작위) | v3.27 계정 열쇠 — 이메일 찾기 · 암호화, 코드 해시. **잃으면 이메일 로그인을 못 한다.** db 백업과 다른 곳에 따로 보관 |
-| `mail` | 없음 | `{ "provider": "resend" 또는 "brevo", "apiKey": "…", "from": "no-reply@도메인", "fromName": "ETHERION" }`. 없으면 코드를 서버 창에 찍는다 |
+| `mail` | 없음 | `{ "provider": "resend" 또는 "brevo", "apiKey": "…", "from": "no-reply@도메인", "fromName": "ETHERION" }`, 또는 Gmail: `{ "provider": "smtp", "user": "나@gmail.com", "pass": "앱 비밀번호 16자", "fromName": "ETHERION" }`(host 기본 smtp.gmail.com · port 465 · from 기본 user, 하루 500통쯤). 없으면 코드를 서버 창에 찍는다 |
 | `requireEmail` | (mail이 있으면 true) | 가입에 이메일 확인을 꼭 받을지 |
 | `billing` | `{ "enabled": false }` | 결제 대비 틀. 켜지 않는다(`ACCOUNT_PRIVACY.md` 7.2) |
 
