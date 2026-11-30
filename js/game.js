@@ -3950,40 +3950,36 @@ function spellTitle(uid, ms) {
   ], { duration: Math.max(900, ms), easing: "ease-out", fill: "forwards" });
   an.onfinish = () => { t.remove(); if (FX.spellTitle === t) FX.spellTitle = null; };
 }
-/* 2026-11-28 공격 · 반격 컷인 = 그 카드 깃발의 문장(사용자). 화면 가운데를 가로지르는 띠가 열리고, 문장이 옆에서 미끄러져 들어와
-   잠깐 머문 뒤 반대쪽으로 빠져나간다(반격은 반대 방향). 움직임은 transform · opacity 뿐. 깃발 문장 그림이 없으면 false → 예전 카드 그림 */
+/* 2026-11-30 공격 · 반격 · 마법 = 그 카드 깃발의 문장(사용자 — 예전: 띠 위로 옆에서 미끄러져 지나감 · 마법은 카드의 코드 문양).
+   문장이 화면 가운데에서 확 튀어나와(쾅) 잠깐 머물고, 커지면서 사라진다. 뒤에는 깃발 색의 둥근 빛(가산 합성).
+   움직임은 transform · opacity 뿐, 필터 없음. 반격은 기울기가 반대. 깃발 문장 그림이 없으면 false → 예전 카드 그림 */
 function flagCutIn(uid, kind, ms) {
   const it = G && G.reg ? G.reg[uid] : null, c = it ? CARDS[it.id] : null;
   const src = c && flagArt("emblem", c.group); if (!src) return false;
   const layer = fxLayer();
   if (FX.arena) { FX.arena.remove(); FX.arena = null; }
-  const el = uidEl(uid), dir = kind === "counter" ? -1 : 1;
+  const el = uidEl(uid), dir = kind === "counter" ? -1 : 1, gr = GROUPS[c.group];
   const a = document.createElement("div");
   a.className = "arena-cut " + kind;
   a.style.setProperty("--el", elColor(el));
-  a.innerHTML = `<i class="ac-band"></i><i class="ac-streak"></i><img class="ac-emb" src="${esc(src)}" alt="" draggable="false">`;
+  if (gr && gr.color) a.style.setProperty("--gc", gr.color);
+  a.innerHTML = `<i class="ac-glow"></i><img class="ac-emb" src="${esc(src)}" alt="" draggable="false">`;
   layer.appendChild(a); FX.arena = a;
   ms = Math.max(700, Math.min(ms, 1400));
-  const band = a.querySelector(".ac-band"), streak = a.querySelector(".ac-streak"), emb = a.querySelector(".ac-emb");
+  const glow = a.querySelector(".ac-glow"), emb = a.querySelector(".ac-emb");
   const o = { duration: ms, fill: "forwards" };
-  band.animate([
-    { opacity: 0, transform: "scaleY(0)" },
-    { opacity: 1, transform: "scaleY(1)", offset: 0.14 },
-    { opacity: 1, transform: "scaleY(1)", offset: 0.78 },
-    { opacity: 0, transform: "scaleY(.2)" }
-  ], Object.assign({ easing: "cubic-bezier(.2,.8,.3,1)" }, o));
-  streak.animate([
-    { opacity: 0, transform: `translateX(${-60 * dir}vw) scaleX(.4)` },
-    { opacity: 1, transform: "translateX(0) scaleX(1)", offset: 0.2 },
-    { opacity: 0.5, transform: `translateX(${8 * dir}vw) scaleX(1)`, offset: 0.78 },
-    { opacity: 0, transform: `translateX(${60 * dir}vw) scaleX(.4)` }
-  ], Object.assign({ easing: "ease-in-out" }, o));
+  glow.animate([
+    { opacity: 0, transform: "scale(.5)" },
+    { opacity: 1, transform: "scale(1)", offset: 0.1 },
+    { opacity: 0.55, transform: "scale(1.1)", offset: 0.55 },
+    { opacity: 0, transform: "scale(1.6)" }
+  ], Object.assign({ easing: "ease-out" }, o));
   const an = emb.animate([
-    { opacity: 0, transform: `translateX(${-55 * dir}vw) scale(.8) rotate(${-10 * dir}deg)` },
-    { opacity: 1, transform: `translateX(${2 * dir}vw) scale(1.08) rotate(0deg)`, offset: 0.18, easing: "cubic-bezier(.2,.9,.3,1.2)" },
-    { opacity: 1, transform: "translateX(0) scale(1) rotate(0deg)", offset: 0.26 },
-    { opacity: 1, transform: `translateX(${-2 * dir}vw) scale(1.03) rotate(0deg)`, offset: 0.76, easing: "cubic-bezier(.6,0,.9,.4)" },
-    { opacity: 0, transform: `translateX(${55 * dir}vw) scale(.9) rotate(${8 * dir}deg)` }
+    { opacity: 0, transform: `scale(.55) rotate(${-8 * dir}deg)`, easing: "cubic-bezier(.2,.9,.3,1.25)" },
+    { opacity: 1, transform: "scale(1.08) rotate(0deg)", offset: 0.12 },
+    { opacity: 1, transform: "scale(1) rotate(0deg)", offset: 0.24 },
+    { opacity: 0.95, transform: "scale(1.04) rotate(0deg)", offset: 0.58, easing: "cubic-bezier(.5,0,.8,.6)" },
+    { opacity: 0, transform: `scale(1.35) rotate(${3 * dir}deg)` }
   ], o);
   an.onfinish = () => { a.remove(); if (FX.arena === a) FX.arena = null; };
   return true;
@@ -3992,7 +3988,7 @@ function flagCutIn(uid, kind, ms) {
    흐리게 떠올랐다가(페이드 인) 사라진다(페이드 아웃) */
 function arenaArt(uid, kind, ms) {
   const layer = fxLayer(); if (!layer || RM()) return;
-  if ((kind === "attack" || kind === "counter") && flagCutIn(uid, kind, ms)) return;
+  if (flagCutIn(uid, kind || "attack", ms)) return;   // 2026-11-30 마법도 깃발 문장
   const el = uidEl(uid), art = el && el.querySelector(".c-art > svg"); if (!art) return;
   if (FX.arena) { FX.arena.remove(); FX.arena = null; }
   const a = document.createElement("div");

@@ -876,20 +876,14 @@ body.is-dragging .focus { display: none; }
 .arena-art svg { width: 100%; height: 100%; filter: drop-shadow(0 0 40px var(--el)) drop-shadow(0 0 120px color-mix(in srgb, var(--el) 60%, transparent)); }
 .arena-art.counter { color: color-mix(in srgb, var(--el) 40%, #9fd3ff); }
 .arena-art.spell { color: color-mix(in srgb, var(--el) 40%, #c9b5ff); }
-/* 2026-11-28 공격 · 반격 컷인: 가운데를 가로지르는 띠 + 깃발 문장 (js/game.js flagCutIn). 움직임은 transform · opacity 뿐 */
-.arena-cut { position: fixed; left: 0; right: 0; top: 50%; height: 0; z-index: 62; pointer-events: none; display: grid; place-items: center; }
+/* 2026-11-30 공격 · 반격 · 마법 = 깃발 문장이 가운데에서 튀어나와 커지며 사라진다 (js/game.js flagCutIn). 움직임은 transform · opacity 뿐, 필터 없음.
+   뒤의 둥근 빛 = 깃발 색(--gc, 없으면 원소 빛 --el), screen 합성으로 밝기만 더한다 */
+.arena-cut { position: fixed; left: 50%; top: 50%; width: 0; height: 0; z-index: 62; pointer-events: none; --es: min(36vh, 300px); }
 .arena-cut > * { position: absolute; will-change: transform, opacity; opacity: 0; }
-.arena-cut .ac-band { left: 0; right: 0; top: calc(min(30vh, 260px) / -2); height: min(30vh, 260px);
-  background: linear-gradient(180deg, transparent, rgba(7, 8, 13, .78) 18%, rgba(7, 8, 13, .86) 50%, rgba(7, 8, 13, .78) 82%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--el) 50%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--el) 50%, transparent); }
-.arena-cut .ac-band::before, .arena-cut .ac-band::after { content: ""; position: absolute; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--el) 70%, #fff) 30%, color-mix(in srgb, var(--el) 70%, #fff) 70%, transparent); }
-.arena-cut .ac-band::before { top: 14%; } .arena-cut .ac-band::after { bottom: 14%; }
-.arena-cut .ac-streak { left: 10vw; right: 10vw; top: -3px; height: 6px; border-radius: 3px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--el) 60%, #fff), transparent); }
-.arena-cut .ac-emb { width: min(34vh, 300px); height: min(34vh, 300px); top: calc(min(34vh, 300px) / -2); left: calc(50% - min(34vh, 300px) / 2); object-fit: contain;
-  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--el) 70%, transparent)) drop-shadow(0 6px 10px rgba(0, 0, 0, .8)); }
-html.fx-low .arena-cut .ac-emb { filter: none; }
+.arena-cut .ac-glow { width: calc(var(--es) * 2); height: calc(var(--es) * 2); left: calc(var(--es) * -1); top: calc(var(--es) * -1); border-radius: 50%; mix-blend-mode: screen;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gc, var(--el)) 70%, #fff) 0%, color-mix(in srgb, var(--gc, var(--el)) 45%, transparent) 38%, transparent 100%); }
+.arena-cut .ac-emb { width: var(--es); height: var(--es); left: calc(var(--es) / -2); top: calc(var(--es) / -2); object-fit: contain; }
+.arena-cut.spell { top: 54%; }   /* 마법은 이름 띠(.spell-title, 위 36%)와 겹치지 않게 조금 아래 */
 
 /* 코인 던지기 화면 */
 .coinstage { position: fixed; left: 50%; top: 48%; transform: translate(-50%, -50%); z-index: 92; pointer-events: auto; display: grid; grid-template-columns: minmax(200px, 1fr) auto minmax(200px, 1fr); align-items: center; gap: 18px; width: min(900px, 94vw); padding: 18px 22px;
