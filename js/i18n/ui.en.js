@@ -1250,6 +1250,8 @@ const I18N_UI = {
 "라운드": "Round",
 "라운드 {0} · 공격 준비": "Round {0} · Attack Prep",
 "라운드 {0} · 상대 차례": "Round {0} · Opponent's Turn",
+"라운드 {0} · 상대 공격": "Round {0} · Opponent Attacks",
+"상대 공격": "Opponent Attacks",
 "라운드 {0} · 이 라운드의 {1}번째 턴": "Round {0} · Turn {1} of this round",
 "라운드 = 공격 턴과 방어 턴이 한 번씩 지나가는 것": "Round = one attack turn and one defense turn",
 "레벨 N 카드 = 에테르 N": "Level N card = N Ether",

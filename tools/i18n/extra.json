@@ -189,5 +189,15 @@
   "Upkeep is paid at the start of the turn — if a Unit leaves that turn, the Ether you paid doesn't come back.",
   "維持費はターン開始時に払います — そのターンにユニットがいなくなっても、払ったエーテルは戻りません。",
   "维持费在回合开始时支付 — 即使单位在该回合离场，已付的以太也不会返还。"
+ ],
+ "상대 공격": [
+  "Opponent Attacks",
+  "相手の攻撃",
+  "对手进攻"
+ ],
+ "라운드 {0} · 상대 공격": [
+  "Round {0} · Opponent Attacks",
+  "ラウンド{0} · 相手の攻撃",
+  "第{0}轮 · 对手进攻"
  ]
 }

@@ -1412,7 +1412,7 @@ function bannerFor(phase) {
   /* AI 대전: 내 화면에는 내 단계만. 상대가 준비하는 동안은 "상대 차례"로만 보인다 */
   const pi = phase === "atkPrep" ? G.attacker : phase === "defPrep" ? 1 - G.attacker : -1;
   if (G.mode === "ai" && pi >= 0 && pi !== 0) return [phase === "atkPrep" ? `라운드 ${roundOf(G.turn)} · 상대 차례` : "상대 차례", `${G.players[pi].name}이(가) 준비하고 있습니다`, "foe"];
-  if (G.online && pi >= 0 && pi !== G.me) return null;   // 2026-11-30 온라인: 공격 준비 띠는 공격하는 사람만 · 방어 준비 띠는 방어하는 사람만(사용자)
+  if (G.online && pi >= 0 && pi !== G.me) return phase === "atkPrep" ? [`라운드 ${roundOf(G.turn)} · 상대 공격`, `${A.name}이(가) 준비하고 있습니다`, "foe", "atk"] : null;   // 2026-11-30 온라인: 공격 준비 띠는 공격하는 사람만 · 방어 준비 띠는 방어하는 사람만. 상대가 공격하는 턴은 "상대 공격" 띠로 알린다(사용자)
   if (phase === "atkPrep") return [`라운드 ${roundOf(G.turn)} · 공격 준비`, `${A.name}${A.group ? " · " + GROUPS[A.group].name : ""}`, mine(A) && G.mode === "ai" ? "me" : G.mode === "ai" ? "foe" : "atk", "atk"];   // [3] 띠 그림(RITE_ICON)
   if (phase === "defPrep") return ["방어 준비", `${D.name}${D.group ? " · " + GROUPS[D.group].name : ""}`, mine(D) && G.mode === "ai" ? "me" : G.mode === "ai" ? "foe" : "def", "def"];
   if (phase === "combat") return ["전투", `${A.name} → ${D.name}`, "combat"];
@@ -2659,6 +2659,7 @@ function phaseText() {
   /* AI 대전: 상대가 준비하는 단계는 "상대 차례"로 (내 단계만 공격·방어 준비로 보인다) */
   const pi = prepIdx();
   if (G.mode === "ai" && pi >= 0 && pi !== G.viewer) return { t: "상대 차례", who: `${G.players[pi].name} 준비 중`, icon: "◇", foe: true };
+  if (G.online && G.phase === "atkPrep" && G.attacker !== G.viewer) return { t: "상대 공격", who: `${A.name} 준비 중`, icon: "⚔", foe: true };   // 2026-11-30 온라인: 상대가 공격하는 턴임을 가운데 띠에도(사용자)
   if (G.phase === "atkPrep") return { t: "공격 준비", who: A.name, icon: "⚔" };
   if (G.phase === "defPrep") return { t: "방어 준비", who: D.name, icon: "⛨" };
   if (G.phase === "combat") return { t: "전투", who: `${A.name} → ${D.name}`, icon: "✦" };
@@ -4115,7 +4116,7 @@ function spellTitle(uid, ms) {
 /* 2026-11-30 공격 · 반격 · 마법 = 그 카드 깃발의 문장(사용자 — 예전: 띠 위로 옆에서 미끄러져 지나감 · 마법은 카드의 코드 문양).
    문장이 화면 가운데에서 확 튀어나와(쾅) 잠깐 머물고, 커지면서 사라진다. 뒤에는 깃발 색의 둥근 빛(가산 합성).
    움직임은 transform · opacity 뿐, 필터 없음. 반격은 기울기가 반대. 깃발 문장 그림이 없으면 false → 예전 카드 그림 */
-/* 2026-11-30 마법 발동 그림(깃발 문장 · 없으면 카드 그림)은 화면 가운데가 아니라 가운데 띠(단계 · 안내 글 줄)에서 떠오른다(사용자) */
+/* 2026-11-30 마법 발동 · 공격 · 반격 그림(깃발 문장 · 없으면 카드 그림)은 화면 가운데가 아니라 가운데 띠(단계 · 안내 글 · "상대 준비 중" 줄)에서 떠오른다(사용자) */
 function atMidbar(a) {
   const mb = document.querySelector("#board .midbar"), r = mb && mb.getBoundingClientRect();
   if (r && r.height) { a.style.left = (r.left + r.width / 2) + "px"; a.style.top = (r.top + r.height / 2) + "px"; }
@@ -4131,7 +4132,7 @@ function flagCutIn(uid, kind, ms) {
   a.style.setProperty("--el", elColor(el));
   if (gr && gr.color) a.style.setProperty("--gc", gr.color);
   a.innerHTML = `<i class="ac-glow"></i><img class="ac-emb" src="${esc(src)}" alt="" draggable="false">`;
-  if (kind === "spell") atMidbar(a);
+  atMidbar(a);
   layer.appendChild(a); FX.arena = a;
   ms = Math.max(700, Math.min(ms, 1400));
   const glow = a.querySelector(".ac-glow"), emb = a.querySelector(".ac-emb");
@@ -4152,7 +4153,7 @@ function flagCutIn(uid, kind, ms) {
   an.onfinish = () => { a.remove(); if (FX.arena === a) FX.arena = null; };
   return true;
 }
-/* 전장을 지배하는 일러스트: 공격·반격·마법 발동 때 그 카드의 그림이 화면 가운데에 크게,
+/* 전장을 지배하는 일러스트: 공격·반격·마법 발동 때 그 카드의 그림이 가운데 띠(atMidbar)에 크게,
    흐리게 떠올랐다가(페이드 인) 사라진다(페이드 아웃) */
 function arenaArt(uid, kind, ms) {
   const layer = fxLayer(); if (!layer || RM()) return;
@@ -4163,7 +4164,7 @@ function arenaArt(uid, kind, ms) {
   a.className = "arena-art " + (kind || "");
   a.style.setProperty("--el", elColor(el));
   a.innerHTML = art.outerHTML;
-  if (kind === "spell") atMidbar(a);
+  atMidbar(a);
   layer.appendChild(a); FX.arena = a;
   ms = Math.max(700, ms);
   const dir = kind === "counter" ? -1 : 1;
