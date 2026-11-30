@@ -47,7 +47,8 @@ T('고철 골렘', `const g = mk("UN-B2"); const w1 = mk("B2-01"), w2 = mk("B2-0
   const P = [side(0, ["A1-30", "A1-30", "A1-30", "A1-30"]), side(1, [w1, w2, w3, w4, g])]; const X = fight(P, 0, 2);
   ok(!!findId(P[1], "TK-U-SCRAP"), "고철 골렘: 내 유닛 4기가 쓰러지면 골렘 " + (g.t.keep.scrap || 0));`);
 // 4 강철 사슬
-T('강철 사슬', `const L = mk("UN-B2-7"), m = mk("B2-36"); const P = [side(0, ["A1-30"]), side(1, [m, L])]; const X = fight(P, 0, 2);
+T('강철 사슬', `const L = mk("UN-B2-7"), m = mk("B2-36"), at = mk("A1-30"); at.t.a = 11;   // 2026-11-30 모르카스의 칼 공격 11 → 10: 시험은 예전 공격으로
+  const P = [side(0, [at]), side(1, [m, L])]; const X = fight(P, 0, 2);
   ok(/강철 사슬/.test(logs(X)) && L.t.dmg > 0, "강철 사슬: 앞 유닛이 받는 피해의 절반을 대신 받음 " + L.t.dmg + "/" + m.t.dmg);`);
 // 2026-11-28 사슬 몫은 골렘 방어만큼 줄고, 마법은 그대로, 여러 유닛을 치는 마법에는 나누지 않음
 T('강철 사슬 · 방어 · 마법', `const run = (id) => { const L = mk("UN-B2-7"), m = mk("B2-36"); m.t.h = 99; m.t.a = 50; m.t.d = 0; L.t.h = 99; fight([side(0, [id]), side(1, [m, L])], 0, 2); return [L.t.dmg, m.t.dmg, L.t.d]; };

@@ -17,6 +17,12 @@
   text-shadow: -2px 0 rgba(0, 210, 255, .45), 2px 0 rgba(255, 0, 70, .55), 0 3px 8px #000, 0 0 18px currentColor;
   animation: impNum 1.6s cubic-bezier(.2, .8, .3, 1) forwards; }
 .float.dmg.big.imp-num { font-size: calc(max(46px, calc(var(--cw) * .38)) * (1 + var(--pw) * .35)); }
+/* 2026-12-01 연출 통일: 원인 이름이 붙은 피해(가시 · 반격 · 출혈 …)도 같은 숫자 · 같은 움직임. 이름은 숫자 위 작은 명판 */
+.float.plate.dmg.imp-plate { --pw: 0; --rz: 0deg; animation: impNum 1.6s cubic-bezier(.2, .8, .3, 1) forwards; }
+.float.plate.dmg.imp-plate .fl-tag { font-size: max(13px, calc(var(--cw) * .1)); }
+.float.plate.dmg.imp-plate .fl-num { font-size: calc(max(28px, calc(var(--cw) * .22)) * (1 + var(--pw) * .6));
+  text-shadow: -2px 0 rgba(0, 210, 255, .45), 2px 0 rgba(255, 0, 70, .55), 0 3px 8px #000, 0 0 18px currentColor; }
+.float.plate.dmg.big.imp-plate .fl-num { font-size: calc(max(46px, calc(var(--cw) * .38)) * (1 + var(--pw) * .35)); }
 @keyframes impNum {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(2.8) rotate(var(--rz, 0deg)); filter: brightness(3) blur(2px); }
   7% { opacity: 1; transform: translate(-50%, -50%) scale(.78) rotate(var(--rz, 0deg)); filter: brightness(2); }
@@ -30,6 +36,8 @@
 @media (prefers-reduced-motion: reduce) {
   .imp-canvas, .imp-ov { display: none; }
   .float.dmg.imp-num { animation: floatUp 1.6s ease-out forwards; text-shadow: 0 3px 8px #000; }
+  .float.plate.dmg.imp-plate { animation: floatUp 1.6s ease-out forwards; }
+  .float.plate.dmg.imp-plate .fl-num { text-shadow: 0 3px 8px #000; }
 }
 
 /* v3.16.3 부서지는 카드 (js/game.js shatterCard): 방사형으로 금 → 모양이 제각각인 조각이 3D로 뒤집히며 떨어짐 */

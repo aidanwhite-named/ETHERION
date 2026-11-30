@@ -179,7 +179,7 @@ function resetTurn(it, atk) {   // atk: 이 유닛 편이 이번 턴 공격하�
 const hpLeft = u => u.t.h - u.t.dmg;
 /* v3.61.1 [보호막 코인]: 전투가 시작될 때(양쪽 준비가 끝나고 첫 마법 · 공격보다 먼저) 전장의 보호막 유닛마다 한 번 던진다.
    앞면이면 이번 전투에서 처음 받는 피해 한 번의 절반(올림)을 막는다(t.shield = "half"). 매 턴 전투마다 다시 던진다.
-   전투 도중에 불려 나온 유닛은 던지지 않는다. 이미 통째로 막는 [보호막](t.shield === true)이 있으면 그대로 둔다.
+   전투 도중에 불려 나온 유닛은 던지지 않는다. 이미 [보호막](t.shield === true — 2026-12-01부터 이것도 절반)이 있으면 그대로 둔다.
    번호 n은 턴 · 유닛으로 정한다 — 코인 다시 던지기로 같은 시드의 전투를 처음부터 다시 굴려도 화면이 같은 던짐을 두 번 보이지 않게 */
 function shieldCoinsAtCombat(X) {
   let any = false;
@@ -329,11 +329,12 @@ function hurt(X, u, x, tag, nd) {   // nd: 방어를 무시한 피해([방어무
   if (X.castBy != null && X.P[1 - X.castBy].field.includes(u)) u.t.zap = true;   // 2026-11-22 [전도]: 이번 턴 상대 마법에 맞음(막혔어도)
   if (X.atkHit === u) { x = uWings(X, u, x); if (x <= 0) return 0; }   // 2026-11-28 [날개 그늘]: 유닛 공격에 쓰러질 피해를 새벽빛으로 줄임
   { const cm = mrCalm(X, u); if (cm) { x -= cm; if (x <= 0) { fl(X, u.uid, "바다의 보호", "shield block"); return 0; } } }   // v3.68 [바다의 보호] 오라: 받는 피해 −1(맞붙음 · 마법 모두)
-  if (u.t.shield === "half") {   // v3.57.5 [보호막 코인] 앞면: 처음 받는 피해의 절반(올림)을 막는다. 남은 피해는 가호 · 사슬을 거쳐 그대로 들어간다
+  if (u.t.shield) {   // 2026-12-01 사용자: [보호막]도 [보호막 코인] 앞면(v3.57.5)처럼 처음 받는 피해의 절반(올림)만 막는다(전: 통째). 남은 피해는 가호 · 사슬을 거쳐 그대로 들어간다
+    const coin = u.t.shield === "half";
     u.t.shield = false; const b = Math.ceil(x / 2); x -= b; a2Blk(X, u, b);   // v3.77 [응보의 빛]이 세는 막은 피해
-    fl(X, u.uid, "보호막 −" + b, "shield block"); lg(X, `[보호막 코인] ${C(u).name}이(가) 피해 ${b}를 막았다`, "good");
+    fl(X, u.uid, "보호막 −" + b, "shield block"); lg(X, coin ? `[보호막 코인] ${C(u).name}이(가) 피해 ${b}를 막았다` : `[보호막] ${C(u).name}이(가) 피해 ${b}를 막았다`, "good");
     if (x <= 0) return 0;
-  } else if (u.t.shield) { u.t.shield = false; a2Blk(X, u, x); fl(X, u.uid, "보호막", "shield block"); lg(X, `[보호막] ${C(u).name}이(가) 피해를 막았다`, "good"); return 0; }
+  }
   if (u.t.ward && !u.t.wardUsed) {
     u.t.wardUsed = true;
     const ps = fitPieces(u.t.wardP || [], u.t.ward);
@@ -1119,10 +1120,9 @@ const SPELL_OPS_2 = {
     for (const u of queueOf(X.P[1 - caster])) {
       if (amp) { x += ampHit(X, u, amp); amp = 0; }
       if (x <= 0) break;
-      const need = hpLeft(u) + (u.t.ward && !u.t.wardUsed ? u.t.ward : 0);
-      const blocked = u.t.shield === true;   // v3.57.5 보호막 코인(절반)은 멈추지 않는다 — 남은 피해가 들어가므로
+      const need = hpLeft(u) + (u.t.ward && !u.t.wardUsed ? u.t.ward : 0) + (u.t.shield ? Math.ceil(x / 2) : 0);   // 2026-12-01 보호막(절반)이 막은 몫은 넘어가지 않는다
       hurt(X, u, x, "강철");
-      if (blocked || u.t.alive) break;   // 보호막에 막히거나 버티면 거기서 멈춘다
+      if (u.t.alive) break;   // 버티면 거기서 멈춘다
       x -= need; step(X, {}, 240);
     }
   },
@@ -1288,9 +1288,9 @@ const SPELL_OPS_2 = {
     for (const u of queueOf(X.P[1 - caster])) {
       if (amp) { x += ampHit(X, u, amp); amp = 0; }
       if (x <= 0) break;
-      const need = hpLeft(u) + (u.t.ward && !u.t.wardUsed ? u.t.ward : 0), blocked = u.t.shield === true;
+      const need = hpLeft(u) + (u.t.ward && !u.t.wardUsed ? u.t.ward : 0) + (u.t.shield ? Math.ceil(x / 2) : 0);
       hurt(X, u, x, "제물");
-      if (blocked || u.t.alive) break;
+      if (u.t.alive) break;
       x -= need; step(X, {}, 240);
     }
   },
@@ -1369,8 +1369,8 @@ function uSpawn(X, p, id, after, keep, why, src) {   // src "burn": 소각장에
 /* [날개 그늘] (2026-11-28 사용자): 바로 앞의 내 유닛 u가 상대 유닛의 공격으로 쓰러질 단일 피해를 받으면(턴에 한 번),
    그 피해만큼 새벽빛을 써서 피해를 줄인다(새벽빛이 모자라면 있는 만큼). 줄인 뒤의 피해를 돌려준다 */
 function uWings(X, u, x) {
-  if (u.t.shield === true || u.t.endure) return x;
-  const xh = u.t.shield === "half" ? x - Math.ceil(x / 2) : x;   // v3.57.5 보호막 코인(절반)을 거친 피해
+  if (u.t.endure) return x;
+  const xh = u.t.shield ? x - Math.ceil(x / 2) : x;   // 보호막 · 보호막 코인(절반)을 거친 피해
   const left = hpLeft(u) - (u.t.ward && !u.t.wardUsed ? Math.max(0, xh - u.t.ward) : xh);
   if (left > 0) return x;
   const p = uSideOf(X, u); if (!p || !(p.light > 0)) return x;
@@ -2611,9 +2611,9 @@ Object.assign(SPELL_OPS, {
         if (x <= 0) break;
       }
       if (x <= 0) break;
-      const need = hpLeft(u) + (u.t.ward && !u.t.wardUsed ? u.t.ward : 0), blocked = u.t.shield === true;
+      const need = hpLeft(u) + (u.t.ward && !u.t.wardUsed ? u.t.ward : 0) + (u.t.shield ? Math.ceil(x / 2) : 0);
       hurt(X, u, x, tag);
-      if (blocked || u.t.alive) break;
+      if (u.t.alive) break;
       x -= need; step(X, {}, 240);
     }
   }

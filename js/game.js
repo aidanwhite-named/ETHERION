@@ -470,12 +470,13 @@ async function runCombat() {
     while (i < rec.length) {
       if (G !== myG || G.phase === "over") return;   // 2026-11-17 전투 재생 중에 항복하면 바로 멈춘다
       const s = rec[i];
+      const rawFloats = s.rawFloats || (s.rawFloats = s.floats); s.floats = normFloats(rawFloats);   // 2026-12-01 연출 통일: 체력 깎임 = 피해 · 체력 오름 = 회복으로 읽는다
       s.dur = Math.round(s.dur * PACE * (fxOff() ? FX_OFF_PACE : 1));   // 2026-11-24 연출 끄기면 한 수를 짧게
       const prevSnap = i > 0 ? rec[i - 1].snap : null;
       applySnap(s.snap);
       G.fx = Object.assign({ dying: [] }, s.fx, { dur: s.dur, imp: impOf(s) });   // v3.14 imp: 대상마다 받은 피해 · 쓰러짐 (js/impact.js 세기)
       for (const [t, c] of s.logs) log(t, c);
-      if (typeof BLog !== "undefined") BLog.step(s);   // v3.20.1 전투 로그: 이 수의 칸 위치 · 수치
+      if (typeof BLog !== "undefined") BLog.step(Object.assign({}, s, { floats: rawFloats }));   // v3.20.1 전투 로그: 이 수의 칸 위치 · 수치 (글자는 엔진이 남긴 그대로)
       // v1.9.5 마법 연출: 원소에 맞는 효과가 날아가 맞는 순간에 숫자가 뜬다 (js/spellfx.js)
       if (s.fx.reveal) { const sp = G.reg[s.fx.reveal]; casting = sp ? { uid: sp.uid, id: sp.id } : null; }
       if (s.fx.reveal) { spellRun++; G.fx.chain = spellRun - 1; } else if (spellBreak(s.fx)) spellRun = 0;
@@ -512,6 +513,7 @@ async function runCombat() {
         const d = hitAt(String(f[0])) + (f[3] || 0) * GAP;
         if (d > 30) setTimeout(() => { if (G === myG) floatAt(f[0], f[1], f[2], f[3]); }, d); else floatAt(f[0], f[1], f[2], f[3]);
       }
+      if (!fxSpell && !RM()) sameFx(s, hitAt, myG);   // 2026-12-01 연출 통일: 능력 · 오라가 깎거나 올린 것도 공격 · 마법과 같은 카드 반응 · 후광
       if (casting && s.fx.shatter && s.fx.shatter.includes(casting.uid) && spellRun >= 2 && !spellNext(rec, i + 1)) {   // 2026-11-24 잇단 마법의 마지막이 부서질 때 마무리 타격
         const n = spellRun; setTimeout(() => { if (G === myG && typeof FEEL !== "undefined" && FEEL.spellFinale && G.speed !== 0) FEEL.spellFinale(n); }, s.dur * kSpeed() * 0.3);
       }
@@ -606,10 +608,10 @@ function harmStage(text, cls) {
   return -1;
 }
 function harmStages(floats) {
-  const out = [], seen = new Map();
+  const out = [], seen = new Map(), pass = new Set();   // pass: 차례를 매기지 않는 글자(이로운 글자 등) — 제 줄(f[3], normFloats가 나눈 것)을 그대로 둔다
   for (const f of floats) {
     const cls = f[2] || "";
-    if (!/\b(debuff|dmg)\b/.test(cls) || /\b(aim|cpop)\b/.test(cls)) { out.push([f[0], f[1], cls, null]); continue; }
+    if (!/\b(debuff|dmg)\b/.test(cls) || /\b(aim|cpop)\b/.test(cls)) { const g = [f[0], f[1], cls, f[3] != null ? f[3] : null]; pass.add(g); out.push(g); continue; }
     const parts = String(f[1]).trim().split(/\s+/);
     const split = parts.length > 1 && parts.every(x => /^[⚔⛨♥]/.test(x));
     for (const x of split ? parts : [String(f[1])]) {
@@ -621,8 +623,51 @@ function harmStages(floats) {
   const ranks = new Map();
   for (const [k, s] of seen) ranks.set(k, [...s].sort());
   // 대상마다 차례 번호(0 공격 · 1 방어 · 2 체력)를 그 대상에게 있는 차례 안의 순번으로 바꾼다 — 방어 · 체력만 깎이면 0 · 1
-  for (const f of out) if (f[3] != null) f[3] = ranks.get(String(f[0])).indexOf(f[3]);
+  for (const f of out) if (f[3] != null && !pass.has(f)) f[3] = ranks.get(String(f[0])).indexOf(f[3]);
   return { list: out, ranks };
+}
+/* 2026-12-01 연출 통일(사용자 — "피해 입을 때 마법이든 공격이든 같은 피해 애니메이션, 증가도 같게"):
+   엔진은 스탯으로 체력을 깎으면 "♥−2"(debuff), 올리면 "♥+2"(buff)로 남긴다. 화면은 체력이 깎이면 원인과 상관없이 피해(dmg) "−2",
+   체력이 오르면 회복(heal) "♥+2"로 읽는다 — impOf · harmStages · SpellFX.cast · floatAt이 모두 이 고른 글자를 본다.
+   "⚔+2 ♥+1"처럼 묶인 글자는 스탯마다 나눈다(둘째부터는 한 줄 아래 · 조금 뒤). 판 셈 · 기록(rec)의 원문은 그대로(s.rawFloats) */
+function normFloats(floats) {
+  const out = [];
+  for (const f of floats || []) {
+    const cls = f[2] || "", t = String(f[1]).trim();
+    if (!/\b(buff|debuff)\b/.test(cls) || /\b(aim|cpop|aura|lightmote|plasma)\b/.test(cls) || !/♥[+−-]\d/.test(t)) { out.push(f); continue; }
+    const parts = t.split(/\s+/), each = parts.every(x => /^[⚔⛨♥][+−-]\d+$/.test(x));
+    if (!each) { out.push(f); continue; }
+    parts.forEach((x, i) => {
+      const m = /^♥([+−-])(\d+)$/.exec(x), row = parts.length > 1 ? i : f[3];
+      if (!m) out.push([f[0], x, cls, row]);
+      else if (m[1] === "+") out.push([f[0], x, cls.replace(/\bbuff\b/, "heal"), row]);
+      else out.push([f[0], "−" + m[2], cls.replace(/\bdebuff\b/, "dmg"), row]);
+    });
+  }
+  return out;
+}
+/* 2026-12-01 연출 통일: 공격(strikeHit · counterStrike · throwHit) · 마법(SpellFX.cast)이 맡지 않은 수에서
+   체력이 깎인 유닛(가시 · 출혈 · 화상 · 사슬 …)은 IMPACT.hurt(번쩍 · 밀려남 · 고리, 세기 = 피해량),
+   수치가 오른 유닛(오라 · 능력의 ⚔+ ⛨+ = 금 / 흡혈 · 치유 · 재생 ♥+ = 초록)은 마법과 같은 후광(SpellFX.kit.aura). 생명 · 에테르 칸은 그대로 */
+function sameFx(s, hitAt, myG) {
+  const fx = s.fx || {}, took = new Set();
+  if (fx.hit) [fx.tgt, fx.thr, fx.chain, fx.pierce].forEach(k => { if (k != null) took.add(String(k)); });
+  if (fx.counter != null) took.add(String(fx.act));
+  const imp = (G.fx && G.fx.imp) || {}, gain = new Map();
+  for (const f of s.floats || []) {
+    const key = String(f[0]), c = f[2] || "";
+    if (!/^\d+$/.test(key) || /\b(cpop|aim|aura|lightmote|miss)\b/.test(c) || !/\+\d/.test(String(f[1]))) continue;
+    if (/\bheal\b/.test(c)) gain.set(key, "heal"); else if (/\bbuff\b/.test(c) && !gain.has(key)) gain.set(key, "buff");
+  }
+  const at = (key, fn) => { const d = hitAt(key); if (d > 30) setTimeout(() => { if (G === myG) fn(); }, d); else fn(); };
+  for (const key in imp) {
+    const o = imp[key];
+    if (!/^\d+$/.test(key) || !(o.dmg > 0) || took.has(key) || typeof IMPACT === "undefined" || !IMPACT.hurt) continue;
+    at(key, () => { const el = uidEl(+key); if (el) IMPACT.hurt(el, o); });
+  }
+  if (typeof SpellFX === "undefined" || !SpellFX.kit) return;
+  for (const [key, kind] of gain) at(key, () => { const el = uidEl(+key); if (!el) return; const r = el.getBoundingClientRect(); if (r.width < 2) return;
+    SpellFX.kit.aura(el, r, { col: kind === "heal" ? SpellFX.kit.FXC.heal : SpellFX.kit.FXC.spark, el: "light" }); });
 }
 /* 앞 수의 카드 값에 keys 스탯만 새 값으로 얹어 그린다 (harmStages의 앞 차례) */
 function revealPart(key, sn, prev, keys) {
@@ -1547,7 +1592,10 @@ function floatAt(target, text, cls, row) {   // row: 해로운 효과 차례(har
     return;
   }
   // v3.14 피해 숫자는 크게 찍혔다 눌리고 튄다(css/impact.css). 피해가 클수록 크게
-  if (/\bdmg\b/.test(cls || "") && !pm) { const n = +((String(text).match(/(\d+)\s*$/) || [])[1] || 0); f.classList.add("imp-num"); f.style.setProperty("--pw", Math.min(1, n / 8).toFixed(2)); f.style.setProperty("--rz", (Math.random() * 16 - 8).toFixed(1) + "deg"); }
+  // 2026-12-01 연출 통일: 원인 이름이 붙은 피해("가시 −2" · "반격 −5" · "출혈 −1")도 같은 숫자 · 같은 움직임 — 이름은 그 위 작은 명판(imp-plate)
+  if (/\bdmg\b/.test(cls || "")) { const n = +((String(text).match(/(\d+)\s*$/) || [])[1] || 0);
+    if (!pm) { f.classList.add("imp-num"); f.style.setProperty("--pw", Math.min(1, n / 8).toFixed(2)); f.style.setProperty("--rz", (Math.random() * 16 - 8).toFixed(1) + "deg"); }
+    else if (/[−-]\d+\s*$/.test(String(text))) { f.classList.add("imp-plate"); f.style.setProperty("--pw", Math.min(1, n / 8).toFixed(2)); } }
   f.style.left = (r.left + r.width / 2 + (Math.random() * 20 - 10)) + "px";
   f.style.top = (r.top + r.height * 0.42 + (row ? row * 18 : Math.random() * 20 - 10)) + "px";
   layer.appendChild(f);

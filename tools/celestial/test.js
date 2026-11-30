@@ -57,7 +57,7 @@ c.ev(`this.fight=function(atk, def){ const P=[side(0,atk), side(1,def)]; prep(P)
 { const r = c.ev(`(function(){ const P=[side(0,['RS-A2-2','A2-33']), side(1,['G2-30','A2-42'])]; prep(P); const X=ctx(P,1,1,[]);
     castSpell(X,0,P[0].field[0],1); const u=P[0].field[1]; u.t.shield=true; hurt(X,u,20); hurt(X,u,5); a2RetribEnd(X,()=>{});
     return [X.a2Blk.v[0], P[1].field.map(x=>x&&x.t.dmg)]; })()`);
-  ok(r[0] === 22 && r[1][0] === 22, 'v3.90 상한 없음: 보호막 20 + 가호 2 = 막은 피해 22 → 22 그대로 (' + r + ')'); }
+  ok(r[0] === 12 && r[1][0] === 12, 'v3.90 상한 없음: 보호막 10(20의 절반 — 2026-12-01) + 가호 2 = 막은 피해 12 → 12 그대로 (' + r + ')'); }
 
 // ---------- 유닛 능력 · 아이템 ----------
 const G = id => CARDS[id].gift || {};
@@ -81,7 +81,7 @@ c.ev(`this.judge=function(mine, foe, setA, setF){ const P=[side(0,['RS-A2-1'].co
   ok(JSON.stringify(r.ad) === '[0,0,1]', '심판: 아군 맨 앞 2기만 방어 0 (' + r.ad + ')');
   ok(JSON.stringify(r.hp) === '["x","x",9]', '방어 합 4 → 맨 앞 체1 쓰러뜨리고 남은 3 → 체2 쓰러뜨리고 남은 1 → 다음 체10 −1 (' + r.hp + ')'); }
 { const r = c.judge(['A2-33', 'A2-01'], ['A2-41', 'A2-05'], null, [{ shield: true }]);
-  ok(JSON.stringify(r.hp) === '[1,2]', '심판: 맨 앞이 [보호막]으로 막으면 남은 몫 없음 (' + r.hp + ')'); }
+  ok(JSON.stringify(r.hp) === '["x",1]', '심판: 맨 앞 [보호막]은 절반(2)만 막는다 → 남은 2로 체1 쓰러뜨리고 1이 다음으로(2026-12-01) (' + r.hp + ')'); }
 { const r = c.judge(['A2-33', 'A2-01'], ['G2-30'], [{ lock: true }]);
   ok(JSON.stringify(r.ad) === '[0,0]' && r.hp[0] === 6, '심판: [저주 면역]은 내 마법을 막지 않는다 — 깎이고 셈에 든다 (2026-11-29) (' + r.ad + ' / ' + r.hp + ')'); }
 // 2026-11-29 사용자: [저주 면역]은 상대가 거는 약화만 막는다 (addStat — 마법을 쓴 쪽 X.castBy로 가름)

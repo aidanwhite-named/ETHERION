@@ -358,10 +358,25 @@ const IMPACT = (() => {
     try { b.animate([{ scale: "1" }, { scale: String(1 + Math.min(0.022, p * 0.014)), offset: 0.2 }, { scale: "1" }], { duration: 260, easing: "ease-out", composite: "add" }); } catch (e) {}
   }
 
+  /* 2026-12-01 연출 통일: 이 수에서 그 카드가 받은 것(js/game.js impOf — G.fx.imp) */
+  function impOfEl(el) { const u = el && el.dataset ? el.dataset.uid : null; return u != null && typeof G !== "undefined" && G && G.fx && G.fx.imp ? G.fx.imp[String(u)] : null; }
+  /* 2026-12-01 연출 통일: 공격 · 마법이 아닌 것(가시 · 출혈 · 화상 · 사슬 …)에 체력이 깎일 때 — 친 쪽이 없으니 방향 없이, 같은 번쩍 · 밀려남 · 고리.
+     소리는 그 능력의 소리(js/game.js FLOAT_SFX)가 이미 나므로 낮은 타격음만 얹는다 */
+  function hurt(el, o) {
+    if (!on() || !el || !el.isConnected) return;
+    const p = clamp(power(o) * 0.8, 0.2, 1.2), r = el.getBoundingClientRect(), c = ctr(r), cw = Math.max(60, r.width);
+    flashEl(el, Math.min(1, p), "#ff8a70");
+    knock(el, { x: rnd(-0.3, 0.3), y: 1 }, p * 0.7, 0);
+    ringAt(c.x, c.y, { r0: cw * 0.15, r1: cw * (0.9 + p * 0.6), w: 3 + p * 5, col: "#ff8a70", a: 0.7, life: 0.32, fill: 0.15 });
+    shake(0.1 + p * 0.25, { x: 0, y: 1 });
+    snd(o && o.kill ? "imp_kill" : "imp_hit", clamp(0.25 + p * 0.3, 0.25, 0.6));
+  }
+
   /* ---------- 마법이 맞음 (js/spellfx.js의 shake 자리) ---------- */
   function spell(el, n, col) {
     if (!on() || !el || !el.isConnected) return;
-    const p = clamp(n / 12, 0.2, 1.2), r = el.getBoundingClientRect(), c = ctr(r), cw = Math.max(60, r.width);
+    const o = impOfEl(el);   // 2026-12-01 연출 통일: 마법도 받은 피해만큼 세게(공격과 같은 셈 power) — 피해를 모르면 예전처럼 원소가 준 세기
+    const p = o && o.dmg > 0 ? clamp(power(o), 0.2, 1.2) : clamp(n / 12, 0.2, 1.2), r = el.getBoundingClientRect(), c = ctr(r), cw = Math.max(60, r.width);
     flashEl(el, p, col || "#fff");
     knock(el, { x: rnd(-0.3, 0.3), y: 1 }, p * 0.8, 30);
     ringAt(c.x, c.y, { r0: cw * 0.15, r1: cw * (1 + p * 0.6), w: 3 + p * 5, col: col || "#fff", a: 0.75, life: 0.35, fill: 0.18 });
@@ -410,5 +425,5 @@ const IMPACT = (() => {
     snd("imp_whoosh", 0.8);
   }
 
-  return { TUNE, power, stopMs, strike, block, spell, shatter, land, launch, shake, pxToTrauma, screenFlash, impactFrame, sparks, ringAt };
+  return { TUNE, power, stopMs, strike, block, spell, hurt, shatter, land, launch, shake, pxToTrauma, screenFlash, impactFrame, sparks, ringAt };
 })();

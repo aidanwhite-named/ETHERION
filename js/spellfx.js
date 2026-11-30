@@ -505,7 +505,8 @@ const SpellFX = (() => {
       const viaMote = !hitIt && src && !life;
       const mt = viaMote ? 240 * k : 0;
       if (viaMote) mote(src, b, kinds.has("debuff") ? "#9b7ad8" : kinds.has("shield") ? FXC.shield : th.col, mt, kinds.has("debuff"));
-      if (kinds.has("buff") && !hitIt) { later(() => aura(el, r, th), mt); once("sp_buff", 0.9, mt); at = Math.max(at, mt + 160 * k); }
+      if (kinds.has("buff") && !hitIt) { later(() => aura(el, r, { col: FXC.spark, el: "light" }), mt);   // 2026-12-01 연출 통일: 수치가 오르는 후광은 어느 깃발 · 능력이든 금빛(회복은 초록)
+        once("sp_buff", 0.9, mt); at = Math.max(at, mt + 160 * k); }
       if (kinds.has("debuff")) { later(() => curse(el, r, th), mt); once("sp_debuff", 0.9, mt); at = Math.max(at, mt + 200 * k); }
       if (kinds.has("shield")) { later(() => bubble(el, r, th.k === "holy" ? th.col : FXC.shield), mt); once("sp_shield", 0.9, mt); at = Math.max(at, mt + 220 * k); }
       if (kinds.has("heal")) { later(() => (life ? heal(el, r) : aura(el, r, { col: FXC.heal, el: "light" })), mt); once("sp_heal", 0.9, mt); at = Math.max(at, mt + 150 * k); }

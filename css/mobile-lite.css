@@ -113,6 +113,7 @@ html.fx-low .light-mote { box-shadow: 0 0 6px 3px rgba(255, 210, 110, .55); }
 html.fx-low .light-pop { text-shadow: 0 0 4px rgba(255, 196, 80, .9), 0 1px 2px #000; }
 html.fx-low .cf-eth { box-shadow: 0 0 6px rgba(143, 220, 255, .7); }
 html.fx-low .coinstage.deciding .cs-stop { animation-name: none; }
+html.fx-low .turn-clock.mull-clock.urgent:not(.paused) { box-shadow: 0 0 0 1px rgba(239, 106, 92, .35), 0 0 6px rgba(255, 110, 80, .45), inset 0 1px 0 rgba(255, 255, 255, .06); }
 html.fx-low .guide { box-shadow: 0 2.4px 6px rgba(0, 0, 0, .7), 0 0 6px rgba(217, 180, 106, .18); }
 html.fx-low .drag-ghost.over { filter: drop-shadow(0 2.5px 3px rgba(0, 0, 0, .6)); }
 html.fx-low .drag-ghost.over .c-frame { box-shadow: 0 0 0 .2em #fff3c9, 0 0 6px rgba(246, 226, 168, .85); }
@@ -559,12 +560,22 @@ html.fx-low .rs-name { text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
 html.fx-low .rs-dots i { animation-name: none; }
 }
 
+/* emote.css */
+html.fx-low .em-pick { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 2.1px 6px rgba(0, 0, 0, .6); }
+html.fx-low .em-pop img { filter: drop-shadow(0 1.8px 3px rgba(0, 0, 0, .55)); }
+@media (prefers-reduced-motion: reduce) {
+html.fx-low .em-pick { animation-name: none; }
+}
+
 /* impact.css */
 html.fx-low .imp-frame { -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.fx-low .float.dmg.imp-num { text-shadow: -2px 0 rgba(0, 210, 255, .45), 2px 0 rgba(255, 0, 70, .55), 0 1.5px 4px #000, 0 0 4px currentColor; }
+html.fx-low .float.plate.dmg.imp-plate .fl-num { text-shadow: -2px 0 rgba(0, 210, 255, .45), 2px 0 rgba(255, 0, 70, .55), 0 1.5px 4px #000, 0 0 4px currentColor; }
 @media (prefers-reduced-motion: reduce) {
 html.fx-low .float.dmg.imp-num { text-shadow: 0 1.5px 4px #000; }
+html.fx-low .float.plate.dmg.imp-plate .fl-num { text-shadow: 0 1.5px 4px #000; }
 }
+html.fx-low .sh3 .sh-lite { box-shadow: inset 0 0 0 1px rgba(255, 226, 160, .35), inset 0 0 6px rgba(0, 0, 0, .55); }
 
 /* mobile.css */
 html.fx-low.mobile .lay-swap .frow-bot .ether.altar .ether-sub { text-shadow: 0 1px 2px #000, 0 0 4px #000; }
