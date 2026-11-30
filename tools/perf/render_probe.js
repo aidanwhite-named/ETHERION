@@ -35,7 +35,9 @@
         renders: R.length, avg: +(tot / (R.length || 1)).toFixed(1), over50: R.filter(r => r.d > 50).length,
         byStep: Object.entries(by).map(([k, a]) => `${k}: n${a.n} avg${(a.ms / a.n).toFixed(0)} max${a.max.toFixed(0)} swap${(a.sw / a.n).toFixed(1)}`),
         parts: Object.entries(P).map(([k, a]) => [k, a.ms]).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, ms]) => `${k} ${(ms / (R.length || 1)).toFixed(1)}`),
-        longtasks: LT.length, longMax: Math.max(0, ...LT)
+        longtasks: LT.length, longMax: Math.max(0, ...LT),
+        patch: PATCH.stat,   // skipped = 읽지 않고 그대로 둔 꼬리표 조각(PATCH.cut)
+        warm: typeof WARM !== "undefined" ? { jobs: WARM.stat.jobs, ms: Math.round(WARM.stat.ms), left: WARM.q.length } : null   // 쉬는 틈에 미리 그려 둔 카드
       };
     },
     reset() { R.length = 0; LT.length = 0; for (const k in P) delete P[k]; }

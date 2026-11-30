@@ -2348,15 +2348,15 @@ function fieldRowHTML(p, isMe, ctrlAll, side) {
       if (FX.drag && FX.drag.kind === "field" && sel && sel.kind === "field" && sel.p === p.idx && s !== sel.slot) cls += " valid-move";
     }
     if (s === 0) cls += " front";
-    return `<div class="${cls}" data-act="slot" data-p="${p.idx}" data-s="${s}"><span class="slot-n">${s + 1}</span>${it ? fieldCardHTML(it, p, s) : ""}</div>`;
+    return `<div class="${cls}" data-act="slot" data-p="${p.idx}" data-s="${s}"><span class="slot-n">${s + 1}</span>${it ? PATCH.cut("u" + it.uid, fieldCardHTML(it, p, s)) : ""}</div>`;
   }).join("");
-  const burn = side ? "" : burnHTML(p, ctrl);
+  const burn = side ? "" : PATCH.cut("#burn" + p.idx, burnHTML(p, ctrl));
   // v3.7.6: 덱은 정면을 본 네모난 카드 더미. 맨 위 카드 뒷면 아래로 옆면 몇 장(최대 4)만 비친다. 기울기·아치 감실(SHRINE_SVG)은 뺐다
   const n = p.deck.length, layers = n ? Math.min(5, 1 + Math.ceil(n / 10)) : 0;
   if (n > 0 && n <= 5 && p.idx === G.viewer && FX.deckLowG !== G) { FX.deckLowG = G; sfx("deck_low"); }   // 2026-11-15 한 판에 한 번
-  const deck = `<div class="zone deck${n ? "" : " empty"}" id="deck${p.idx}" title="덱 ${n}장">
+  const deck = PATCH.cut("#deck" + p.idx, `<div class="zone deck${n ? "" : " empty"}" id="deck${p.idx}" title="덱 ${n}장">
       <div class="deck-stack" style="--n:${layers}">${Array.from({ length: layers }, (_, i) => `<div class="deck-card" style="--i:${i}"></div>`).join("")}</div>
-      <div class="zone-label">덱</div><div class="deck-n">${n}</div></div>`;
+      <div class="zone-label">덱</div><div class="deck-n">${n}</div></div>`);
   // v1.4.1: 소각장은 왼쪽 열(상대 것은 위 끝, 내 것은 아래 끝), 오른쪽 열은 덱. 내 덱 왼쪽은 작은 게임(파친코·결정) 자리. v3.7.7: 셔플 명판은 내 덱 바로 아래
   return `<div class="frow ${isMe ? "frow-bot" : "frow-top"}" data-p="${p.idx}">${side ? `<div class="f-flag">${side}</div>` : `<div class="f-well">${burn}</div>`}<div class="slots">${slots}</div><div class="f-piles">${isMe ? '<div class="arc-host"></div>' : ""}${deck}${isMe && ctrl ? shuffleBtnHTML(p) : ""}</div></div>`;
 }
@@ -2613,7 +2613,7 @@ function handHTML(p, hidden, ctrl) {
     if (FX.drawing.has(it.uid)) cls.push("drawing");
     const modTag = (it.mod ? `<span class="hand-mod" title="이 카드에 걸린 변화 (이 판 내내)">${Object.keys(it.mod).filter(k => it.mod[k]).map(k => statIco(k) + sgnNum(it.mod[k])).join(" ")}</span>` : "")
       + (it.hc ? `<span class="hand-mod hand-curse" title="이 카드에 걸린 [저주] — 전장에 오르면 첫 전투가 시작될 때 발동">${Object.keys(it.hc).filter(k => it.hc[k] > 0 && A1_CURSE[k]).map(k => A1_CURSE[k].ko + " " + it.hc[k]).join(" · ")}</span>` : "");   // v3.95 핸드의 [저주] (engine A1_CURSE)
-    return `<div class="${cls.join(" ")}" data-act="hand" data-uid="${it.uid}" data-zone="hand" data-p="${p.idx}" data-rot="${rot}" style="--i:${si};--n:${S};--k:${k};--d:${d};--r:${rot}deg;--y:${y}%;--sk:${straightK(rot)};--pk:${pushK(i, act, pw)};z-index:${si + 1}" title="${why && ctrl ? esc(why) : "누르면 크게 보기 · 끌어서 내기"}"><div class="hand-card">${cardHTML(c, { size: "md", slim: true, live: handLive(it) })}${modTag}</div></div>`;
+    return PATCH.cut("u" + it.uid, `<div class="${cls.join(" ")}" data-act="hand" data-uid="${it.uid}" data-zone="hand" data-p="${p.idx}" data-rot="${rot}" style="--i:${si};--n:${S};--k:${k};--d:${d};--r:${rot}deg;--y:${y}%;--sk:${straightK(rot)};--pk:${pushK(i, act, pw)};z-index:${si + 1}" title="${why && ctrl ? esc(why) : "누르면 크게 보기 · 끌어서 내기"}"><div class="hand-card">${cardHTML(c, { size: "md", slim: true, live: handLive(it) })}${modTag}</div></div>`);
   }).join("") || '<div class="hand-empty">핸드 없음</div>'}</div>`;
 }
 /* ---------- v2.6 묵직한 핸드 (css/hand.css) ----------
@@ -2936,7 +2936,34 @@ const PATCH = {
   FLYCLS: ["flying", "under", "lift"],   // animFrom이 날아가는 동안 붙이는 클래스 — 다시 그려도 끝날 때까지 남긴다
   meta: typeof WeakMap !== "undefined" ? new WeakMap() : null,   // 요소 → { k 열쇠, skel 뼈대인지, inner 넣을 때의 속 HTML, dirty 손댐, opaque }
   mo: null, root: null, key: null, full: true, refit: true, all: true, fresh: [], tpl: null, warned: false,
-  stat: { renders: 0, full: 0, kept: 0, swapped: 0 },
+  stat: { renders: 0, full: 0, kept: 0, swapped: 0, skipped: 0 },
+  /* 2026-11-30 조각 꼬리표(사용자 — "판 HTML을 통째로 만들어 견주는 값을 더 줄여라"): render()가 큰 조각의 HTML을 cut(열쇠, html)로 감싼다.
+     apply()는 그 조각을 문자열째 떼어 두고 뼈대만 읽는다(자리에는 <i data-ph>). 지난번과 문자열이 같고 그 뒤 아무도 손대지 않은 조각은
+     HTML을 읽지도(파싱) 견주지도 않고 그대로 둔다 — 달라진 조각만 하나씩 읽어 예전처럼 견준다.
+     지킬 것: 꼬리표 조각은 요소 하나, 뼈대(SKEL)의 바로 아래 자식. 열쇠는 keyOf와 같게("u"+uid · "#"+id) 또는 "k:이름"(겹치지 않게).
+     어기면 그 판은 저절로 꼬리표 없이 그린다(cutBad, 콘솔에 한 번 알림) */
+  cutOn: false, cutBad: false, parts: null, used: 0, tpl2: null,
+  cut(k, html) { return this.cutOn && !this.cutBad && html ? "\u0001" + k + "\u0002" + html + "\u0003" : html; },
+  split(html) {
+    const parts = []; let out = "", pos = 0;
+    for (;;) {
+      const a = html.indexOf("\u0001", pos); if (a < 0) break;
+      const b = html.indexOf("\u0002", a), c = b < 0 ? -1 : html.indexOf("\u0003", b), nx = html.indexOf("\u0001", a + 1);
+      if (c < 0 || (nx >= 0 && nx < c)) throw new Error("cut: 꼬리표가 겹쳤다");
+      out += html.slice(pos, a) + '<i data-ph="' + parts.length + '"></i>';
+      parts.push({ k: html.slice(a + 1, b), src: html.slice(b + 1, c) });
+      pos = c + 1;
+    }
+    return { skel: out + html.slice(pos), parts };
+  },
+  strip(html) { return html.indexOf("\u0001") < 0 ? html : html.replace(/\u0001[^\u0002]*\u0002|\u0003/g, ""); },
+  piece(part) {   // 꼬리표 조각의 HTML → 요소 하나
+    const t = this.tpl2 || (this.tpl2 = document.createElement("template")); t.innerHTML = part.src;
+    const n = t.content.firstElementChild;
+    if (!n || n.nextElementSibling) throw new Error("cut: 조각은 요소 하나여야 한다 — " + part.k);
+    return n;
+  },
+  tag(n, part) { const m = this.meta.get(n); if (m && !m.skel) { m.src = part.src; m.attr = false; m.fx = this.FXCLS.test(n.getAttribute("class") || ""); } },
   keyOf(n, cnt) {
     if (n.dataset && n.dataset.uid) return "u" + n.dataset.uid;
     if (n.id) return "#" + n.id;
@@ -2985,6 +3012,20 @@ const PATCH = {
     for (let c = fresh.firstElementChild; c; c = c.nextElementSibling) list.push(c);
     let cur = live.firstElementChild;
     for (const n of list) {
+      const ph = this.parts && n.tagName === "I" && n.hasAttribute("data-ph") ? this.parts[+n.getAttribute("data-ph")] : null;
+      if (ph) {   // 꼬리표 조각: 문자열이 같고 손대지 않았으면 읽지 않고 그대로
+        this.used++;
+        const o = old.get(ph.k);
+        if (o) {
+          old.delete(ph.k);
+          const m = this.meta.get(o), at = o === cur;
+          let r = o;
+          if (!m.skel && !m.dirty && !m.attr && !m.fx && m.src === ph.src) { this.stat.kept++; this.stat.skipped++; }
+          else { r = this.node(o, this.piece(ph), ph.k); this.tag(r, ph); }
+          if (at) cur = r.nextElementSibling; else live.insertBefore(r, cur);
+        } else { const n2 = this.piece(ph); live.insertBefore(n2, cur); this.adopt(n2, ph.k); this.tag(n2, ph); this.stat.swapped++; }
+        continue;
+      }
       const k = this.keyOf(n, cnt), o = old.get(k);
       if (o) {
         old.delete(k);
@@ -3002,6 +3043,7 @@ const PATCH = {
         const m = this.meta.get(e);
         if (!m) continue;
         if (!m.skel && !m.opaque && !(r.type === "attributes" && e === t)) m.dirty = true;   // 조각 자신의 속성은 다시 그릴 때 맞춘다
+        else if (!m.skel) m.attr = true;   // 2026-11-30 꼬리표 조각: 속성을 맞춰야 하니 다음에는 읽는다
         break;
       }
     }
@@ -3030,21 +3072,43 @@ const PATCH = {
   /* render()가 부른다: html = 전장 전체, key = 보는 쪽(바뀌면 통째로) */
   apply(html, key) {
     this.stat.renders++;
-    if (!this.on) { boardEl.innerHTML = html; this.all = true; return; }
+    if (!this.on) { boardEl.innerHTML = this.strip(html); this.all = true; return; }
     let full = this.full || this.root !== boardEl || this.key !== key || !boardEl.firstElementChild;
     const tpl = this.tpl || (this.tpl = document.createElement("template"));
     this.fresh = [];
     if (!full) {
-      try { this.flush(); this.busy(); tpl.innerHTML = html; this.kids(boardEl, tpl.content); }
-      catch (e) { full = true; if (!this.warned) { this.warned = true; console.warn("render: 바뀐 곳만 갈아 끼우기 실패 — 통째로 그린다", e); } }
+      try {
+        this.flush(); this.busy();
+        const sp = this.split(html);
+        this.parts = sp.parts; this.used = 0; tpl.innerHTML = sp.skel; this.kids(boardEl, tpl.content);
+        if (this.used !== sp.parts.length) throw new Error("cut: 꼬리표 조각이 뼈대 밖에 있다");
+      }
+      catch (e) {
+        full = true;
+        if (/^cut:/.test(e && e.message)) { if (!this.cutBad) console.warn("render: 조각 꼬리표를 끈다", e); this.cutBad = true; }
+        else if (!this.warned) { this.warned = true; console.warn("render: 바뀐 곳만 갈아 끼우기 실패 — 통째로 그린다", e); }
+      }
     }
     if (full) {
       this.stat.full++;
-      tpl.innerHTML = html; boardEl.textContent = ""; this.fresh = [];
+      const made = [];
+      let sp = null;
+      if (!this.cutBad) try { sp = this.split(html); } catch (e) { this.cutBad = true; console.warn("render: 조각 꼬리표를 끈다", e); }
+      if (sp) {
+        try {
+          tpl.innerHTML = sp.skel;
+          for (const h of [...tpl.content.querySelectorAll("i[data-ph]")]) { const part = sp.parts[+h.getAttribute("data-ph")], n = this.piece(part); h.replaceWith(n); made.push([n, part]); }
+          if (made.length !== sp.parts.length) throw new Error("cut: 자리표 수가 다르다");
+        } catch (e) { this.cutBad = true; made.length = 0; sp = null; console.warn("render: 조각 꼬리표를 끈다", e); }
+      }
+      if (!sp) tpl.innerHTML = this.strip(html);
+      boardEl.textContent = ""; this.fresh = [];
       const cnt = {}, list = [];
       for (let c = tpl.content.firstElementChild; c; c = c.nextElementSibling) list.push(c);
       for (const n of list) { boardEl.appendChild(n); this.adopt(n, this.keyOf(n, cnt)); }
+      for (const [n, part] of made) { const m = this.meta.get(n); if (m) { m.k = part.k; this.tag(n, part); } }   // 뼈대 바로 아래가 아니면 meta가 없다 → 다음 번에 cutBad
     }
+    this.parts = null;
     this.all = full || this.refit; this.full = false; this.refit = false; this.key = key;
     this.watch(); this.drop();
     // 예전에는 다시 그리면 누른 단추가 사라져 초점도 풀렸다 — 남아 있는 단추에 초점이 남아 Enter가 두 번 먹지 않게
@@ -3063,6 +3127,91 @@ const PATCH = {
     }
   }
 };
+/* ---------- 곧 나올 카드 미리 그려 두기 (2026-11-30, 사용자 — "다시 그리기의 배치 값을 더 줄여라") ----------
+   잰 것: 카드가 전장 · 소각장에 "처음" 나오는 render는 배치가 20~50ms(느린 PC 기준)인데, 같은 카드를 두 번째로 넣으면 3~7ms다.
+   처음 한 번만 드는 값 = 그 카드의 요소 70~130개 스타일을 처음 계산하는 값 + 처음 보는 글자의 글꼴 조각(한글 웹폰트는 수백 조각)을 찾아 모양을 잡는 값.
+   그래서 준비 단계의 쉬는 틈(requestIdleCallback)에, 곧 나올 수 있는 카드를 제자리와 같은 틀 안에 보이지 않게 한 번 넣었다가 뺀다:
+     F 전장 앞면  두 사람의 핸드 · 덱 맨 위 3장 · 전장의 뒤집힌 마법 → 그쪽 전장 줄(.slots)의 숨은 칸
+     B 소각장 맨 위  두 사람의 핸드 · 전장 카드 → 그쪽 소각장(#burnN)의 숨은 더미
+     U 장착된 아이템  두 사람 핸드의 아이템 → 그쪽 유닛 카드 밑에 깔린 모습(.c-under, 유닛이 하나도 없으면 다음에)
+     H 내 핸드 앞면  내 덱 맨 위 3장 → 내 핸드 줄의 숨은 칸
+   판 상태는 건드리지 않는다(화면 밖 요소를 넣었다 빼기만). 넣고 빼는 것은 PATCH가 "손댄 것"으로 치지 않는다(flush → drop).
+   전투 중 · 끄는 중 · 창이 가려진 동안에는 쉬고, 한 번에 한 장. 끄기: localStorage etherion.pref.warm = false */
+const WARM = {
+  on: Prefs.get("warm", true) !== false, g: null, done: new Set(), q: [], timer: 0, last: 0, input: 0, stat: { jobs: 0, ms: 0 },
+  HIDE: "position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;animation:none;",
+  /* render() 끝에서: 아직 안 데운 카드를 줄 세운다(값싼 셈 — 카드 ID × 종류 × 쪽마다 한 번) */
+  plan() {
+    if (!this.on || !PATCH.on || !G || G.cfg.headless) return;
+    if (this.g !== G) { this.g = G; this.done.clear(); this.q.length = 0; }
+    this.last = performance.now();
+    const add = (v, pi, id, first) => {
+      if (!id || !CARDS[id]) return;
+      const k = v + pi + ":" + id; if (this.done.has(k)) return;
+      this.done.add(k); const j = { v, pi, id }; if (first) this.q.unshift(j); else this.q.push(j);
+    };
+    const prep = typeof prepIdx === "function" ? prepIdx() : null;
+    for (const pl of G.players) {
+      const first = pl.idx === prep;   // 지금 준비하는 쪽의 핸드가 먼저(곧 낸다)
+      for (const it of pl.hand) { add("F", pl.idx, it.id, first); add("B", pl.idx, it.id, false); if (CARDS[it.id] && CARDS[it.id].type === "item") add("U", pl.idx, it.id, false); }
+      for (const it of pl.field) if (it) { add("B", pl.idx, it.id, false); if (!isUnit(it)) add("F", pl.idx, it.id, first); if (it.item) add("B", pl.idx, it.item.id, false); }
+      const dk = pl.deck || [];
+      for (let i = dk.length - 1; i >= Math.max(0, dk.length - 3); i--) { const id = typeof dk[i] === "string" ? dk[i] : dk[i] && dk[i].id; add("F", pl.idx, id, false); if (pl.idx === G.viewer) add("H", pl.idx, id, false); }
+    }
+    this.kick();
+  },
+  kick(gap) {
+    if (this.timer || !this.q.length) return;
+    const go = dl => { this.timer = 0; this.step(dl); };
+    const idle = () => { this.timer = typeof requestIdleCallback === "function" ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 250); };
+    if (gap > 0) this.timer = setTimeout(idle, gap); else idle();
+  },
+  step(dl) {
+    if (!G || G !== this.g || !this.q.length) return;
+    const now = performance.now();
+    const busy = G.phase === "combat" || FX.drag || (typeof document !== "undefined" && document.hidden) || now - this.input < 300   // 누르거나 끄는 중에는 쉰다
+      || (dl && dl.timeRemaining ? !dl.didTimeout && dl.timeRemaining() < 8 : now - this.last < 200);   // rIC가 없으면(사파리) 마지막 render 뒤 0.2초 쉰 다음에
+    let took = 0;
+    if (!busy) {
+      const t = performance.now(), j = this.q.shift();
+      try { if (this.one(j) === false) this.done.delete(j.v + j.pi + ":" + j.id); } catch (e) {}   // 아직 데울 자리가 없으면 다음 plan()이 다시 줄 세운다
+      took = performance.now() - t; this.stat.jobs++; this.stat.ms += took;
+    }
+    if (G.phase !== "combat") this.kick(busy ? 150 : Math.max(40, took * 2));   // 한 장 데운 뒤에는 그 두 배만큼 쉰다(화면이 먼저) · 전투가 끝나면 다음 render의 plan()이 다시 깨운다
+  },
+  one(j) {
+    const c = CARDS[j.id]; let parent = null, host = document.createElement("div"), css = this.HIDE;
+    const liveOf = u => ({ a: u.a, d: u.d, h: u.h, max: u.h, pins: {}, off: null, au: null });
+    if (j.v === "F" || j.v === "U") {
+      parent = boardEl.querySelector(`.frow[data-p="${j.pi}"] .slots`); if (!parent) return false;
+      const sl = parent.querySelector(".slot"); if (!sl) return false;
+      host.className = "slot"; css += `width:${sl.offsetWidth}px;height:${sl.offsetHeight}px;`;
+      if (j.v === "F") host.innerHTML = cardHTML(c, { size: "md", slim: true, live: c.type === "unit" ? liveOf(c) : null });
+      else {
+        const pl = G.players[j.pi], ui = pl.field.find(x => x && isUnit(x)) || pl.hand.find(x => isUnit(x)); if (!ui) return false;
+        const u = C(ui);
+        host.innerHTML = cardHTML(u, { size: "md", slim: true, live: liveOf(u), cls: "equipped",
+          under: `<div class="c-under" data-under="1">${cardHTML(c, { size: "md", cls: "under-card", slim: true })}<span class="u-name">◆ ${esc(c.name)}</span></div>` });
+      }
+    } else if (j.v === "B") {
+      parent = document.getElementById("burn" + j.pi); if (!parent || !boardEl.contains(parent)) return false;
+      host.className = "pyre pyre-art lit"; css += "width:100%;";
+      host.innerHTML = `<div class="burn-top">${cardHTML(c, { size: "md", cls: "ashen", slim: true })}</div>`;
+    } else {
+      parent = boardEl.querySelector(".hand.hand-me"); if (!parent) return;   // 내 핸드가 가려진 판(AI끼리 · 넘겨주기)에서는 건너뛴다
+      host.className = "hand-slot"; css += "--i:0;--n:1;--k:0;--d:1;--r:0deg;--y:0%;--sk:0;--pk:0;";
+      host.innerHTML = `<div class="hand-card">${cardHTML(c, { size: "md", slim: true })}</div>`;
+    }
+    host.setAttribute("aria-hidden", "true"); host.style.cssText = css;
+    PATCH.flush();   // 남이 손댄 기록은 먼저 받아 적고
+    try {
+      parent.appendChild(host);
+      void host.offsetWidth;   // 스타일 · 배치 · 글자 모양을 지금 치른다
+      if (typeof fitDescs === "function") fitDescs(host);
+    } finally { host.remove(); PATCH.drop(); }   // 내가 넣었다 뺀 것은 손댄 것으로 치지 않는다
+  }
+};
+if (typeof addEventListener === "function") for (const ev of ["pointerdown", "pointermove", "touchstart", "touchmove", "keydown"]) addEventListener(ev, () => { WARM.input = performance.now(); }, { passive: true, capture: true });
 if (typeof addEventListener === "function") addEventListener("resize", () => { PATCH.refit = true; });
 if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(() => { PATCH.refit = true; });
 
@@ -3081,11 +3230,16 @@ function render() {
   const hideMine = G.handoff || (G.mode === "ai" && me.isAI);
   // v3.9.3 넓은 화면(761px~): 깃발 + 에테르는 전장 줄 왼쪽 칸, 소각장은 핸드 줄 왼쪽 칸(css/swap.css). 좁은 화면은 예전 그대로
   const swap = wideBoard(); FX.swap = swap;
-  const sideTop = `<div class="pside">${nameplateHTML(them)}${etherHTML(them, false, ctrl)}</div>`;
-  const sideBot = `<div class="pside">${nameplateHTML(me)}${etherHTML(me, true, ctrl)}</div>`;
-  const html = `
+  // 2026-11-30 큰 조각은 PATCH.cut(열쇠, html)로 감싼다 — 안 바뀐 조각은 읽지도 견주지도 않는다(PATCH "조각 꼬리표")
+  const X = (k, h) => PATCH.cut(k, h);
+  let html;
+  PATCH.cutOn = PATCH.on;
+  try {
+  const sideTop = `<div class="pside">${X("k:np" + them.idx, nameplateHTML(them))}${X("k:eth" + them.idx, etherHTML(them, false, ctrl))}</div>`;
+  const sideBot = `<div class="pside">${X("k:np" + me.idx, nameplateHTML(me))}${X("k:eth" + me.idx, etherHTML(me, true, ctrl))}</div>`;
+  html = `
   <div class="b-main${swap ? " lay-swap" : ""}">
-    <div class="prow prow-top">${swap ? `<div class="p-well">${burnHTML(them, false)}</div>` : sideTop}${handHTML(them, true, false)}${infoHTML(them)}</div>
+    <div class="prow prow-top">${swap ? `<div class="p-well">${X("#burn" + them.idx, burnHTML(them, false))}</div>` : sideTop}${handHTML(them, true, false)}${X("#pinfo" + them.idx, infoHTML(them))}</div>
     ${fieldRowHTML(them, false, ctrl, swap ? sideTop : null)}
     <div class="midbar v7">
       <div class="mb-well"></div>
@@ -3098,7 +3252,7 @@ function render() {
         <!-- v3.7.7: 준비 완료가 왼쪽 · 설정칸이 오른쪽. 셔플은 내 덱 아래(fieldRowHTML의 f-piles) -->
         <div class="rd-wrap">${ctrl ? `${clockHTML()}<button type="button" class="ready-btn ${G.phase === "atkPrep" ? "rd-atk" : "rd-def"}" data-act="ready"><svg class="rd-ico" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">${G.phase === "atkPrep" ? RITE_ICON.atk : RITE_ICON.def}</svg><span class="rd-t">${G.phase === "atkPrep" ? "공격 준비 완료" : "방어 준비 완료"}</span><kbd>Enter</kbd></button>`
           : `<div class="ready-btn rd-wait" aria-hidden="true"><span class="rd-t">${G.phase === "combat" ? "전투 중" : G.phase === "over" ? "경기 종료" : "상대 준비 중"}</span></div>`}</div>
-        <div class="toolbar" role="toolbar" aria-label="메뉴">
+        ${X("k:toolbar", `<div class="toolbar" role="toolbar" aria-label="메뉴">
           ${G.online ? "" : `<button type="button" class="tb-btn tb-speed" data-act="speed-cycle" aria-label="연출 속도" data-tip="연출 속도 ×${G.speed}\n누를 때마다 ${SPEEDS.join(" → ")}">${uiIcon("hourglass")}<span>×${G.speed}</span></button>
           <i class="tb-sep"></i>`}
           <button type="button" class="tb-btn${G.showLog ? " on" : ""}" data-act="log" aria-label="기록" data-tip="전투 기록">${uiIcon("log")}</button>
@@ -3109,17 +3263,18 @@ function render() {
           <button type="button" class="tb-btn tb-danger" data-act="surrender" aria-label="나가기" data-tip="나가기">${uiIcon("exit")}</button>
           <i class="tb-sep"></i>
           <button type="button" class="tb-btn" data-act="settings" aria-label="설정" data-tip="설정\n속도·연출·소리">${uiIcon("settings")}</button><!-- 2026-11-22 톱니는 맨 오른쪽(상단 띠와 같은 자리) -->
-        </div>
+        </div>`)}
       </div>
     </div>
     ${fieldRowHTML(me, true, ctrl, swap ? sideBot : null)}
-    <div class="prow prow-bot">${swap ? `<div class="p-well">${burnHTML(me, ctrl)}</div>` : sideBot}${handHTML(me, hideMine, ctrl)}${infoHTML(me)}</div>
+    <div class="prow prow-bot">${swap ? `<div class="p-well">${X("#burn" + me.idx, burnHTML(me, ctrl))}</div>` : sideBot}${handHTML(me, hideMine, ctrl)}${X("#pinfo" + me.idx, infoHTML(me))}</div>
   </div>
   ${G.rules.text ? `<div class="rule-chip" data-tip="${esc(`판 규칙 · ${G.rules.who || ""}\n${G.rules.text}`)}"><i>◆</i><b>${esc(G.rules.name)}</b><span>${esc(G.rules.text)}</span></div>` : ""}
-  ${focusHTML(me, ctrl)}
-  <aside class="logdrawer${G.showLog ? " open" : ""}" id="logdrawer"><div class="ld-head"><button type="button" class="ld-fold" data-act="log" aria-expanded="${G.showLog}"><i class="ld-caret" aria-hidden="true">▸</i><b>전투 기록</b><span class="ld-last">${G.log.length ? esc(G.log[G.log.length - 1].text) : ""}</span></button>${typeof BLog !== "undefined" && !isPhone() ? BLog.btnsHTML() : ""}<button class="btn xs ghost ld-close" data-act="log">닫기</button></div>
-    <div class="log" id="log">${G.showLog ? logLinesHTML() : ""}</div></aside>
+  ${X("k:focus", focusHTML(me, ctrl))}
+  ${X("#logdrawer", `<aside class="logdrawer${G.showLog ? " open" : ""}" id="logdrawer"><div class="ld-head"><button type="button" class="ld-fold" data-act="log" aria-expanded="${G.showLog}"><i class="ld-caret" aria-hidden="true">▸</i><b>전투 기록</b><span class="ld-last">${G.log.length ? esc(G.log[G.log.length - 1].text) : ""}</span></button>${typeof BLog !== "undefined" && !isPhone() ? BLog.btnsHTML() : ""}<button class="btn xs ghost ld-close" data-act="log">닫기</button></div>
+    <div class="log" id="log">${G.showLog ? logLinesHTML() : ""}</div></aside>`)}
   ${G.handoff ? `<div class="handoff" data-act="handoff"><div><p class="ho-eyebrow">PASS THE SCROLL</p><h2>${esc(me.name)}의 차례</h2><p>${G.phase === "atkPrep" ? "공격 준비" : "방어 준비"}를 할 차례입니다. 상대가 화면을 보지 않을 때 눌러 주세요.</p><button class="btn primary">핸드 펼치기</button></div></div>` : ""}`;
+  } finally { PATCH.cutOn = false; }
   PATCH.apply(html, key);   // 2026-11-27 바뀐 조각만 갈아 끼운다(예전: boardEl.innerHTML = …)
   syncBoxVars();   // 2026-11-28 핸드 줄 · 제단 · 소각장 크기 → #board 변수 (자리 맞춤 · 글 맞춤보다 먼저)
   placeLog();   // 자리를 먼저 잡아야 스크롤 높이가 맞다
@@ -3142,6 +3297,7 @@ function render() {
   FX.from = {}; G.leave = {};
   if (animOK || (fxOff() && G.phase === "combat")) combatFx();   // 2026-11-24 연출 끄기는 combatFx가 소리만
   shieldCoinFx();   // v3.32.4 보호막 코인 던지기
+  WARM.plan();   // 2026-11-30 곧 나올 카드를 쉬는 틈에 미리 그려 둔다
 }
 
 /* ---------- v3.32.4 보호막 코인 (아이템 능력 [보호막 코인]) ----------
