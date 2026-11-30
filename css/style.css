@@ -888,7 +888,7 @@ body.is-dragging .focus { display: none; }
 .arena-cut .ac-glow { width: calc(var(--es) * 2); height: calc(var(--es) * 2); left: calc(var(--es) * -1); top: calc(var(--es) * -1); border-radius: 50%; mix-blend-mode: screen;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--gc, var(--el)) 70%, #fff) 0%, color-mix(in srgb, var(--gc, var(--el)) 45%, transparent) 38%, transparent 100%); }
 .arena-cut .ac-emb { width: var(--es); height: var(--es); left: calc(var(--es) / -2); top: calc(var(--es) / -2); object-fit: contain; }
-.arena-cut.spell { top: 54%; }   /* 마법은 이름 띠(.spell-title, 위 36%)와 겹치지 않게 조금 아래 */
+.arena-cut.spell { top: 54%; }   /* 마법은 game.js atMidbar가 가운데 띠에 맞춘다 — 이 값은 띠를 못 찾을 때만 */
 
 /* 코인 던지기 화면 */
 .coinstage { position: fixed; left: 50%; top: 48%; transform: translate(-50%, -50%); z-index: 92; pointer-events: auto; display: grid; grid-template-columns: minmax(200px, 1fr) auto minmax(200px, 1fr); align-items: center; gap: 18px; width: min(900px, 94vw); padding: 18px 22px;

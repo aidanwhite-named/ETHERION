@@ -3959,6 +3959,11 @@ function spellTitle(uid, ms) {
 /* 2026-11-30 공격 · 반격 · 마법 = 그 카드 깃발의 문장(사용자 — 예전: 띠 위로 옆에서 미끄러져 지나감 · 마법은 카드의 코드 문양).
    문장이 화면 가운데에서 확 튀어나와(쾅) 잠깐 머물고, 커지면서 사라진다. 뒤에는 깃발 색의 둥근 빛(가산 합성).
    움직임은 transform · opacity 뿐, 필터 없음. 반격은 기울기가 반대. 깃발 문장 그림이 없으면 false → 예전 카드 그림 */
+/* 2026-11-30 마법 발동 그림(깃발 문장 · 없으면 카드 그림)은 화면 가운데가 아니라 가운데 띠(단계 · 안내 글 줄)에서 떠오른다(사용자) */
+function atMidbar(a) {
+  const mb = document.querySelector("#board .midbar"), r = mb && mb.getBoundingClientRect();
+  if (r && r.height) { a.style.left = (r.left + r.width / 2) + "px"; a.style.top = (r.top + r.height / 2) + "px"; }
+}
 function flagCutIn(uid, kind, ms) {
   const it = G && G.reg ? G.reg[uid] : null, c = it ? CARDS[it.id] : null;
   const src = c && flagArt("emblem", c.group); if (!src) return false;
@@ -3970,6 +3975,7 @@ function flagCutIn(uid, kind, ms) {
   a.style.setProperty("--el", elColor(el));
   if (gr && gr.color) a.style.setProperty("--gc", gr.color);
   a.innerHTML = `<i class="ac-glow"></i><img class="ac-emb" src="${esc(src)}" alt="" draggable="false">`;
+  if (kind === "spell") atMidbar(a);
   layer.appendChild(a); FX.arena = a;
   ms = Math.max(700, Math.min(ms, 1400));
   const glow = a.querySelector(".ac-glow"), emb = a.querySelector(".ac-emb");
@@ -4001,10 +4007,7 @@ function arenaArt(uid, kind, ms) {
   a.className = "arena-art " + (kind || "");
   a.style.setProperty("--el", elColor(el));
   a.innerHTML = art.outerHTML;
-  if (kind === "spell") {   // 2026-11-30 마법 발동 그림은 화면 가운데가 아니라 가운데 띠(단계 · 안내 글 줄)에서 떠오른다(사용자)
-    const mb = document.querySelector("#board .midbar"), r = mb && mb.getBoundingClientRect();
-    if (r && r.height) { a.style.left = (r.left + r.width / 2) + "px"; a.style.top = (r.top + r.height / 2) + "px"; }
-  }
+  if (kind === "spell") atMidbar(a);
   layer.appendChild(a); FX.arena = a;
   ms = Math.max(700, ms);
   const dir = kind === "counter" ? -1 : 1;
