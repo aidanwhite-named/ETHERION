@@ -937,7 +937,10 @@ async function loop(myG, deal) {
       if (G.phase === "atkPrep") { log(`${p.name} 공격 준비 완료`, "sys"); G.phase = "defPrep"; }   // v3.20.1 기록을 먼저(전투 로그의 단계 머리표가 맞게)
       else { log(`${p.name} 방어 준비 완료`, "sys"); G.phase = "combat"; }
     } else if (G.phase === "combat") {
-      G.control = null; render();
+      G.control = null;
+      // 2026-11-30 연출을 보이는 전투는 runCombat의 첫 수가 같은 순간(같은 작업 안)에 다시 그린다 — 여기서 먼저 그린 판은 화면에 한 번도 안 보이고
+      // 25~50ms만 먹었다(전투를 여는 마법이 뒤집힐 때 끊기던 몫). 연출 없이 바로 끝나는 전투(속도 0)만 여기서 그린다
+      if (G.speed === 0) render();
       await runCombat();
     } else break;
   }
@@ -2060,8 +2063,10 @@ function shatterCard(b) {
   }
   if (!(phone && typeof IMPACT !== "undefined")) burst(c.x, c.y, "burn", W * 1.2, elc);   // 폰은 캔버스 불꽃(IMPACT)만 — 그림자 달린 DOM 불티 10개를 더 띄우지 않는다. 마법 · 아이템은 원소색
   const lite = fxLite();   // v3.17 가볍게(PC 포함)도 조각 수를 줄임
-  const art = phone && /<img class="c-img" src="([^"]+)"/.exec(b.html || "");
-  const inner = art ? `<div class="sh-lite" style="background-image:url('${art[1]}')"></div>` : b.html;   // 폰: 조각마다 카드 HTML 대신 그림 한 장
+  // 2026-11-30 PC도 폰처럼 조각 안은 그 카드의 일러스트 한 장(사용자: "부서진 카드를 일러스트로"). 예전 PC는 조각 12~16개마다 카드 HTML 전체를 복사해
+  // 한 번 부서질 때 메인 스레드가 40~60ms 멈췄다 — 마법 카드가 다 쓰여 부서지는 순간 마법 연출이 끊겨 보이던 까닭. 그림이 없는 카드만 카드 HTML 그대로
+  const art = /<img class="c-img" src="([^"]+)"/.exec(b.html || "");
+  const inner = art ? `<div class="sh-lite" style="background-image:url('${art[1]}')"></div>` : b.html;
   const TAU = Math.PI * 2, rnd = (a, z) => a + Math.random() * (z - a);
   // 맞은 자리(금의 중심): 가운데 근처에서 조금씩 다르게
   const P = { x: W * rnd(0.36, 0.64), y: H * rnd(0.34, 0.62) };
@@ -2924,7 +2929,9 @@ const PATCH = {
   on: Prefs.get("patch", true) !== false && typeof MutationObserver !== "undefined" && typeof WeakMap !== "undefined" && typeof document !== "undefined" && !!document.createElement && "content" in document.createElement("template"),
   SKEL: ".b-main, .prow, .frow, .slots, .slot, .f-piles, .f-flag, .f-well, .pside, .hand, .p-well, .midbar, .mb-center, .mb-right",
   OPAQUE: "arc-host",   // 파친코 · 결정 상자 자리: 속은 Arcade가 맡는다(render가 건드리지 않고, 속이 바뀌어도 그대로 둔다)
-  FXCLS: /(?:^|\s)(?:acting|targeted|countering|revealing|aura-hit|aura-src|dying|hit)(?:\s|$)/,
+  // 2026-11-30 CSS 애니메이션이 걸린 연출 클래스만 — acting · targeted · countering은 테두리 빛뿐(css/style.css)이라 클래스만 맞추면 된다.
+  // 예전엔 이 셋도 붙을 때마다 카드를 새것으로 갈아 끼워, 전투의 수마다 새 카드의 배치 · 글 맞춤(fitDescs)이 다시 돌았다(한 번에 20~50ms)
+  FXCLS: /(?:^|\s)(?:revealing|aura-hit|aura-src|dying|hit)(?:\s|$)/,
   FLYCLS: ["flying", "under", "lift"],   // animFrom이 날아가는 동안 붙이는 클래스 — 다시 그려도 끝날 때까지 남긴다
   meta: typeof WeakMap !== "undefined" ? new WeakMap() : null,   // 요소 → { k 열쇠, skel 뼈대인지, inner 넣을 때의 속 HTML, dirty 손댐, opaque }
   mo: null, root: null, key: null, full: true, refit: true, all: true, fresh: [], tpl: null, warned: false,
@@ -3690,31 +3697,31 @@ function trail(sp, ms) {
 /* ---------- 전투 연출: 카드 속 캐릭터가 뛰쳐나가 상대를 친다 ---------- */
 function targetEl(t) { return typeof t === "number" ? uidEl(t) : $("#" + t); }
 function elColor(el) { return (el && el.style.getPropertyValue("--el")) || "#ffd27a"; }
-/* 2026-11-28 뛰쳐나가는 모습 = 코드로 그린 칼(사용자: "문장 대신 칼 모양으로"). 칼끝이 위(↑)인 그림을 .sp-aim 이 과녁 쪽으로 돌린다(aimSprite).
-   칼날은 강철빛, 날 가운데 줄과 빛은 그 카드의 원소 빛(--el, .sprite의 color) */
-const SWORD_SVG = '<svg class="sp-sword" viewBox="0 0 100 100" aria-hidden="true">'
-  + '<path d="M50 3 L57.5 15 L56.5 66 L43.5 66 L42.5 15 Z" fill="#dfe6ee" stroke="#262b33" stroke-width="1.6" stroke-linejoin="round"/>'
-  + '<path d="M50 3 L57.5 15 L56.5 66 L50 66 Z" fill="#9aa5b3"/>'
-  + '<path d="M50 9 V63" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>'
-  + '<path d="M29 65 Q50 70 71 65 L68 72 Q50 76 32 72 Z" fill="#d9b46a" stroke="#4a3412" stroke-width="1.5" stroke-linejoin="round"/>'
-  + '<rect x="45.5" y="73" width="9" height="15" rx="2.5" fill="#5a3b1e" stroke="#24170a" stroke-width="1.4"/>'
-  + '<path d="M45.5 77 H54.5 M45.5 81 H54.5 M45.5 85 H54.5" stroke="#8a5f30" stroke-width="1.1"/>'
-  + '<circle cx="50" cy="92" r="5.2" fill="#d9b46a" stroke="#4a3412" stroke-width="1.5"/><circle cx="50" cy="92" r="2" fill="currentColor"/></svg>';
-function spriteArtHTML() { return `<span class="sp-aim">${SWORD_SVG}</span>`; }
-/* 칼끝이 (dx, dy) 쪽을 보게 — 그림은 위를 보고 있으니 +90° */
-function aimSprite(s, dx, dy) {
-  const aim = s && s.el.querySelector(".sp-aim");
-  if (aim) aim.style.rotate = (Math.atan2(dy, dx) * 180 / Math.PI + 90).toFixed(1) + "deg";
+/* 2026-11-30 뛰쳐나가는 모습 = 그 카드의 일러스트가 흐릿하게 날아간다(사용자: "검 이미지 대신 카드 일러스트가 흐릿하게"). 그림이 없는 카드는 깃발 문양.
+   (2026-11-28 ~ 11-30: 코드로 그린 칼 SWORD_SVG — 칼끝을 과녁 쪽으로 돌렸다) */
+const SPRITE_K = 0.62;   // 날아가는 그림 크기 = 카드 그림 칸의 62% (날며 2배까지 커진다)
+function spriteBox(cardEl) {
+  const art = cardEl && cardEl.querySelector(".c-art");
+  if (!art) return null;
+  const r = art.getBoundingClientRect();
+  if (r.width < 2) return null;
+  const w = r.width * SPRITE_K, h = r.height * SPRITE_K;
+  return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h };
+}
+function spriteArtHTML(cardEl) {
+  const img = cardEl.querySelector(".c-art > .c-img");
+  if (img && img.getAttribute("src")) return `<img class="sp-art" src="${img.getAttribute("src")}" alt="" draggable="false">`;
+  const g = cardEl.querySelector(".c-art > svg");
+  return g ? g.outerHTML : "";
 }
 function makeSprite(cardEl, uid) {
-  const art = cardEl && cardEl.querySelector(".c-art > svg");
-  if (!art) return null;
-  const ar = art.getBoundingClientRect();
+  const ar = spriteBox(cardEl);
+  if (!ar) return null;
   const sp = document.createElement("div");
   sp.className = "sprite";
   sp.style.cssText = `left:${ar.left}px;top:${ar.top}px;width:${ar.width}px;height:${ar.height}px`;
   sp.style.setProperty("--el", elColor(cardEl));
-  sp.innerHTML = spriteArtHTML(uid, art);
+  sp.innerHTML = spriteArtHTML(cardEl);
   fxLayer().appendChild(sp);
   return { el: sp, r: ar };
 }
@@ -3735,12 +3742,11 @@ function strikeOut(actUid, tgt, dur, kind) {
   const tr = t.getBoundingClientRect(), from = ctrOf(s.r), to = ctrOf(tr);
   const stop = 0.86, dx = (to.x - from.x) * stop, dy = (to.y - from.y) * stop;
   const dir = dx >= 0 ? 1 : -1;
-  aimSprite(s, dx, dy);
   const an = s.el.animate([
     { translate: "0px 0px", scale: "1", rotate: "0deg" },
-    { offset: 0.28, translate: `${-dx * 0.06}px ${-dy * 0.06 - 26}px`, scale: "1.4", rotate: `${-14 * dir}deg` },
-    { offset: 0.7, translate: `${dx * 0.62}px ${dy * 0.62 - Math.min(90, Math.abs(dx) * 0.25 + 30)}px`, scale: "1.85", rotate: `${8 * dir}deg` },
-    { translate: `${dx}px ${dy}px`, scale: "2", rotate: `${22 * dir}deg` }
+    { offset: 0.28, translate: `${-dx * 0.06}px ${-dy * 0.06 - 26}px`, scale: "1.4", rotate: `${-6 * dir}deg` },
+    { offset: 0.7, translate: `${dx * 0.62}px ${dy * 0.62 - Math.min(90, Math.abs(dx) * 0.25 + 30)}px`, scale: "1.85", rotate: `${4 * dir}deg` },
+    { translate: `${dx}px ${dy}px`, scale: "2", rotate: `${8 * dir}deg` }
   ], { duration: dur * 0.95, easing: "cubic-bezier(.45,0,.6,1)", fill: "forwards" });
   trail(s.el, dur);
   setTimeout(() => atkSfx(actUid, "out", 0.8, kind), dur * (kind === "shot" ? 0.12 : 0.3));
@@ -3852,15 +3858,15 @@ function strikeHit(actUid, tgt, dur, kind) {
   if (!s) return;
   s.an.cancel();
   // 맞는 순간 아주 잠깐 멈칫(히트 스톱): 캐릭터를 맞은 자리에 붙잡아 두었다가 튕겨 나간다
-  s.el.style.translate = `${s.dx}px ${s.dy}px`; s.el.style.scale = "2.15"; s.el.style.rotate = `${22 * s.dir}deg`;
-  const a = uidEl(actUid), art = a && a.querySelector(".c-art > svg");
+  s.el.style.translate = `${s.dx}px ${s.dy}px`; s.el.style.scale = "2.15"; s.el.style.rotate = `${8 * s.dir}deg`;
+  const home = spriteBox(uidEl(actUid));
   const base = { left: parseFloat(s.el.style.left), top: parseFloat(s.el.style.top) };
-  const back = art ? (() => { const r = art.getBoundingClientRect(); return [r.left - base.left, r.top - base.top]; })() : [0, 0];
+  const back = home ? [home.left - base.left, home.top - base.top] : [0, 0];
   const ret = s.el.animate([
-    { translate: `${s.dx}px ${s.dy}px`, scale: "2", rotate: `${22 * s.dir}deg` },
-    { offset: 0.16, translate: `${s.dx + 14 * s.dir}px ${s.dy + 16}px`, scale: "2.35", rotate: `${-34 * s.dir}deg` },
+    { translate: `${s.dx}px ${s.dy}px`, scale: "2", rotate: `${8 * s.dir}deg` },
+    { offset: 0.16, translate: `${s.dx + 14 * s.dir}px ${s.dy + 16}px`, scale: "2.35", rotate: `${-12 * s.dir}deg` },
     { offset: 0.34, translate: `${s.dx * 0.94}px ${s.dy * 0.94}px`, scale: "1.8", rotate: "0deg" },
-    { offset: 0.7, translate: `${(s.dx + back[0]) * 0.4}px ${(s.dy + back[1]) * 0.4 - 50}px`, scale: "1.35", rotate: `${-10 * s.dir}deg` },
+    { offset: 0.7, translate: `${(s.dx + back[0]) * 0.4}px ${(s.dy + back[1]) * 0.4 - 50}px`, scale: "1.35", rotate: `${-4 * s.dir}deg` },
     { translate: `${back[0]}px ${back[1]}px`, scale: "1", rotate: "0deg", opacity: 0.9 }
   ], { duration: Math.max(dur * 1.05, 380 * kSpeed()), delay: hs, easing: "cubic-bezier(.3,.6,.3,1)", fill: "forwards" });
   // v3.14 멈춰 있는 동안 캐릭터가 맞은 자리에서 부르르 떤다
@@ -3877,11 +3883,10 @@ function counterStrike(defUid, atkUid, dur) {
   const info = impInfo(atkUid);   // v3.13
   const ar = a.getBoundingClientRect(), from = ctrOf(s.r), to = ctrOf(ar);
   const dx = (to.x - from.x) * 0.84, dy = (to.y - from.y) * 0.84, dir = dx >= 0 ? 1 : -1;
-  aimSprite(s, dx, dy);
   const an = s.el.animate([
     { translate: "0px 0px", scale: "1", rotate: "0deg" },
-    { offset: 0.38, translate: `${dx}px ${dy}px`, scale: "1.85", rotate: `${20 * dir}deg` },
-    { offset: 0.52, translate: `${dx + 10 * dir}px ${dy + 12}px`, scale: "2.15", rotate: `${-30 * dir}deg` },
+    { offset: 0.38, translate: `${dx}px ${dy}px`, scale: "1.85", rotate: `${8 * dir}deg` },
+    { offset: 0.52, translate: `${dx + 10 * dir}px ${dy + 12}px`, scale: "2.15", rotate: `${-12 * dir}deg` },
     { translate: "0px 0px", scale: "1", rotate: "0deg", opacity: 0.9 }
   ], { duration: dur * 1.15, easing: "cubic-bezier(.35,.1,.3,1)", fill: "forwards" });
   trail(s.el, dur);
@@ -4179,6 +4184,10 @@ function fizzleFx(z, dur) {
 }
 function combatFx() {
   const fx = G.fx;
+  if (fx && fx.dg && fx.imp) {   // 2026-11-30 방어가 피해를 일부 막음(js/engine.js dg) → 맞는 모습에 막는 빛을 함께(IMPACT.strike의 guard). 반격은 맞는 쪽이 fx.act
+    const k = String(fx.counter ? fx.act : fx.tgt), o = fx.imp[k] || (fx.imp[k] = { dmg: 0 });
+    if (!o.blocked) o.guard = true;
+  }
   if (fx && G.speed !== 0 && fxOff()) {   // 2026-11-24 연출 끄기: 그림은 없이 맞는 소리만 (효과음 설정은 따로)
     if (fx.counter) atkSfx(fx.counter, "hit", 0.85);
     else if (fx.act != null && fx.tgt != null && fx.hit) atkSfx(fx.act, "hit", typeof fx.tgt === "number" ? 1 : 1.1, atkKindOf(fx.act, fx.sn));

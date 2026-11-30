@@ -36,8 +36,9 @@
 .shatter.sh3 { perspective: 700px; }
 .sh3 .sh-shard { position: absolute; inset: 0; will-change: transform, opacity; backface-visibility: visible; }
 .sh3 .sh-shard > .card, .sh3 .sh-shard > .card-back { position: absolute; inset: 0; width: 100%; }
-/* 2026-11-17 폰: 조각 안은 카드 HTML 대신 그림 한 장(js/game.js shatterCard) — 금빛 테두리로 카드 틀처럼 */
-.sh3 .sh-lite { position: absolute; inset: 0; border-radius: 6%; border: 2px solid #8a6f3e; background: #14121c center / cover no-repeat; }
+/* 2026-11-17 폰 · 2026-11-30 PC도: 조각 안은 카드 HTML 대신 그 카드의 일러스트 한 장(js/game.js shatterCard) — 금빛 테두리로 카드 틀처럼 */
+.sh3 .sh-lite { position: absolute; inset: 0; border-radius: 6%; border: 2px solid #8a6f3e; background: #14121c center / cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 160, .35), inset 0 0 18px rgba(0, 0, 0, .55); }
 /* 조각마다 빛 받는 정도가 달라 보이게: 한쪽은 밝게, 반대쪽은 어둡게 (필터 없이 덮개 한 장) */
 .sh3 .sh-shard::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none;
   background: linear-gradient(var(--la, 135deg), rgba(255, 246, 220, var(--hi, .1)), transparent 45%, rgba(0, 0, 0, var(--sh, .25))); }
@@ -65,3 +66,4 @@ html.fx-lite .sprite { filter: drop-shadow(0 0 9px var(--el)); }
 html.fx-lite .sprite-trail { filter: none; opacity: .3; }
 html.fx-lite .slash path { filter: drop-shadow(0 0 5px var(--c)); }
 html.fx-lite .card.char-out .c-art > svg { filter: none; }
+html.fx-lite .card.char-out .c-art > .c-img, html.fx-lite .sprite .sp-art { filter: none; }   /* 2026-11-30 가볍게: 흐림 없이 반투명만 */

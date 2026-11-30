@@ -650,6 +650,7 @@ body.is-dragging .hand-me .hand-slot .hand-card { transform: translateY(var(--y)
   background: linear-gradient(105deg, transparent 36%, rgba(255, 250, 232, .55) 48%, rgba(255, 255, 255, .2) 53%, transparent 64%) no-repeat; background-size: 260% 100%; }
 .card.fresh .c-frame { box-shadow: 0 0 0 .1em rgba(143, 220, 255, .6), 0 .3em .9em rgba(0, 0, 0, .55); }
 .card.char-out .c-art > svg { opacity: .1; filter: blur(2px); }
+.card.char-out .c-art > .c-img { opacity: .35; filter: blur(2px); transition: opacity .12s; }   /* 2026-11-30 그림이 빠져나간 자리 */
 .card.struck .c-frame { animation: struck .5s ease-out; }
 @keyframes struck { 0% { filter: brightness(2.6) sepia(1) hue-rotate(-30deg) saturate(5); } 100% { filter: none; } }
 .card.dying { animation: dieShake .45s ease-out; }
@@ -667,7 +668,11 @@ body.is-dragging .hand-me .hand-slot .hand-card { transform: translateY(var(--y)
 .sprite, .sprite-trail { position: fixed; pointer-events: none; color: color-mix(in srgb, var(--el) 55%, #fff); }
 .sprite { z-index: 76; filter: drop-shadow(0 0 10px var(--el)) drop-shadow(0 0 26px var(--el)) drop-shadow(0 8px 10px rgba(0, 0, 0, .7)); }
 .sprite svg, .sprite-trail svg { width: 100%; height: 100%; }
-.sprite .sp-aim, .sprite-trail .sp-aim { display: block; width: 100%; height: 100%; }   /* 2026-11-28 뛰쳐나가는 칼 (js/game.js spriteArtHTML · aimSprite) — 칼끝을 과녁 쪽으로 돌리는 층 */
+/* 2026-11-30 뛰쳐나가는 카드 일러스트 (js/game.js spriteArtHTML): 흐릿하고 반투명, 가장자리는 둥글게 사라진다 */
+.sprite .sp-art, .sprite-trail .sp-art { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 18%;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 55%, transparent 100%); }
+.sprite .sp-art { opacity: .82; filter: blur(2.5px) saturate(1.25) brightness(1.1); }
+.sprite-trail .sp-art { filter: blur(5px); }
 .sprite-trail { z-index: 74; opacity: .45; filter: blur(2px) drop-shadow(0 0 12px var(--el)); animation: trailFade .32s ease-out forwards; }
 @keyframes trailFade { to { opacity: 0; transform: scale(.8); } }
 .slash { position: fixed; z-index: 80; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); pointer-events: none; transform: rotate(var(--rot)); }

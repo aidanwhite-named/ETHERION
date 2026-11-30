@@ -660,6 +660,7 @@ function attackOne(X, Au) {
     X.atkHit = Du;   // [날개 그늘]: 유닛 공격으로 맞는 피해만
     got = dealt > 0 ? hurt(X, Du, dealt, undefined, !!ab.magic) :(fl(X, Du.uid, "0", "miss"), 0);
     X.atkHit = null;
+    if (blocked > 0 && got > 0) xfx.dg = 1;   // 2026-11-30 화면 연출용: 방어가 피해를 일부 막았다(다 막으면 막힘 연출이 따로 뜬다) → 맞는 모습에 막는 빛(js/impact.js guard)
     abLeech(X, Au, got, hpBefore);   // v3.65 [흡혈]: 맞붙어 준 피해의 절반(올림) · 2026-11-17 맞선 앞 유닛이 맞기 전 체력까지만(연쇄 · 꿰뚫기 몫은 세지 않음)
     // v3.9.6 [치명]: 코인 없이, 피해가 들어갔고(보호막 · 가호에 다 막히지 않음) 상대가 살아 있으면 남은 체력을 1로.
     // 원래 피해로 쓰러지면 그대로 쓰러진다. 예전에는 코인 앞면이면 피해 2배라 공격이 큰 유닛에게 너무 셌다
@@ -714,13 +715,14 @@ function attackOne(X, Au) {
     lg(X, `↺ ${cd.name}의 반격 → ${ca.name}: 피해 ${gc}${ccrit ? " (치명)" : ""}${cMagic && Au.t.d > 0 ? " [방어무시]" : ""}`);
     uOnHit(X, Du, Au, gc, true);   // v3.31 반격도 맞붙은 피해 (v3.65 기록 뒤에 — [출혈]이 반격 줄 다음에 찍히게)
     // v3.84.3 [가시]는 반격도 공격으로 친다(사용자): 반격받은 공격자에게 가시가 있으면 반격한 유닛이 가시만큼 체력을 잃는다(공격받을 때와 같이 칸마다 따로)
+    const cst = g > 0 && !cMagic && Au.t.d > 0 ? { act: Au.uid, counter: Du.uid, dg: 1 } : { act: Au.uid, counter: Du.uid };   // 2026-11-30 dg: 공격한 유닛의 방어가 반격 피해를 일부 막았다(화면 연출용)
     if (Au.t.thorns && Du.t.alive && g > 0) {   // 2026-11-24 반격에 체력이 깎일 때만
       const ps = fitPieces(Au.t.thornsP || [], Au.t.thorns);
-      if (ps.length) step(X, { act: Au.uid, counter: Du.uid }, 460);
+      if (ps.length) step(X, cst, 460);
       ps.forEach((n, i) => { if (!Du.t.alive) return; if (i) step(X, { tgt: Du.uid }, PIECE_MS); const t = hurt(X, Du, n, "가시"); if (t) lg(X, `[가시${ps.length > 1 ? " " + n : ""}] 반격한 ${cd.name} 피해 ${t}`); });
       if (ps.length) { step(X, { tgt: Du.uid }, PIECE_MS); return; }
     }
-    step(X, { act: Au.uid, counter: Du.uid }, 460);
+    step(X, cst, 460);
   }
 }
 
