@@ -589,7 +589,7 @@ function vaultGaugeHTML(n, ready) {
 const LOCK_MINI = '<svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
 
 /* 2026-11-28 PC 대기실 접기: 왼쪽 덱 보관함 → 깃발 문장만 남은 좁은 띠, 오른쪽 열(출정의 단 · 채팅) → 출정 단추 아이콘만 남은 좁은 띠.
-   넓어진 가운데 덱 보기에 카드를 더 크게 그린다(fitLobbyCards). 접은 상태는 etherion.pref.lobbyFold에 남는다. 1180px 이하 · 앱식 배치에서는 쓰지 않는다(css/lobby.css) */
+   (2026-11-30 가운데는 카드 대신 덱 요약 — fitLobby는 세 열 높이만 맞춘다). 접은 상태는 etherion.pref.lobbyFold에 남는다. 1180px 이하 · 앱식 배치에서는 쓰지 않는다(css/lobby.css) */
 const lobbyFold = () => { try { return JSON.parse(localStorage.getItem("etherion.pref.lobbyFold")) || {}; } catch (e) { return {}; } };
 const lobbyFoldCls = () => { const f = lobbyFold(); return (f.vault ? " fold-vault" : "") + (f.side ? " fold-side" : ""); };
 function toggleLobbyFold(k) {
@@ -597,7 +597,7 @@ function toggleLobbyFold(k) {
   try { localStorage.setItem("etherion.pref.lobbyFold", JSON.stringify(f)); } catch (e) {}
   const lobby = $(".screen-lobby .lobby"); if (!lobby) return;
   lobby.classList.toggle("fold-" + k, !!f[k]);
-  fitLobbyCards();
+  fitLobby();
 }
 function showLobby() {
   App.screen = "lobby"; Bg.set("calm");
@@ -611,7 +611,7 @@ function showLobby() {
     <div class="lobby${lobbyFoldCls()}">
       <nav class="decks" aria-label="내 덱">
         <button type="button" class="lf-tog lf-vault" data-fold="vault" title="덱 보관함 접기 · 펴기" aria-label="덱 보관함 접기 · 펴기"><i aria-hidden="true"></i></button>
-        <h3 class="panel-title">덱 보관함 <small>단체마다 덱 하나</small><em class="dk-hint">깃발을 누르면 출정 · 덱 조정</em></h3>
+        <h3 class="panel-title">덱 보관함 <small>단체마다 덱 하나</small><em class="dk-hint">누르면 고르기 · 두 번 누르면 덱 조정실</em></h3>
         ${typeof trialBannerHTML === "function" ? trialBannerHTML(u) : ""}
         ${Object.values(FACTIONS).map(F => `<div class="deck-fac fac-${F.id}"><p class="df-head"><span class="df-crest">${typeof factionCrestSVG === "function" ? factionCrestSVG(F.id) : ""}</span>${F.name}<small>${F.en}</small></p>
         ${F.groups.map(g => {
@@ -651,6 +651,8 @@ function showLobby() {
     if (lobbyCompact()) { openDeckSheet(b.dataset.g); return; }
     renderDeckView();   // 2026-11-22 깃발을 바꿀 때는 덱 보기 · 출정의 단만 다시 그린다(상단 띠 · 채팅은 그대로 — 예전엔 대기실 전체를 다시 그려 0.3초)
   }));
+  /* 2026-11-30 덱은 누르면 고르고, 두 번 누르면 그 덱의 덱 조정실로(사용자). 폰 · 앱식 배치는 한 번 누르면 출정 창이 떠서 그대로 */
+  $$(".deck-tile", root).forEach(b => b.addEventListener("dblclick", () => { if (!b.classList.contains("locked") && !lobbyCompact()) showEditor(b.dataset.g); }));
   renderDeckView();
   renderChat();
   $("#chat-form").addEventListener("submit", e => {
@@ -658,39 +660,28 @@ function showLobby() {
     ChatNet.send(v); $("#chat-in").value = "";
   });
 }
+/* 2026-11-30 PC 대기실 가운데 = 고른 덱의 요약(문장 · 이름 · 장수 · 종류 · 레벨 곡선). 카드 목록은 덱 조정실에서 본다(사용자) */
 function renderDeckView() {
   if (lobbyCompact()) { $("#deck-view").innerHTML = ""; return; }   /* v3.32.2 폰 · 앱: 덱 보기 · 출정의 단은 깃발을 누르면 뜨는 출정 창에 */
-  const u = Store.user(), f = App.lobbyGroup, F = GROUPS[f], FA = FACTIONS[F.faction];
-  const d = Store.deck(u, f);
-  const ids = expandDeck(d.cards);
-  const playable = Store.deckPlayable(u, f);
-  const curve = [1, 2, 3, 4, 5, 6, 7, 8].map(l => ids.filter(id => CARDS[id].lv === l).length);
-  const mx = Math.max(...curve, 1);
-  $("#deck-view").innerHTML = `
-    <!-- v3.36 덱 머리(이름 · 소개 · 레벨 곡선)는 뺐다: 이름은 덱 보관함 칸에 있고, 덱 보기를 덱 보관함 높이에 맞추려고 -->
-    <div class="dv-meta dv-filter">
-      <div class="dv-kinds" role="group" aria-label="카드 종류로 거르기">${DV_KINDS.map(([k, l]) => { const n = k === "all" ? ids.length : ids.filter(id => kindOf(CARDS[id]) === k).length;
-        return `<button type="button" class="dv-k k-${k}" data-dk="${k}" ${n || k === "all" ? "" : "disabled"} title="${k === "all" ? "덱의 모든 카드" : `${l}만 보기`}"><span>${l}</span><b>${n}</b>${k === "all" ? `<small>/ ${RULES.deckSize}장</small>` : ""}</button>`; }).join("")}
-        <span class="dv-st ${playable ? "ok" : "bad"}">${playable ? "저장된 덱 · 출전 가능" : `출전 불가 · 덱 조정실에서 ${RULES.deckSize}장을 저장하세요`}</span></div>
-      <div class="dv-grades" id="dv-grades" role="group" aria-label="등급으로 거르기"></div>
-    </div>
-    <div class="dv-cards" id="dv-cards">${ids.length ? cardHTML(CARDS[ids[0]], { size: "md", brief: true }) : ""}</div>`;   // 2026-11-28 대기실 빨리 열기: 먼저 한 장만 넣어 카드 폭을 정하고(fitLobbyCards) 나머지는 아래에서 — 다 그린 뒤 폭을 바꾸면 카드마다 다시 배치한다(0.2초)
+  const f = App.lobbyGroup;
+  $("#deck-view").innerHTML = `<div class="dv-sum fac-${GROUPS[f].faction}" style="--gc:${GROUPS[f].color}">${deckSumHTML(f)}
+    <p class="dv-sum-tip">카드는 덱 조정실에서 봅니다 — 왼쪽 덱을 두 번 누르거나 덱 조정실 단추</p></div>`;
   const side = $("#side-altar");   /* v3.36 출정의 단은 오른쪽 열 아래 2 × 2 */
   if (side) { side.innerHTML = altarHTML(f, true); bindAltar(side, f); }
-  // 2026-11-17 덱 조정실과 같게: 카드를 누르면 큰 카드가 옆에 고정되고(창으로 가리지 않음), 다른 카드를 누르면 그 카드로 바뀌며, 큰 카드는 끌어 옮긴다. 빈 곳 · Esc면 닫힘 (js/view.js CardPreview)
-  bindPreview($("#dv-cards"), { pin: true, hover: false });
-  $(".dv-filter").addEventListener("click", e => {
-    const k = e.target.closest("[data-dk]"), g = e.target.closest("[data-dg]");
-    if (k && !k.disabled) { App.deckFilter = { type: k.dataset.dk, grade: "" }; applyDeckFilter(ids); }
-    else if (g) { const v = g.dataset.dg; App.deckFilter.grade = App.deckFilter.grade === v ? "" : v; applyDeckFilter(ids); }
-  });
-  const grid = $("#dv-cards");
-  applyDeckFilter(ids);   // 등급 칸을 먼저 채워야 카드 칸 높이가 정해진다
-  if (grid.firstElementChild) grid.firstElementChild.classList.remove("dv-off");   // 재는 한 장은 거르기와 상관없이 보이게
-  fitLobbyCards(ids.length);
-  grid.innerHTML = ids.map(id => cardHTML(CARDS[id], { size: "md", brief: true })).join("");
-  applyDeckFilter(ids);
-  if (typeof fitBriefs === "function") fitBriefs(grid);   // 글을 키운 대기실 카드에서 긴 마법 문구만 줄인다
+  fitLobby();
+}
+/* 덱 요약 머리: 대기실 가운데(renderDeckView) · 폰 출정 창(openDeckSheet)이 함께 쓴다 */
+function deckSumHTML(f) {
+  const u = Store.user(), G_ = GROUPS[f], FA = FACTIONS[G_.faction], d = Store.deck(u, f), dr = Store.draft(u, f);
+  const n = countMap(d.cards), playable = Store.deckPlayable(u, f);
+  const ids = expandDeck(d.cards), curve = [1, 2, 3, 4, 5, 6, 7, 8].map(l => ids.filter(id => CARDS[id].lv === l).length), mx = Math.max(...curve, 1);
+  const kinds = [["unit", "유닛"], ["spell", "마법"], ["item", "아이템"]].map(([k, l]) => `<span class="k-${k}">${l} <b>${ids.filter(id => kindOf(CARDS[id]) === k).length}</b></span>`).join("");
+  return `<div class="ds-head">
+      ${groupEmblem(f, "big")}
+      <div class="ds-title"><p class="eyebrow">${G_.en} · ${FA.name}</p><h3>${esc(d.name)}</h3><p class="muted">${G_.name} · ${G_.role} · ${G_.motto}</p>
+        <p class="ds-st"><span class="dt-st ${playable ? "ok" : "bad"}"><b>${n}</b>/${RULES.deckSize} · ${playable ? "출전 가능" : `저장 필요 — 덱 조정실에서 ${RULES.deckSize}장을 저장하세요`}</span><span class="ds-kinds">${kinds}</span>${dr ? '<span class="ds-draft">고치던 초안 있음</span>' : ""}</p></div>
+      <div class="dv-curve" title="레벨별 장수">${curve.map((k, i) => `<span><i style="height:${k / mx * 100}%"></i><em>${i + 1}</em></span>`).join("")}</div>
+    </div>`;
 }
 /* 출정의 단: 덱 조정실 · 컴퓨터와 대전 · 순례 · (원정 계속) · 대전. PC는 덱 보기 아래, 폰 · 앱은 깃발을 누르면 뜨는 출정 창(openDeckSheet) */
 function altarHTML(f, side) {
@@ -728,21 +719,13 @@ function bindAltar(box, f, before) {
    덱의 카드는 덱 조정실에서 본다(대기실에서는 40장을 그리지 않아 대기실이 빨리 뜬다) */
 const lobbyCompact = () => document.documentElement.classList.contains("appui");   /* v3.32.3 PC도 앱식 배치(설정 "화면 배치")면 */
 function openDeckSheet(f) {
-  const u = Store.user(), G_ = GROUPS[f], FA = FACTIONS[G_.faction], d = Store.deck(u, f), dr = Store.draft(u, f);
-  const n = countMap(d.cards), playable = Store.deckPlayable(u, f);
-  const ids = expandDeck(d.cards), curve = [1, 2, 3, 4, 5, 6, 7, 8].map(l => ids.filter(id => CARDS[id].lv === l).length), mx = Math.max(...curve, 1);
-  const kinds = [["unit", "유닛"], ["spell", "마법"], ["item", "아이템"]].map(([k, l]) => `<span class="k-${k}">${l} <b>${ids.filter(id => kindOf(CARDS[id]) === k).length}</b></span>`).join("");
+  const G_ = GROUPS[f], d = Store.deck(Store.user(), f);
   $$(".deck-sheet-wrap").forEach(w => w.remove());
   const wrap = document.createElement("div");
   wrap.className = "modal-wrap deck-sheet-wrap";
   wrap.innerHTML = `<div class="modal deck-sheet fac-${G_.faction}" role="dialog" aria-modal="true" aria-label="${esc(d.name)} 출정" style="--gc:${G_.color}">
     <button type="button" class="ds-x" aria-label="닫기">✕</button>
-    <div class="ds-head">
-      ${groupEmblem(f, "big")}
-      <div class="ds-title"><p class="eyebrow">${G_.en} · ${FA.name}</p><h3>${esc(d.name)}</h3><p class="muted">${G_.name} · ${G_.role} · ${G_.motto}</p>
-        <p class="ds-st"><span class="dt-st ${playable ? "ok" : "bad"}"><b>${n}</b>/${RULES.deckSize} · ${playable ? "출전 가능" : `저장 필요 — 덱 조정실에서 ${RULES.deckSize}장을 저장하세요`}</span><span class="ds-kinds">${kinds}</span>${dr ? '<span class="ds-draft">고치던 초안 있음</span>' : ""}</p></div>
-      <div class="dv-curve" title="레벨별 장수">${curve.map((k, i) => `<span><i style="height:${k / mx * 100}%"></i><em>${i + 1}</em></span>`).join("")}</div>
-    </div>
+    ${deckSumHTML(f)}
     ${altarHTML(f)}
   </div>`;
   document.body.appendChild(wrap);
@@ -752,74 +735,21 @@ function openDeckSheet(f) {
   const onKey = e => { if (!wrap.isConnected) { removeEventListener("keydown", onKey); return; } if (e.key === "Escape") close(); };
   addEventListener("keydown", onKey);
 }
-/* v3.7.3 대기실 덱 보기: 세로 크기를 덱 보관함 판과 같게 맞추고, 남는 높이만큼 카드를 키운다.
-   덱 보기 판의 아래 끝이 덱 보관함 판의 아래 끝에 닿도록 그 안에 들어가는 가장 큰 카드 폭을 고른 뒤, 판 높이를 덱 보관함 높이로 맞춘다.
-   기본 폭(--card-md 138px)보다 작게는 줄이지 않는다 — 덱 보기가 이미 더 길면 그대로. 두 단 이하(1180px 이하)에서는 쓰지 않는다. */
-/* v3.7.5 대기실 덱 보기 거르기: 종류(전체 · 유닛 · 마법 · 아이템)를 누르면 그 종류만, 그 아래 등급 칸(일반 · 고급 · 레어 …, 장수)을 누르면 그 등급만.
-   등급 칸은 지금 고른 종류 안에 있는 등급만, 등급 차례(GRADES rank)대로 보인다. 같은 등급을 다시 누르면 모든 등급으로.
-   카드는 지우지 않고 숨기기만 한다(.dv-off) — 카드 크기(fitLobbyCards)는 덱 전체 장수로 정한 그대로라 거를 때 카드가 커졌다 작아졌다 하지 않는다.
-   고른 종류는 덱을 바꿔도 남고, 새 덱에 그 종류나 등급이 없으면 '전체'로 돌아간다. */
-const DV_KINDS = [["all", "전체"], ["unit", "유닛"], ["spell", "마법"], ["item", "아이템"]];
-function applyDeckFilter(ids) {
-  const F = App.deckFilter = App.deckFilter || { type: "all", grade: "" };
-  const ofKind = id => F.type === "all" || kindOf(CARDS[id]) === F.type;
-  if (F.type !== "all" && !ids.some(ofKind)) { F.type = "all"; F.grade = ""; }
-  const inKind = ids.filter(ofKind);
-  const gN = {}; for (const id of inKind) { const g = gradeOf(id); gN[g] = (gN[g] || 0) + 1; }
-  if (F.grade && !gN[F.grade]) F.grade = "";
-  $$(".dv-k", $("#deck-view")).forEach(b => { const on = b.dataset.dk === F.type; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-  const kindName = (DV_KINDS.find(([k]) => k === F.type) || [])[1];
-  $("#dv-grades").innerHTML = `<span class="dv-gl">${F.type === "all" ? "등급" : kindName + " 등급"}</span>`
-    + `<button type="button" class="dv-g g-all${F.grade ? "" : " on"}" data-dg="" aria-pressed="${!F.grade}"><span>모든 등급</span><b>${inKind.length}</b></button>`
-    + GRADE_IDS.filter(g => gN[g]).map(g => { const G = GRADES[g], on = F.grade === g;
-      return `<button type="button" class="dv-g grade-${g}${on ? " on" : ""}" data-dg="${g}" style="--gr:${G.color}" aria-pressed="${on}" title="${G.name} (${G.en}) ${gN[g]}장만 보기"><span>${G.name}</span><b>${gN[g]}</b></button>`; }).join("");
-  const grid = $("#dv-cards");
-  grid.classList.toggle("dv-filtered", F.type !== "all" || !!F.grade);
-  for (const el of grid.children) { const id = el.dataset.card; el.classList.toggle("dv-off", !(ofKind(id) && (!F.grade || gradeOf(id) === F.grade))); }
-}
-const DV_MIN_W = 116, DV_FOLD_W = 210;   // DV_FOLD_W: 대기실 양옆을 접었을 때 카드 폭의 목표(열 수를 이 폭에 가깝게 고른다)
-function fitLobbyCards(count) {   // count: 덱 보기를 처음 그릴 때(카드 한 장만 넣고 잰다) 덱 장수 — 글 맞춤은 부른 쪽이 카드를 다 넣은 뒤에
-  /* v3.36 PC 대기실: 덱 보기 · 오른쪽 열의 높이 = 덱 보관함 높이(--lobby-h). 카드 40장이 그 칸에 다 들어가게 카드 폭을 고른다(줄이기도 한다) */
-  const grid = $("#dv-cards"), dv = $("#deck-view"), vault = $(".screen-lobby .decks"), lobby = $(".screen-lobby .lobby");
-  if (!grid || !dv || !vault || !lobby) return;
-  grid.style.removeProperty("--card-md"); grid.style.removeProperty("--dv-cols"); dv.style.removeProperty("min-height"); dv.classList.remove("dv-fit", "dv-scroll"); lobby.style.removeProperty("--lobby-h");
-  if (matchMedia("(max-width: 1180px)").matches) { if (!count && typeof fitBriefs === "function") fitBriefs(grid); return; }
+/* v3.36 PC 대기실: 덱 보기 · 오른쪽 열의 높이 = 덱 보관함 높이(--lobby-h). 2026-11-28 한쪽이라도 접었으면 창 아래 끝까지(아래 여백 24px).
+   2026-11-30 가운데에 카드 목록을 그리지 않아(덱 요약만) 카드 폭 맞춤 · 거르기는 뺐다 */
+function fitLobby() {
+  const dv = $("#deck-view"), vault = $(".screen-lobby .decks"), lobby = $(".screen-lobby .lobby");
+  if (!dv || !vault || !lobby) return;
+  dv.classList.remove("dv-fit"); lobby.style.removeProperty("--lobby-h");
+  if (matchMedia("(max-width: 1180px)").matches) return;
   const folded = lobby.classList.contains("fold-vault") || lobby.classList.contains("fold-side");
   let lh = vault.getBoundingClientRect().height;
-  /* 2026-11-28 한쪽이라도 접었으면: 덱 보기 높이 = 창 아래 끝까지(아래 여백 24px), 카드는 폭 기준으로 크게(DV_FOLD_W 안팎) 그리고 덱 보기 안에서 스크롤한다.
-     접지 않았을 때처럼 "덱 전부를 한 화면 높이에" 넣으면 칸을 넓혀도 줄 수가 그대로라 카드가 커지지 않았다(1920×1080에서 116px 그대로) */
   if (folded) lh = Math.max(innerHeight - lobby.getBoundingClientRect().top - (parseFloat(getComputedStyle(lobby).paddingTop) || 0) - 24, 480);
   lobby.style.setProperty("--lobby-h", Math.round(lh) + "px");
   dv.classList.add("dv-fit");
-  if (folded) {
-    const cs = getComputedStyle(grid), gx = parseFloat(cs.columnGap) || 0, W = grid.clientWidth;
-    if (W > 0) {
-      const cols = Math.max(3, Math.round((W + gx) / (DV_FOLD_W + gx)));
-      grid.style.setProperty("--dv-cols", cols);   // 열 수를 CSS에 고정(css/lobby.css .dv-scroll) — 소수점 반올림으로 한 열이 넘쳐 줄어드는 일이 없게
-      grid.style.setProperty("--card-md", Math.max(DV_MIN_W, Math.floor((W + gx) / cols - gx) - 1) + "px");
-      dv.classList.add("dv-scroll");
-    }
-    if (!count && typeof fitBriefs === "function") fitBriefs(grid);
-    return;
-  }
-  const first = grid.querySelector(":scope > :not(.dv-off)"); if (!first) return;   /* v3.7.5 거르기로 숨긴 카드는 크기가 0이라 보이는 첫 카드로 잰다 */
-  const r0 = first.getBoundingClientRect(), ratio = r0.height / r0.width;
-  const cs = getComputedStyle(grid), gx = parseFloat(cs.columnGap) || 0, gy = parseFloat(cs.rowGap) || 0;
-  const W = grid.clientWidth, H = grid.clientHeight, n = count || grid.children.length;   /* 거르기와 상관없이 40장 기준 — 거를 때 카드 크기가 바뀌지 않게 */
-  if (!(W > 0) || !(H > 0)) return;
-  let best = 60;
-  for (let w = 60; w <= 260; w++) {
-    const cols = Math.max(1, Math.floor((W + gx) / (w + gx))), rows = Math.ceil(n / cols);
-    if (rows * w * ratio + (rows - 1) * gy <= H) best = w;
-  }
-  /* 2026-11-15 카드가 너무 작아져 글이 안 읽혀서(1366×768에서 폭 85px · 능력 글 6px) 카드 폭은 DV_MIN_W 아래로 줄이지 않는다.
-     그 폭으로 다 들어가지 않으면 판 높이 맞추기를 풀고 덱 보기가 아래로 길어진다(화면을 스크롤해서 본다) */
-  if (best < DV_MIN_W) { best = DV_MIN_W; dv.classList.remove("dv-fit"); }   // 오른쪽 열은 덱 보관함 높이(--lobby-h) 그대로
-  grid.style.setProperty("--card-md", best + "px");
-  if (!count && typeof fitBriefs === "function") fitBriefs(grid);   // 글을 키운 대기실 카드에서 긴 마법 문구만 줄인다
 }
-addEventListener("resize", () => { clearTimeout(fitLobbyCards.t); fitLobbyCards.t = setTimeout(() => { if (App.screen === "lobby") fitLobbyCards(); }, 120); });
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (App.screen === "lobby") fitLobbyCards(); });
+addEventListener("resize", () => { clearTimeout(fitLobby.t); fitLobby.t = setTimeout(() => { if (App.screen === "lobby") fitLobby(); }, 120); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (App.screen === "lobby") fitLobby(); });
 function renderChat() {
   const box = $("#chat-log"); if (!box) return;
   const sys = `<div class="msg sys">◈ 대기실에 입장했습니다. 지금은 서버에 연결되어 있지 않아 메시지가 이 기기에만 남습니다.</div>`;

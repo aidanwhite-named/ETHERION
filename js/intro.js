@@ -1,7 +1,7 @@
 /* ETHERION — 한눈에 보기 (2026-11-28)
    튜토리얼을 열지 않는 사람을 위해, 첫 대전이 시작되기 직전에 한 번 저절로 뜨는 짧은 그림 안내(다섯 장면, 장면마다 6~8초).
    ① 카드를 에테르로(결정화) ② 에테르만큼의 레벨 ③ 이기는 법 ④ 소각 · 셔플 ⑤ 카드 부수기.
-   - 어디서: game.js startMatch(컴퓨터 · 연습 · 순례 · 원정 — 다시보기 · headless 제외) · online.js startOnline 앞. 본 뒤에는 etherion.pref.introSeen.
+   - 어디서: game.js startMatch(컴퓨터 · 연습 · 순례 · 원정 — 다시보기 · headless 제외) (온라인 대전 앞에는 띄우지 않는다 — 2026-11-30 사용자). 본 뒤에는 etherion.pref.introSeen.
      다시 보기는 튜토리얼 목록의 0장(js/manual.js Tutorial).
    - 장면 = 무대(640×330, 창 폭에 맞춰 줄임) + 자막 세 줄. 시간표(steps)대로 무대에 t1 · t2 … · 자막 c1 · c2 … 클래스를 붙이고, 움직임은 CSS 전환(css/intro.css).
    - 카드 그림은 지금 깃발의 실제 카드 그림(ART_INDEX). 숫자는 설명용으로 고정. */

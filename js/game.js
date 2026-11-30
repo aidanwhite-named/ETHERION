@@ -1412,6 +1412,7 @@ function bannerFor(phase) {
   /* AI 대전: 내 화면에는 내 단계만. 상대가 준비하는 동안은 "상대 차례"로만 보인다 */
   const pi = phase === "atkPrep" ? G.attacker : phase === "defPrep" ? 1 - G.attacker : -1;
   if (G.mode === "ai" && pi >= 0 && pi !== 0) return [phase === "atkPrep" ? `라운드 ${roundOf(G.turn)} · 상대 차례` : "상대 차례", `${G.players[pi].name}이(가) 준비하고 있습니다`, "foe"];
+  if (G.online && pi >= 0 && pi !== G.me) return null;   // 2026-11-30 온라인: 공격 준비 띠는 공격하는 사람만 · 방어 준비 띠는 방어하는 사람만(사용자)
   if (phase === "atkPrep") return [`라운드 ${roundOf(G.turn)} · 공격 준비`, `${A.name}${A.group ? " · " + GROUPS[A.group].name : ""}`, mine(A) && G.mode === "ai" ? "me" : G.mode === "ai" ? "foe" : "atk", "atk"];   // [3] 띠 그림(RITE_ICON)
   if (phase === "defPrep") return ["방어 준비", `${D.name}${D.group ? " · " + GROUPS[D.group].name : ""}`, mine(D) && G.mode === "ai" ? "me" : G.mode === "ai" ? "foe" : "def", "def"];
   if (phase === "combat") return ["전투", `${A.name} → ${D.name}`, "combat"];
@@ -4000,6 +4001,10 @@ function arenaArt(uid, kind, ms) {
   a.className = "arena-art " + (kind || "");
   a.style.setProperty("--el", elColor(el));
   a.innerHTML = art.outerHTML;
+  if (kind === "spell") {   // 2026-11-30 마법 발동 그림은 화면 가운데가 아니라 가운데 띠(단계 · 안내 글 줄)에서 떠오른다(사용자)
+    const mb = document.querySelector("#board .midbar"), r = mb && mb.getBoundingClientRect();
+    if (r && r.height) { a.style.left = (r.left + r.width / 2) + "px"; a.style.top = (r.top + r.height / 2) + "px"; }
+  }
   layer.appendChild(a); FX.arena = a;
   ms = Math.max(700, ms);
   const dir = kind === "counter" ? -1 : 1;

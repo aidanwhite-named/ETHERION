@@ -6,8 +6,6 @@
 @media (min-width: 1181px) {
   html:not(.appui) .screen-lobby .lobby { align-items: start; }
   html:not(.appui) .screen-lobby .deck-view.dv-fit { height: var(--lobby-h, auto); display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
-  html:not(.appui) .screen-lobby .deck-view.dv-fit .dv-cards { flex: 1 1 0; min-height: 0; overflow: hidden; align-content: center; }
-  html:not(.appui) .screen-lobby .deck-view.dv-fit .dv-cards.dv-filtered { align-content: start; }
 
   html:not(.appui) .screen-lobby .side-col { position: static; height: var(--lobby-h, auto); display: flex; flex-direction: column; gap: 14px; }
   html:not(.appui) .screen-lobby .side-col > .wheel-host { flex: none; }
@@ -75,8 +73,6 @@
   html:not(.appui) .screen-lobby .fold-vault .deck-tile .dt-mark { display: none; }
   html:not(.appui) .screen-lobby .fold-vault .deck-tile .dt-seal { margin: 6px 0 0; }
 
-  /* 접었을 때 덱 보기: 카드를 크게 그리고 덱 보기 안에서 스크롤 (js/screens.js fitLobbyCards → .dv-scroll) */
-  html:not(.appui) .screen-lobby .deck-view.dv-fit.dv-scroll .dv-cards { grid-template-columns: repeat(var(--dv-cols, 6), minmax(0, 1fr)); overflow-y: auto; scrollbar-gutter: stable; align-content: start; padding: 4px 0 8px; scrollbar-width: thin; scrollbar-color: rgba(217, 180, 106, .45) transparent; }
 
   /* 오른쪽 열: 접기 단추는 맨 위 오른쪽 끝 */
   html:not(.appui) .screen-lobby .lf-side { order: -2; align-self: flex-end; flex: none; }
@@ -90,3 +86,19 @@
   html:not(.appui) .screen-lobby .fold-side .side-altar .btn.rite small { display: none; }
   html:not(.appui) .screen-lobby .fold-side .side-altar .btn.rite .m-ico { width: 28px; height: 28px; margin: 0; }
 }
+
+/* 2026-11-30 PC 대기실 가운데 = 고른 덱의 요약(js/screens.js renderDeckView · deckSumHTML). 카드 목록은 덱 조정실에서(사용자) */
+html:not(.appui) .screen-lobby .deck-view .dv-sum { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 28px 12px 12px; text-align: center; }
+html:not(.appui) .screen-lobby .dv-sum .ds-head { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+html:not(.appui) .screen-lobby .dv-sum .ds-head > .emblem { width: 120px !important; height: 120px !important; }
+html:not(.appui) .screen-lobby .dv-sum .ds-title { display: grid; gap: 6px; justify-items: center; }
+html:not(.appui) .screen-lobby .dv-sum .ds-title .eyebrow { margin: 0; }
+html:not(.appui) .screen-lobby .dv-sum .ds-title h3 { margin: 0; font-size: 28px; line-height: 1.2; }
+html:not(.appui) .screen-lobby .dv-sum .ds-title .muted { margin: 0; font-size: 14px; }
+html:not(.appui) .screen-lobby .dv-sum .ds-st { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; margin: 4px 0 0; }
+html:not(.appui) .screen-lobby .dv-sum .ds-kinds { display: flex; gap: 4px 12px; color: var(--muted); }
+html:not(.appui) .screen-lobby .dv-sum .ds-kinds b { color: var(--ink); }
+html:not(.appui) .screen-lobby .dv-sum .ds-draft { color: var(--gold, #d9b46a); font-size: 13px; }
+html:not(.appui) .screen-lobby .dv-sum .dv-curve { height: 84px; }
+html:not(.appui) .screen-lobby .dv-sum .dv-curve span { width: 20px; }
+html:not(.appui) .screen-lobby .dv-sum-tip { margin: 0; font-size: 13px; color: var(--muted); }
