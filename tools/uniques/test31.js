@@ -108,13 +108,19 @@ T('영혼 강탈', `let s = mk("UN-A1-7"); let P = [side(0, [s]), side(1, ["B1-0
   ok((P[1].gain || []).length === 1 && !P[0].burn.includes(P[1].gain[0]), "영혼 강탈: 반격으로 쓰러뜨린 카드가 턴에 한 장 핸드로 " + JSON.stringify(P[1].gain) + " " + JSON.stringify(P[0].burn));
   next(P); s.t.h = 20; P[0].field = [mk("B1-04"), null, null, null, null]; fight(P, 0, 3);
   ok((P[1].gain || []).length === 2, "영혼 강탈: 다음 턴에 다시 " + JSON.stringify(P[1].gain));`);
-// 15 날개 그늘
-T('날개 그늘', `const w = mk("UN-A2"); const v = mk("A2-01"); const P = [side(0, ["A1-30"]), side(1, [v, w])]; P[1].light = 30; const X = fight(P, 0, 2);
-  ok(/날개 그늘/.test(logs(X)) && P[1].field.includes(v) && P[1].light < 30, "날개 그늘: 앞 유닛이 쓰러질 공격 피해를 새벽빛으로 줄임 " + P[1].light);`);
-T('날개 그늘 · 새벽빛 없음', `const w = mk("UN-A2"); const v = mk("B1-04"); v.t.h = 1; const P = [side(0, ["A1-30"]), side(1, [v, w])]; P[1].light = 0; const X = fight(P, 0, 2);
-  ok(!/날개 그늘/.test(logs(X)) && !P[1].field.includes(v), "날개 그늘: 새벽빛이 없으면 발동 안 함");`);
-T('날개 그늘 · 맨 앞이 날개면 안 지킴', `const w = mk("UN-A2"); w.t.h = 1; const P = [side(0, ["A1-30"]), side(1, [w, mk("B1-04")])]; P[1].light = 30; const X = fight(P, 0, 2);
-  ok(!/날개 그늘/.test(logs(X)) && P[1].light === 30, "날개 그늘: 제 뒤 유닛 · 자신은 지키지 않음");`);
+// 15 날개 그늘 (2026-12-01: 날개 방패 뒤 유닛을 겨눈 상대의 [사격] · [투척]을 막음, 턴에 두 번 — 전: 새벽빛으로 앞 유닛 피해 줄이기)
+T('날개 그늘 · 사격', `const w = mk("UN-A2"); const v = mk("B1-04"); v.t.h = 1; const f = mk("A2-01"); f.t.h = 30; const P = [side(0, ["EP-A3-1"]), side(1, [f, w, v])]; P[1].light = 30; const X = fight(P, 0, 2);
+  ok(/날개 그늘/.test(logs(X)) && v.t.alive && v.t.dmg === 0 && P[1].light >= 30, "날개 그늘: 뒤 유닛을 겨눈 사격을 막음(새벽빛은 그대로) " + P[1].light);`);
+T('날개 그늘 · 앞 유닛은 안 지킴', `const w = mk("UN-A2"); const v = mk("B1-04"); v.t.h = 1; const P = [side(0, ["EP-A3-1"]), side(1, [v, w])]; const X = fight(P, 0, 2);
+  ok(!/날개 그늘/.test(logs(X)) && !v.t.alive, "날개 그늘: 날개 방패 앞의 유닛을 겨눈 사격은 그대로");`);
+T('날개 그늘 · 투척', `const ti = Object.values(CARDS).find(x => x.type === "item" && x.item.throw && !x.item.every); const w = mk("UN-A2"); w.t.h = 40; const v = mk("B1-04"); v.t.h = 1;
+  const P = [side(0, [mk("A1-30", { item: { id: ti.id } })]), side(1, [w, v])]; const X = fight(P, 0, 2);
+  ok(/날개 그늘/.test(logs(X)) && v.t.alive && v.t.dmg === 0, "날개 그늘: 뒤 유닛을 겨눈 투척을 막음 (" + ti.id + ")");`);
+T('날개 그늘 · 턴에 두 번까지', `const w = mk("UN-A2"); const f = mk("A2-01"); f.t.h = 40; const v = mk("B1-04"); v.t.h = 1;
+  const P = [side(0, ["EP-A3-1", "EP-A3-1", "EP-A3-1"]), side(1, [f, w, v])]; const X = fight(P, 0, 2); const L = logs(X);
+  ok(L.split("[날개 그늘]").length - 1 === 2 && L.includes("(이번 턴 2/2)") && !v.t.alive, "날개 그늘: 셋째 사격은 맞음 " + L.split("[날개 그늘]").length - 1);
+  next(P); v.t.alive = true; v.t.dmg = 0; P[1].field = [f, w, v, null, null]; const X2 = fight(P, 0, 3);
+  ok(logs(X2).includes("(이번 턴 1/2)"), "날개 그늘: 다음 턴에 다시 두 번");`);
 // 16 새벽의 부활
 T('새벽의 부활', `const d = mk("UN-A2-7"); d.t.h = 1; const P = [side(0, ["A1-30"]), side(1, [d])]; const hi = CARDS["A2-01"].lv > CARDS["A2-21"].lv ? "A2-01" : "A2-21", lo = hi === "A2-01" ? "A2-21" : "A2-01"; P[1].burn = [hi, lo, "MB-01"]; P[1].fell = [hi, lo]; fight(P, 0, 2);
   ok(!!findId(P[1], hi) && !P[1].burn.includes(hi) && P[1].burn.includes(lo) && P[1].burn.includes("UN-A2-7") && !findId(P[1], "UN-A2-7"), "새벽의 부활: 쓰러지면 쓰러진 유닛 중 가장 높은 레벨이 되살아남 " + JSON.stringify(P[1].burn));`);

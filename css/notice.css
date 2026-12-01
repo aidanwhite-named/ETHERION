@@ -1,0 +1,53 @@
+/* ETHERION — 공지 (2026-12-01, js/lobbychat.js Notice)
+   대기실 채팅창 머리(.ntc-lobby)와 대전 화면의 예전 전투 기록 자리(.ntc-battle, #bnotice)에 같은 공지가 뜬다.
+   "공지" 금빛 꼬리표 + 글. 여러 개면 주사위처럼 위로 굴러 다음 공지(js가 transform · opacity로 굴림), 아래 점으로 몇 번째인지. 한 공지는 여러 줄일 수 있다 */
+.ntc { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px 12px; margin: 8px 0 10px; padding: 10px 14px;
+  border: 1px solid rgba(217, 180, 106, .55); border-radius: 4px;
+  background: linear-gradient(90deg, rgba(217, 180, 106, .17), rgba(217, 180, 106, .04) 70%), rgba(10, 11, 19, .6);
+  box-shadow: inset 0 0 0 1px rgba(6, 7, 12, .6); }
+.ntc.empty { display: none; }
+.ntc-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; border-radius: 3px; background: linear-gradient(180deg, #f3d68c, #c49a48); color: #1d1608;
+  font-weight: 800; font-size: 14px; line-height: 1.35; letter-spacing: .12em; white-space: nowrap; box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 2px 6px rgba(0, 0, 0, .45); }
+.ntc-tag i { width: 7px; height: 7px; flex: none; transform: rotate(45deg); background: #1d1608; font-size: 0; }
+.ntc-vp { position: relative; overflow: hidden; perspective: 700px; min-height: 1.55em; }
+.ntc-item { font-size: 15px; line-height: 1.55; color: var(--ink, #ece4d0); word-break: keep-all; overflow-wrap: anywhere; transform-origin: 50% 50%; backface-visibility: hidden; }
+.ntc-vp .ntc-item.out { position: absolute; left: 0; right: 0; top: 0; }
+.ntc-dots { grid-column: 2; display: flex; justify-content: flex-end; gap: 2px; margin: -4px -6px -6px 0; }
+.ntc-dots button { position: relative; width: 20px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ntc-dots button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; translate: -50% -50%; border-radius: 50%; border: 1px solid rgba(217, 180, 106, .8); }
+.ntc-dots button.on::after { background: var(--gold, #d9b46a); }
+
+/* 대기실: 채팅창 머리 아래 한 줄 띠 */
+.screen-lobby .ntc-lobby { margin: 6px 0 8px; }
+html:not(.appui) .screen-lobby .lobby-mid .ntc-item { font-size: 16px; }
+html.appui .screen-lobby .ntc-lobby { padding: 8px 10px; gap: 4px 8px; grid-template-columns: minmax(0, 1fr); }   /* 좁은 오른쪽 열: 꼬리표 위 · 글 아래 */
+html.appui .screen-lobby .ntc-lobby .ntc-tag { justify-self: start; font-size: 13px; }
+html.appui .screen-lobby .ntc-lobby .ntc-dots { grid-column: 1; }
+html.appui .screen-lobby .ntc-lobby .ntc-item { font-size: 14px; }
+
+/* 대전: 예전 전투 기록 자리. PC는 상대 핸드 오른쪽 ~ 상대 덱 왼쪽 틈(js/game.js placeLog — .docked, left · top · width), 그 밖은 상대 줄 위 가운데에 얇게 */
+#board .bnotice { position: absolute; z-index: 30; left: 50%; top: 4px; translate: -50% 0; width: min(560px, 70%); pointer-events: auto; }
+#board .bnotice.docked { translate: none; max-height: var(--ld-h); overflow: hidden; }
+#board .bnotice .ntc { margin: 0; background: linear-gradient(90deg, rgba(217, 180, 106, .16), rgba(217, 180, 106, .04) 70%), rgba(8, 9, 15, .92); box-shadow: 0 10px 26px rgba(0, 0, 0, .5); }
+#board .bnotice:not(.docked) .ntc { padding: 6px 10px; gap: 4px 8px; }
+#board .bnotice:not(.docked) .ntc-tag { font-size: 12px; padding: 2px 8px 2px 6px; }
+#board .bnotice:not(.docked) .ntc-item { font-size: 13px; line-height: 1.45; }
+#board .bnotice:not(.docked) .ntc-dots { display: none; }
+/* 틈이 없을 때(상대 핸드 위 가운데): 두 줄까지만 — 긴 공지는 줄여 보이고 다음 공지로 넘어간다 */
+#board .bnotice:not(.docked) .ntc-vp { height: auto !important; max-height: 2.95em; }
+#board .bnotice:not(.docked) .ntc-item { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+html.mobile #board .bnotice { width: min(420px, 62%); top: 2px; }
+
+/* 관리자 보관소 "공지" 탭 (js/screens.js bindNoticeAdmin) */
+.adm-notice { display: grid; gap: 12px; padding: 18px 20px; max-width: 980px; }
+.adm-notice .panel-title { margin: 0; }
+.an-list { display: grid; gap: 10px; }
+.an-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.an-no { padding-top: 9px; text-align: center; color: var(--gold); font-weight: 700; }
+.an-row textarea { width: 100%; min-height: 64px; resize: vertical; padding: 8px 10px; font: inherit; font-size: 15px; line-height: 1.5; color: var(--ink); background: rgba(6, 7, 12, .7); border: 1px solid var(--line-gold, rgba(217, 180, 106, .4)); border-radius: 3px; }
+.an-ops { display: flex; gap: 4px; padding-top: 4px; }
+.an-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.an-state.warn { color: #f0c27a; } .an-state.good { color: #8fd6a0; } .an-state.bad { color: #ff8f8f; }
+.an-pv-h { margin: 6px 0 0; font-size: 14px; color: var(--muted); letter-spacing: .08em; }
+.adm-notice .ntc-admin { margin: 0; }
+@media (max-width: 640px) { .an-row { grid-template-columns: minmax(0, 1fr); } .an-no { display: none; } }

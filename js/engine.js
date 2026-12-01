@@ -327,7 +327,6 @@ function recPush(X, fx, dur, sub) {
 function hurt(X, u, x, tag, nd) {   // nd: 방어를 무시한 피해([방어무시] 공격 · 반격) — [강철 사슬] 몫도 방어로 줄지 않는다
   if (!u.t.alive || x <= 0) return 0;
   if (X.castBy != null && X.P[1 - X.castBy].field.includes(u)) u.t.zap = true;   // 2026-11-22 [전도]: 이번 턴 상대 마법에 맞음(막혔어도)
-  if (X.atkHit === u) { x = uWings(X, u, x); if (x <= 0) return 0; }   // 2026-11-28 [날개 그늘]: 유닛 공격에 쓰러질 피해를 새벽빛으로 줄임
   { const cm = mrCalm(X, u); if (cm) { x -= cm; if (x <= 0) { fl(X, u.uid, "바다의 보호", "shield block"); return 0; } } }   // v3.68 [바다의 보호] 오라: 받는 피해 −1(맞붙음 · 마법 모두)
   if (u.t.shield) {   // 2026-12-01 사용자: [보호막]도 [보호막 코인] 앞면(v3.57.5)처럼 처음 받는 피해의 절반(올림)만 막는다(전: 통째). 남은 피해는 가호 · 사슬을 거쳐 그대로 들어간다
     const coin = u.t.shield === "half";
@@ -575,7 +574,7 @@ function snipeOne(X, u) {
     fl(X, tg.uid, "◎ " + C(tg).name, "aim");   // v3.9.11 겨눌 때 대상 이름을 카드 위에 띄운다 (맞고 부서져 칸이 당겨져도 무엇을 맞혔는지 보이게)
     step(X, { act: u.uid, tgt: tg.uid, sn: 1 }, i ? 300 : 380);   // sn: 화면이 [사격] 소리를 고르는 표시 (규칙과 무관). 둘째 발부터 조금 짧게
     lg(X, `${C(u).name}의 [사격 ${n}] → ${C(tg).name}`);
-    if (!uEyeDodge(X, D, tg)) { hurt(X, tg, n, "사격"); spMark(X, u, tg); }   // v3.31 [폭풍의 눈] · v3.81 [표식]
+    if (!uWingBlock(X, D, tg, "사격") && !uEyeDodge(X, D, tg)) { hurt(X, tg, n, "사격"); spMark(X, u, tg); }   // 2026-12-01 [날개 그늘] · v3.31 [폭풍의 눈] · v3.81 [표식]
     if (!tg.t.alive) tg.t.killer = u.uid;   // v3.65 [강탈]: 사격으로 쓰러뜨려도
     step(X, { act: u.uid, tgt: tg.uid, hit: true, sn: 1 }, i < ps.length - 1 ? PIECE_MS : 520);
   });
@@ -641,7 +640,8 @@ function attackOne(X, Au) {
   if (thr) {
     const td = hit(im.throw, thr.t.d);
     lg(X, `${ca.name}의 [투척 ${im.throw}] → ${C(thr).name}(방 ${thr.t.d}): 피해 ${td}`);
-    if (uEyeDodge(X, D, thr)) {}   // v3.31 [폭풍의 눈]
+    if (td > 0 && uWingBlock(X, D, thr, "투척")) {}   // 2026-12-01 [날개 그늘]
+    else if (uEyeDodge(X, D, thr)) {}   // v3.31 [폭풍의 눈]
     else if (td > 0) { hurt(X, thr, td, "투척"); if (!thr.t.alive) thr.t.killer = Au.uid; }
     else fl(X, thr.uid, "투척 막음", "miss");
   }
@@ -658,9 +658,7 @@ function attackOne(X, Au) {
   if (!Du.t.alive) lg(X, `${cd.name}이(가) 투척에 쓰러져 공격은 빗나갔다`, "sys");
   else {
     const hpBefore = hpLeft(Du);
-    X.atkHit = Du;   // [날개 그늘]: 유닛 공격으로 맞는 피해만
     got = dealt > 0 ? hurt(X, Du, dealt, undefined, !!ab.magic) :(fl(X, Du.uid, "0", "miss"), 0);
-    X.atkHit = null;
     if (blocked > 0 && got > 0) xfx.dg = 1;   // 2026-11-30 화면 연출용: 방어가 피해를 일부 막았다(다 막으면 막힘 연출이 따로 뜬다) → 맞는 모습에 막는 빛(js/impact.js guard)
     abLeech(X, Au, got, hpBefore);   // v3.65 [흡혈]: 맞붙어 준 피해의 절반(올림) · 2026-11-17 맞선 앞 유닛이 맞기 전 체력까지만(연쇄 · 꿰뚫기 몫은 세지 않음)
     // v3.9.6 [치명]: 코인 없이, 피해가 들어갔고(보호막 · 가호에 다 막히지 않음) 상대가 살아 있으면 남은 체력을 1로.
@@ -1366,22 +1364,22 @@ function uSpawn(X, p, id, after, keep, why, src) {   // src "burn": 소각장에
   step(X, src === "burn" ? { conjure: u.uid, pyre: p.idx } : { conjure: u.uid }, src === "burn" ? 800 : 650);
   return u;
 }
-/* [날개 그늘] (2026-11-28 사용자): 바로 앞의 내 유닛 u가 상대 유닛의 공격으로 쓰러질 단일 피해를 받으면(턴에 한 번),
-   그 피해만큼 새벽빛을 써서 피해를 줄인다(새벽빛이 모자라면 있는 만큼). 줄인 뒤의 피해를 돌려준다 */
-function uWings(X, u, x) {
-  if (u.t.endure) return x;
-  const xh = u.t.shield ? x - Math.ceil(x / 2) : x;   // 보호막 · 보호막 코인(절반)을 거친 피해
-  const left = hpLeft(u) - (u.t.ward && !u.t.wardUsed ? Math.max(0, xh - u.t.ward) : xh);
-  if (left > 0) return x;
-  const p = uSideOf(X, u); if (!p || !(p.light > 0)) return x;
-  const L = liveUnits(p), w = L[L.indexOf(u) + 1];
-  if (!w || abilOf(w).u !== "wings" || uK(w).wingT === X.turn) return x;
-  uK(w).wingT = X.turn;
-  const r = Math.min(p.light, x);
-  p.light -= r;
-  fl(X, u.uid, "날개 그늘 −" + r, "shield block");
-  lg(X, `[날개 그늘] ${C(w).name}이(가) 새벽빛 ${r}을 써 ${C(u).name}이(가) 받는 피해를 ${r} 줄인다 (새벽빛 ${p.light})`, "good");
-  return x - r;
+/* [날개 그늘] (2026-12-01 사용자, 전: 앞 유닛이 쓰러질 공격 피해를 새벽빛으로 줄임 — 새벽빛이 늘 20 넘게 쌓여 매 턴 통째로 막았다):
+   이 유닛이 살아 있는 동안 이 유닛 뒤(전장 순서로 더 뒤)의 내 유닛을 겨눈 상대의 [사격] · [투척]을 막는다(피해 0) — 턴에 두 번까지(keep.wingT · wingN).
+   맞붙은 공격 · 마법 · 이 유닛 자신과 앞의 유닛은 상관없다. snipeOne · attackOne의 투척이 피해를 주기 직전에 부른다. 막았으면 true */
+const WING_MAX = 2;
+function uWingBlock(X, D, tg, tag) {
+  if (!tg || !tg.t.alive) return false;
+  const L = liveUnits(D), at = L.indexOf(tg);
+  const w = L.find((f, i) => i < at && abilOf(f).u === "wings");
+  if (!w) return false;
+  const k = uK(w);
+  if (k.wingT !== X.turn) { k.wingT = X.turn; k.wingN = 0; }
+  if (k.wingN >= WING_MAX) return false;
+  k.wingN++;
+  fl(X, tg.uid, "날개 그늘", "shield block");
+  lg(X, `[날개 그늘] ${C(w).name}이(가) ${C(tg).name}을(를) 겨눈 [${tag}]을(를) 막았다 (이번 턴 ${k.wingN}/${WING_MAX})`, "good");
+  return true;
 }
 /* [강철 사슬]: 바로 앞의 내 유닛이 받는 단일 피해의 절반(올림)을 사슬 유닛이 나눠 받는다. 짝에게 준 몫을 뺀 피해를 돌려준다.
    2026-11-28(사용자): 사슬 유닛 몫은 제 방어만큼 줄어든다(막은 만큼 사라짐). 마법 · 방어를 무시하는 피해는 줄지 않고 그대로 체력이 닳는다.

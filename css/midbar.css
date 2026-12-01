@@ -1,0 +1,66 @@
+/* ETHERION — 가운데 띠(#board .midbar) · 전장 파친코 글자 (2026-12-01, 사용자)
+   - 띠의 "공격 준비" · "방어 준비" 글과 안내 글은 뺐다(js/game.js phaseText mine · actionBarHTML). 대신 라운드 숫자를 크게.
+   - 1080p 창 이하(높이 1100px 이하)에서는 띠가 컸다(94px — 준비 완료 · 설정칸 80px). 창 높이를 따라 낮춘다.
+   - 전장 파친코(js/minigames.js Slot)의 글자가 낮은 해상도에서 9~10px이었다 → 키우고, 긴 안내는 두 줄까지.
+   폰 · 앱식 배치(html.appui)는 css/mobile.css 그대로 */
+
+/* ---------- 라운드 ---------- */
+.midbar.v7 .ph-round { gap: 8px; }
+.midbar.v7 .ph-round .rd-lbl { font-size: 11.5px; letter-spacing: .24em; }
+.midbar.v7 .ph-round b { font-size: 34px; line-height: 1; letter-spacing: 0; text-shadow: 0 0 14px rgba(246, 226, 168, .35); }
+.midbar.v7 .ph-round .rd-steps i { width: 9px; height: 9px; }
+.midbar.v7 .actionbar:empty { display: none; }
+html.appui .midbar.v7 .ph-round b { font-size: 26px; }
+html.mobile .midbar.v7 .ph-round b { font-size: 24px; }
+
+/* ---------- 낮은 화면(PC 예전 배치): 띠 높이 ---------- */
+@media (min-width: 761px) and (max-height: 1100px) {
+  html:not(.appui) .midbar.v7 { min-height: 0; padding-block: 3px; }
+  html:not(.appui) .midbar.v7 .toolbar { height: 62px; padding: 0 5px; }
+  html:not(.appui) .midbar.v7 .tb-btn { height: 52px; min-width: 48px; padding: 0 8px; font-size: 18px; gap: 7px; }
+  html:not(.appui) .midbar.v7 .tb-btn .ui-ico, html:not(.appui) .midbar.v7 .tb-btn > svg { width: 28px; height: 28px; }
+  html:not(.appui) .midbar.v7 .tb-speed .ui-ico { width: 24px; height: 24px; }
+  html:not(.appui) .midbar.v7 .tb-sep { height: 30px; margin: 0 3px; }
+  html:not(.appui) .midbar.v7 .ready-btn { height: 62px; font-size: 18px; }
+  html:not(.appui) .midbar.v7 .ready-btn .rd-ico { width: 27px; height: 27px; }
+  html:not(.appui) .midbar.v7 .ready-btn.rd-wait { font-size: 15px; }
+  html:not(.appui) .midbar.v7 .ph-round b { font-size: 30px; }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  html:not(.appui) .midbar.v7 .toolbar { height: 50px; padding: 0 4px; }
+  html:not(.appui) .midbar.v7 .tb-btn { height: 42px; min-width: 40px; padding: 0 6px; font-size: 16px; }
+  html:not(.appui) .midbar.v7 .tb-btn .ui-ico, html:not(.appui) .midbar.v7 .tb-btn > svg { width: 24px; height: 24px; }
+  html:not(.appui) .midbar.v7 .tb-speed .ui-ico { width: 20px; height: 20px; }
+  html:not(.appui) .midbar.v7 .tb-sep { height: 24px; }
+  html:not(.appui) .midbar.v7 .ready-btn { height: 50px; font-size: 16px; }
+  html:not(.appui) .midbar.v7 .ready-btn .rd-ico { width: 23px; height: 23px; }
+  html:not(.appui) .midbar.v7 .rd-wrap .turn-clock { height: 34px; }
+  html:not(.appui) .midbar.v7 .ph-round b { font-size: 27px; }
+}
+
+/* ---------- 전장 파친코 글자 ---------- */
+@media (min-width: 761px) {
+  .arc-stack { font-size: max(13px, calc(var(--cw) * .08)); }
+  .sm-msg { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; word-break: keep-all; font-size: .95em; }
+  .arc-stack .pach-btn { font-size: .9em; height: 2.1em; }
+  .seed-msg { font-size: .88em; }
+}
+
+/* ---------- 상대 명판의 수치(핸드 · 새벽빛)를 내 것과 같은 크기로 (사용자 — 상대 수치가 작아 안 보였다) ---------- */
+@media (min-width: 761px) {
+  html:not(.mobile) #board .pv-top .ps .ui-ico { width: 17px; height: 17px; }
+  html:not(.mobile) #board .pv-top .ps b { font-size: clamp(19px, calc(var(--cw) * .14), 26px); }
+  html:not(.mobile) #board .pv-top .ps span { font-size: 12px; letter-spacing: .06em; }
+  html:not(.mobile) #board .lay-swap .pv-top .ps .ui-ico { width: 20px; height: 20px; }
+  html:not(.mobile) #board .lay-swap .pv-top .ps b { font-size: clamp(20px, calc(var(--cw) * .17), 32px); }
+  html:not(.mobile) #board .lay-swap .pv-top .ps span { font-size: 13px; }
+  html:not(.mobile) #board .pv-top .pstats .ps { padding-inline: 6px; }
+}
+/* 폰: 상대 명판은 좁아 이름표를 빼고 숫자 · 그림만 내 것만큼 크게 */
+html.mobile #board .pv-top .ps span { display: none; }   /* 내 명판(css/mobile.css)과 같게 이름표는 빼고 */
+html.mobile #board .pv-top .ps b { font-size: 21px; }
+html.mobile #board .pv-top .ps .ui-ico { width: 14px; height: 14px; }
+html.mobile #board .pv-top .pstats .ps { padding-inline: 3px; column-gap: 3px; }
+html.mobile #board .pv-top .pstats { flex: none; padding-left: 6px; }
+@media (min-width: 761px) {
+}

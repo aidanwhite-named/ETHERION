@@ -114,9 +114,6 @@ const Intro = (() => {
     fit();
     const st = sc.querySelector(".it-stage");
     S.steps.forEach(([ms, cls, fn]) => timers.push(setTimeout(() => { if (cls) cls.split(" ").forEach(c => sc.classList.add(c)); if (fn) fn(st); }, ms)));
-    const bar = wrap.querySelector(".it-prog em");
-    bar.style.transition = "none"; bar.style.width = "0"; void bar.offsetWidth;
-    bar.style.transition = `width ${S.dur}ms linear`; bar.style.width = "100%";
     if (!last) timers.push(setTimeout(() => show(idx + 1), S.dur + 900));
     wrap.querySelector('[data-i="prev"]').disabled = !idx;
     const nx = wrap.querySelector('[data-i="next"]');
@@ -144,7 +141,7 @@ const Intro = (() => {
       <header class="it-head"><p class="hx-eyebrow">HOW TO PLAY · 1분 만에 알기</p>
         <h2><span class="it-no">1</span><span class="it-title"></span></h2>
         <button type="button" class="it-skip" data-i="skip">${cb ? "건너뛰고 시작" : "닫기"} ›</button></header>
-      <div class="it-prog"><em></em></div>
+      <!-- 2026-12-01 장면 시간이 차오르는 막대(.it-prog)는 뺐다(사용자) — 장면은 그대로 저절로 넘어가고, 점 · 다음 단추로 옮긴다 -->
       <div class="it-scene"></div>
       <footer class="it-foot"><div class="it-dots">${SCENES.map((s, k) => `<button type="button" class="it-dot" data-g="${k}" title="${s.t}" aria-label="${k + 1}. ${s.t}"></button>`).join("")}</div>
         <div class="it-btns"><button type="button" class="btn sm" data-i="again" title="이 장면 다시">↻</button><button type="button" class="btn sm" data-i="prev">이전</button><button type="button" class="btn sm" data-i="next">다음</button></div></footer>

@@ -393,7 +393,7 @@ const Kailan = (() => {
   /* ---------- 세계관 (세계 탭) ---------- */
   function chip(gid) {
     const G = GROUPS[gid];
-    return `<button type="button" class="kl-chip" data-go="${GROUP_CITY[gid]}" style="--gc:${G.color}">${typeof glyphSVG === "function" ? glyphSVG(G.glyph) : ""}${h(G.name)}</button>`;
+    return `<button type="button" class="kl-chip" data-go="${GROUP_CITY[gid]}" style="--gc:${G.color}">${typeof groupFlagPic === "function" ? groupFlagPic(gid) : typeof glyphSVG === "function" ? glyphSVG(G.glyph) : ""}${h(G.name)}</button>`;
   }
   function dragonRow(id) {
     const f = PI[id];
@@ -490,7 +490,7 @@ const Kailan = (() => {
     let grp = "";
     if (f.g && typeof GROUPS !== "undefined") {
       const G = GROUPS[f.g];
-      grp = `<div class="kl-group" style="--gc:${G.color}">${typeof glyphSVG === "function" ? glyphSVG(G.glyph) : ""}<div><b>${h(G.name)}</b><span>${h(G.en)} · ${h(G.role)}${typeof ELEMENTS !== "undefined" ? " · " + h(ELEMENTS[G.el].name) : ""}</span><span><em>“${h(G.motto)}”</em></span><span>${h(G.blurb)}</span></div></div>`;
+      grp = `<div class="kl-group" style="--gc:${G.color}">${typeof groupFlagPic === "function" ? groupFlagPic(f.g) : typeof glyphSVG === "function" ? glyphSVG(G.glyph) : ""}<div><b>${h(G.name)}</b><span>${h(G.en)} · ${h(G.role)}${typeof ELEMENTS !== "undefined" ? " · " + h(ELEMENTS[G.el].name) : ""}</span><span><em>“${h(G.motto)}”</em></span><span>${h(G.blurb)}</span></div></div>`;
     }
     let fac = "";
     if (f.fac) fac = `<div class="kl-chips">${FACTIONS[f.fac].groups.map(chip).join("")}</div>`;

@@ -9,8 +9,7 @@
 .it-head .it-no { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font: 700 15px Cinzel, serif; color: #2a1d06; background: radial-gradient(circle at 35% 30%, #fff3c9, #d6aa52 55%, #7d5a1c); }
 .it-skip { background: none; border: 1px solid var(--line-gold); color: var(--ink-2); border-radius: 3px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 .it-skip:hover { color: var(--gold-hi); border-color: var(--gold); }
-.it-prog { height: 3px; margin: 10px 0 8px; background: var(--line); border-radius: 2px; overflow: hidden; }
-.it-prog em { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold-deep), var(--gold-hi)); }
+.it-scene { margin-top: 12px; }   /* 2026-12-01 시간 막대(.it-prog)를 빼고 그 자리 틈만 남김 */
 
 .it-view { position: relative; width: 100%; max-width: 640px; margin: 0 auto; overflow: hidden; border-radius: 4px; background: radial-gradient(ellipse at 50% 30%, #1a1630, #0b0d17 70%); border: 1px solid var(--line); }
 .it-stage { position: absolute; left: 0; top: 0; width: 640px; height: 330px; transform: scale(var(--k, 1)); transform-origin: 0 0; }

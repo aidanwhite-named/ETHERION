@@ -322,7 +322,7 @@ function makeRooms({ R, log, limited, hit, hashPw, checkPw, relay, match }) {
   /* 계정을 지우거나 로그인이 모두 끊기면 방에서도 뺀다 */
   function forget(uid) { leaveAll(uid); gone.delete(uid); }
 
-  return { handle, sweep, forget, count: () => rooms.size, ROOM };
+  return { handle, sweep, forget, count: () => rooms.size, peek: uid => roomOf(uid), ROOM };   // peek: 그 사람이 든 방(날것, 읽기만) — 서버 봇(server/bots)이 쓴다
 }
 
 module.exports = { makeRooms, ROOM, ROOM_LIMITS };

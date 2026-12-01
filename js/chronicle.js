@@ -24,7 +24,7 @@ const Chronicle = (() => {
   const flag = (gid, org) => {
     const G = typeof GROUPS !== "undefined" ? GROUPS[gid] : null;
     if (!G) return "";
-    return `<li class="cr-flag" style="--gc:${G.color}">${typeof glyphSVG === "function" ? glyphSVG(G.glyph) : ""}<div><b>${h(G.name)}</b><small>${org}</small><p>“${h(G.motto)}”</p></div></li>`;
+    return `<li class="cr-flag" style="--gc:${G.color}">${typeof groupFlagPic === "function" ? groupFlagPic(gid) : typeof glyphSVG === "function" ? glyphSVG(G.glyph) : ""}<div><b>${h(G.name)}</b><small>${org}</small><p>“${h(G.motto)}”</p></div></li>`;
   };
   const faction = (fk, how, land, text, flags) => {
     const F = typeof FACTIONS !== "undefined" ? FACTIONS[fk] : { name: fk, en: "", motto: "" };

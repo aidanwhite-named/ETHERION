@@ -119,6 +119,14 @@ h1, h2, h3, h4 { text-wrap: balance; margin: 0; font-weight: 700; }
 #portal { position: fixed; inset: 0; z-index: 1000; cursor: pointer; }
 #portal canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #portal .pt-veil { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+/* 2026-12-01 그림 입장 (js/portal.js artEnter): 타이틀 그림 복사본 → 빈 원 → 카일란 지도 → 린데어 환석의 금빛 고리 */
+#portal.pt-art { background: transparent; overflow: hidden; contain: strict; }
+#portal .pa-title, #portal .pa-map { position: absolute; background: center / 100% 100% no-repeat; opacity: 0; will-change: transform, opacity; }
+#portal .pa-title { opacity: 1; }
+#portal .pa-ring { position: absolute; left: 50%; top: 50%; width: min(22vmin, 180px); aspect-ratio: 1; opacity: 0; pointer-events: none; }
+#portal .pa-ring > i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--gold-hi, #f6e2a8); box-shadow: 0 0 18px rgba(246, 206, 120, .55), inset 0 0 14px rgba(246, 206, 120, .35); }
+#portal .pa-ring > i:nth-child(2) { inset: 18%; border-width: 1.5px; opacity: .8; }
+#portal .pa-ring > i:nth-child(3) { inset: 36%; border-width: 1px; opacity: .65; background: radial-gradient(circle, rgba(255, 244, 214, .55), transparent 70%); }
 
 /* ---------- 입장 ---------- */
 .screen-login { display: grid; place-items: center; padding-block: 40px; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
@@ -1576,6 +1584,7 @@ html:not(.appui) .screen-editor.ed-flow .editor .ed-deck { position: sticky; top
 .guide { position: fixed; z-index: 95; width: min(340px, calc(100vw - 24px)); padding: 12px 14px 10px; border-radius: 10px; border: 1px solid var(--gold); background: linear-gradient(180deg, rgba(26, 24, 18, .98), rgba(14, 13, 10, .98)); box-shadow: 0 16px 40px rgba(0, 0, 0, .7), 0 0 30px rgba(217, 180, 106, .18); color: var(--ink); animation: guideIn .3s ease-out; }
 @keyframes guideIn { from { opacity: 0; transform: translateY(6px); } }
 .gd-eyebrow { margin: 0 0 6px; font-family: var(--caps); font-size: 10px; letter-spacing: .2em; color: var(--gold); }
+.guide.gd-tip .gd-eyebrow { color: var(--ether, #8fdcff); }   /* 2026-12-01 처음 안내(그 상황이 처음 올 때 한 번, js/game.js GUIDE_TIPS) */
 .gd-text { margin: 0 0 10px; font-size: 13.5px; line-height: 1.6; word-break: keep-all; }
 .gd-text b { color: var(--gold-hi); }
 .gd-btns { display: flex; justify-content: flex-end; gap: 6px; }
@@ -1785,6 +1794,11 @@ body.is-dragging .hand-me .hand-slot .hand-card { transition: transform .2s ease
 /* 2026-11-29 한 유닛이 여러 유닛과 맞붙을 때 이미 코인을 정한 방어 쪽은 창이 없다 — 공격 쪽 창 하나만 가운데에 (js/game.js coinClash .cs-solo) */
 .coinstage.cs-solo { grid-template-columns: minmax(0, 1fr); width: min(490px, 96vw); }
 .coinstage.cs-solo > .cs-mid, .coinstage.cs-solo > .cs-side.cs-d { display: none; }
+/* 2026-12-01 코인 창 닫기(×): 창만 감추고 판은 그대로 흐른다 (js/game.js coinClash closeStage) */
+.cs-close { position: absolute; top: -13px; right: -13px; z-index: 3; width: max(32px, calc(32px / var(--csz, 1))); height: max(32px, calc(32px / var(--csz, 1))); display: grid; place-items: center; padding: 0 0 2px; border-radius: 50%; cursor: pointer;
+  font: 400 22px/1 var(--body, serif); color: var(--gold-hi); background: radial-gradient(circle at 40% 35%, #2a2438, #0c0b14 75%); border: 1px solid var(--line-gold); box-shadow: 0 4px 14px rgba(0, 0, 0, .7); transition: color .15s, border-color .15s, transform .15s; }
+.cs-close:hover, .cs-close:focus-visible { color: #fff; border-color: var(--gold-hi); transform: scale(1.08); }
+.coinstage.cs-hidden { opacity: 0 !important; visibility: hidden; pointer-events: none; transition: opacity .18s ease-out, visibility 0s .18s; }
 .cs-side { position: relative; align-content: start; gap: 10px; padding: 16px 18px 22px; border-radius: 16px; overflow: hidden;
   background: linear-gradient(180deg, rgba(14, 14, 24, .96), rgba(8, 8, 14, .96)); border: 1px solid var(--line-gold);
   box-shadow: 0 30px 80px rgba(0, 0, 0, .8), inset 0 0 0 1px rgba(255, 255, 255, .04); }

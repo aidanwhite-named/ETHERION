@@ -105,7 +105,7 @@ const Arcade = {
 const Slot = {
   el: null, reels: [], spinning: false, raf: 0, H: 30, symbols: [],
   build() {
-    this.symbols = GROUP_IDS.map(g => ({ key: g, kind: "group", color: GROUPS[g].color, svg: glyphSVG(GROUPS[g].glyph) }))
+    this.symbols = GROUP_IDS.map(g => ({ key: g, kind: "group", color: GROUPS[g].color, svg: groupFlagPic(g) }))   // 2026-12-01 깃발 = 일러스트 문장(img/ui/emblem, 사용자). 그림이 없는 깃발만 예전 코드 문양
       .concat(Object.keys(FACTIONS).map(f => ({ key: f, kind: "faction", color: FACTIONS[f].color, svg: factionCrestSVG(f) })));
     const el = document.createElement("div");
     el.className = "slot-m";

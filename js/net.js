@@ -285,7 +285,7 @@ const Net = {
       startMatch = function (cfg) {
         try {
           const u = Store.user(), mode = cfg && !cfg.headless ? (cfg.pil ? "pil" : cfg.exp ? "exp" : cfg.online || cfg.mode === "online" ? "online" : cfg.mode === "ai" ? "ai" : null) : null;
-          if (u && mode && srvRewards()) {
+          if (u && mode && srvRewards() && !cfg.resume) {   // 2026-12-01 이어하기(js/resume.js)는 처음 받은 판 번호 · 시드를 그대로 쓴다
             const stage = cfg.pil && typeof Pilgrim !== "undefined" && Pilgrim.get() ? Pilgrim.get().stage : 0;
             const mySide = mode === "online" && cfg.me === 1 ? cfg.p1 : cfg.p0;   // v3.44 온라인 도전자는 p1이 내 덱
             const r = Store.matchStart(u, { mode, group: (mySide && mySide.group) || App.lobbyGroup, stage, trial: !!cfg.trial });   // v3.48 trial: 친구 초대 체험 덱

@@ -203,6 +203,17 @@ const MENU_ART = { src: "img/ui/menu/menu_bg.jpg?v=2", m: "img/ui/menu/menu_bg_m
    받은 원본은 Gemini 2752×1536(워터마크를 지운 것 tools/art/out/raw/ui/title/title_art_1128.png) — 양옆 11px씩 잘라 16:9로 맞추고 PC 판은 1.4배 키웠다. 예전 폰 전용 그림 title_art_v2.jpg(로고가 아래)는 쓰지 않는다.
    tall = 세로 화면에서 그림을 가로폭의 k배로 키우고 로고를 화면 높이 ly 자리에 둔다(css/title-art.css 와 같은 값을 --tk · --tly 로 넘긴다) */
 const TITLE_ART = document.documentElement.classList.contains("mobile") ? { src: "img/title/title_art_m.jpg?v=1128b", w: 1920, h: 1080, focus: [.5, .52], tall: { k: 2.05, ly: .45 } } : { src: "img/title/title_art.jpg?v=1128b", w: 3840, h: 2160, focus: [.5, .52], tall: { k: 2.05, ly: .45 } };
+/* 2026-12-01 그림 입장(js/portal.js artEnter): 타이틀 그림이 화면에 놓인 자리(css/title-art.css와 같은 셈)와 맨 위 "빈 원"(아르케) 자리, 내려앉을 지도.
+   빈 원 = 3840×2160 그림의 (1925, 159) · 안쪽 반지름 135px. 린데어 환석 = 지도 좌표 (712, 700) / 1200×900 (js/kailan.js p_linde) */
+const ENTRY_MAP = document.documentElement.classList.contains("mobile") ? { src: "img/ui/map/kailan_base_m.jpg", size: [1600, 1200] } : { src: "img/ui/map/kailan_base.jpg", size: [2000, 1500] };
+function entryArt() {
+  const A = TITLE_ART; if (!A) return null;
+  const W = innerWidth, H = innerHeight, ar = A.w / A.h;
+  let rect;
+  if (W < H) { const w = A.tall.k * W, h = w / ar; rect = { x: W / 2 - w * A.focus[0], y: A.tall.ly * H - h * A.focus[1], w, h }; }
+  else { const k = Math.max(W / A.w, H / A.h); rect = { x: (W - A.w * k) / 2, y: (H - A.h * k) / 2, w: A.w * k, h: A.h * k }; }
+  return { title: new URL(A.src, location.href).href, rect, door: [1925 / 3840, 159 / 2160, 135 / 3840], map: new URL(ENTRY_MAP.src, location.href).href, mapSize: ENTRY_MAP.size, land: [712 / 1200, 700 / 900] };
+}
 function showTitle() {
   App.screen = "title"; Bg.set("title");
   if (TITLE_ART && typeof Titans !== "undefined") Titans.mode(0);   /* 그림이 덮으므로 3D 세 존재는 쉬게 한다 */
@@ -226,8 +237,8 @@ function showTitle() {
   /* 누르면 이세계 입장 연출(js/portal.js): 고리가 깨어나고 가운데 문으로 들어간다 */
   const go = () => {
     if (App.screen !== "title") return;
-    /* v3.9.7 브라우저가 소리를 막아 둔 채 처음 누르면: 그 누름으로 타이틀 음악만 켜고 타이틀에 머문다(js/bgm.js unlockedAt) */
-    if (typeof BGM !== "undefined" && performance.now() - (BGM.unlockedAt || 0) < 700) return;
+    /* 2026-12-01 예전(v3.9.7)에는 브라우저가 소리를 막아 둔 채 처음 누르면 그 누름으로 음악만 켜고 타이틀에 머물렀다 —
+       처음 연 창에서 Begin이 "아무 반응 없음"으로 보였다(사용자). 이제 첫 누름에 바로 들어간다(소리 잠금은 같은 누름에 풀린다) */
     App.screen = "leaving";
     const ring = $("#title .t-ring").getBoundingClientRect();
     let at = { x: ring.left + ring.width / 2, y: ring.top + ring.height / 2 };
@@ -238,7 +249,7 @@ function showTitle() {
     }
     $("#title").classList.add("awaken");
     const next = () => { Store.ensureOpen(); Store.user() ? showLobby() : showLogin(); };
-    if (typeof Portal !== "undefined") Portal.enter(next, at);
+    if (typeof Portal !== "undefined") Portal.enter(next, at, entryArt());
     else setTimeout(next, 900);
   };
   if (typeof LOGO !== "undefined" && LOGO.tilt) LOGO.tilt($("#title .t-title"));
@@ -252,6 +263,8 @@ function showTitle() {
   });
   /* 입장은 Begin 단추(또는 Enter 키)로만 — 빈 곳을 누르면 들어가던 것은 뺐다(창을 처음 누를 때 바로 들어가 버림) */
   App.titleGo = go;
+  /* 그림 입장에 쓸 지도를 미리 받아 둔다(누른 뒤 1.7초에 나온다) */
+  if (TITLE_ART) setTimeout(() => { const im = new Image(); im.decoding = "async"; im.src = ENTRY_MAP.src; App.entryMapImg = im; }, 1500);
 }
 document.addEventListener("keydown", e => {
   if (App.screen === "title" && App.titleGo && e.key === "Enter" && !e.repeat) { e.preventDefault(); App.titleGo(); }
@@ -259,12 +272,14 @@ document.addEventListener("keydown", e => {
 
 /* ---------- 입장 (로그인 / 등록) ---------- */
 function factionEmblem(f) {
-  const g = { brass: "golem", verdant: "elder", arcane: "radiant" }[f];
-  return `<span class="emblem fac-${f}">${glyphSVG(g)}</span>`;
+  return `<span class="emblem pic fac-${f}"><img src="img/ui/emblem/faction_${f}.png" alt="" decoding="async" draggable="false"></span>`;   // 2026-12-01 진영 문장 그림(예전: 코드 문양)
 }
 /* 단체 문장: 단체 색 원 안에 단체 그림 */
 function groupEmblem(g, cls) {
   const G = GROUPS[g];
+  /* 2026-12-01 깃발 문장 = 일러스트(img/ui/emblem, 사용자 — 예전: 단체 색 원 안의 코드 문양). 그림이 없는 깃발만 예전 문양 */
+  const src = flagPicSrc(g);
+  if (src) return `<span class="emblem pic gem-${g} fac-${G.faction}${cls ? " " + cls : ""}" style="--gc:${G.color}"><img src="${src}" alt="" decoding="async" draggable="false"></span>`;
   return `<span class="emblem gem-${g} fac-${G.faction}${cls ? " " + cls : ""}" style="--gc:${G.color}">${glyphSVG(G.glyph)}</span>`;
 }
 /* 단체 고르기 칸: 진영별로 세 단체씩 */
@@ -620,7 +635,7 @@ function showLobby() {
           const n = d ? countMap(d.cards) : 0;
           const playable = own && Store.deckPlayable(u, g);
           return `<button class="deck-tile rq fac-${F.id}${g === f ? " on" : ""}${own ? "" : " locked"}${playable ? " dt-ready" : ""}" data-g="${g}" style="--gc:${G.color}" ${own ? "" : 'aria-disabled="true"'}>
-            <i class="rq-plate" aria-hidden="true"></i><span class="dt-mark" aria-hidden="true">${glyphSVG(G.glyph)}</span>
+            <i class="rq-plate" aria-hidden="true"></i><span class="dt-mark" aria-hidden="true">${groupFlagPic(g)}</span>
             ${deckSealHTML(g)}
             <span class="dt-body"><b>${own ? esc(d.name) : G.name}</b><span class="en">${G.name} · ${G.role}</span>
             <span class="dt-state">${own ? `${vaultGaugeHTML(n, playable)}<span class="dt-st ${playable ? "ok" : "bad"}"><b>${n}</b>/${RULES.deckSize} · ${playable ? "출전 가능" : "저장 필요"}</span>` : `<span class="dt-st lock">${LOCK_MINI} 보유하지 않은 덱</span>`}</span></span>
@@ -628,14 +643,16 @@ function showLobby() {
         }).join("")}</div>`).join("")}
         <p class="note">${u.admin ? "관리자는 9개 단체의 덱과 모든 카드를 가지고 있습니다." : u.guest ? "필멸자로 들어왔습니다. 9개 단체의 덱과 모든 카드를 쓸 수 있습니다. 내 깃발과 카드를 모으려면 나가서 '새 모험가'로 등록하세요." : "등록할 때 고른 깃발(최대 3개)의 덱만 쓸 수 있습니다. 순례 · 컴퓨터와 대전에서 카드를 얻고, 상점에서 사고팔 수도 있습니다."}</p>
       </nav>
-      <main class="deck-view" id="deck-view"></main>
-      <aside class="side-col">
-      <button type="button" class="lf-tog lf-side" data-fold="side" title="채팅 · 출정의 단 접기 · 펴기" aria-label="채팅 · 출정의 단 접기 · 펴기"><i aria-hidden="true"></i></button>
-      <aside class="chat" aria-label="대기실 채팅">
-        <div class="chat-head"><h3 class="panel-title">대기실 채팅</h3><span class="net off" title="서버 미연결: 메시지는 이 기기에만 저장됩니다">● 오프라인</span></div>
+      <main class="deck-view lobby-mid" id="deck-view">
+      <aside class="chat lobby-chat" aria-label="대기실 채팅">
+        <div class="chat-head"><h3 class="panel-title">대기실 채팅</h3><span class="net off" id="chat-net"></span></div>
+        ${typeof Notice !== "undefined" ? Notice.html("ntc-lobby") : ""}
         <div class="chat-log" id="chat-log"></div>
-        <form class="chat-form" id="chat-form"><input id="chat-in" maxlength="300" placeholder="메시지 입력…" autocomplete="off" aria-label="채팅 메시지"><button class="btn sm primary" type="submit">보내기</button></form>
+        <form class="chat-form" id="chat-form"><input id="chat-in" maxlength="200" placeholder="메시지 입력…" autocomplete="off" aria-label="채팅 메시지"><button class="btn sm primary" type="submit">보내기</button></form>
       </aside>
+      </main>
+      <aside class="side-col">
+      <button type="button" class="lf-tog lf-side" data-fold="side" title="출정의 단 접기 · 펴기" aria-label="출정의 단 접기 · 펴기"><i aria-hidden="true"></i></button>
       <div class="side-altar" id="side-altar"></div>
       </aside>
     </div>
@@ -654,18 +671,28 @@ function showLobby() {
   /* 2026-11-30 덱은 누르면 고르고, 두 번 누르면 그 덱의 덱 조정실로(사용자). 폰 · 앱식 배치는 한 번 누르면 출정 창이 떠서 그대로 */
   $$(".deck-tile", root).forEach(b => b.addEventListener("dblclick", () => { if (!b.classList.contains("locked") && !lobbyCompact()) showEditor(b.dataset.g); }));
   renderDeckView();
-  renderChat();
-  $("#chat-form").addEventListener("submit", e => {
-    e.preventDefault(); const v = $("#chat-in").value.trim(); if (!v) return;
-    ChatNet.send(v); $("#chat-in").value = "";
+  renderChat.drawn = false; renderChat();
+  if (typeof Notice !== "undefined") Notice.mount($(".ntc-lobby", root));
+  if (typeof LobbyChat !== "undefined") LobbyChat.start();
+  $("#chat-form").addEventListener("submit", async e => {
+    e.preventDefault(); const inp = $("#chat-in"), v = inp.value.trim(); if (!v || inp.dataset.busy) return;
+    inp.dataset.busy = "1";
+    const ok = typeof LobbyChat !== "undefined" ? await LobbyChat.send(v) : (ChatNet.send(v), true);
+    delete inp.dataset.busy;
+    if (ok) inp.value = "";
   });
 }
-/* 2026-11-30 PC 대기실 가운데 = 고른 덱의 요약(문장 · 이름 · 장수 · 종류 · 레벨 곡선). 카드 목록은 덱 조정실에서 본다(사용자) */
+/* 2026-12-01 PC 대기실 가운데 = 대기실 채팅 + 공지(사용자 — 예전 덱 요약은 덩그러니 비어 보였다). 덱 요약은 폰 출정 창(openDeckSheet)에만.
+   폰 · 앱식 배치(가운데 칸이 없음)는 채팅을 오른쪽 열 출정의 단 아래로 옮긴다(placeLobbyChat) */
+function placeLobbyChat() {
+  const chat = $(".screen-lobby .lobby-chat"), mid = $("#deck-view"), side = $(".screen-lobby .side-col"); if (!chat || !mid || !side) return;
+  const want = lobbyCompact() ? side : mid;
+  if (chat.parentElement !== want) { want.appendChild(chat); const el = $(".ntc-lobby", chat); if (el && typeof Notice !== "undefined") Notice.fitVp(el); }
+}
 function renderDeckView() {
-  if (lobbyCompact()) { $("#deck-view").innerHTML = ""; return; }   /* v3.32.2 폰 · 앱: 덱 보기 · 출정의 단은 깃발을 누르면 뜨는 출정 창에 */
+  placeLobbyChat();
+  if (lobbyCompact()) return;   /* v3.32.2 폰 · 앱: 출정의 단은 깃발을 누르면 뜨는 출정 창에 */
   const f = App.lobbyGroup;
-  $("#deck-view").innerHTML = `<div class="dv-sum fac-${GROUPS[f].faction}" style="--gc:${GROUPS[f].color}">${deckSumHTML(f)}
-    <p class="dv-sum-tip">카드는 덱 조정실에서 봅니다 — 왼쪽 덱을 두 번 누르거나 덱 조정실 단추</p></div>`;
   const side = $("#side-altar");   /* v3.36 출정의 단은 오른쪽 열 아래 2 × 2 */
   if (side) { side.innerHTML = altarHTML(f, true); bindAltar(side, f); }
   fitLobby();
@@ -740,6 +767,7 @@ function openDeckSheet(f) {
 function fitLobby() {
   const dv = $("#deck-view"), vault = $(".screen-lobby .decks"), lobby = $(".screen-lobby .lobby");
   if (!dv || !vault || !lobby) return;
+  placeLobbyChat();
   dv.classList.remove("dv-fit"); lobby.style.removeProperty("--lobby-h");
   if (matchMedia("(max-width: 1180px)").matches) return;
   const folded = lobby.classList.contains("fold-vault") || lobby.classList.contains("fold-side");
@@ -752,11 +780,20 @@ addEventListener("resize", () => { clearTimeout(fitLobby.t); fitLobby.t = setTim
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (App.screen === "lobby") fitLobby(); });
 function renderChat() {
   const box = $("#chat-log"); if (!box) return;
-  const sys = `<div class="msg sys">◈ 대기실에 입장했습니다. 지금은 서버에 연결되어 있지 않아 메시지가 이 기기에만 남습니다.</div>`;
-  box.innerHTML = sys + ChatNet.history().slice(-80).map(m => `<div class="msg${m.from === Store.data.session ? " mine" : ""}"><span class="who" data-i18n-skip>${m.admin ? '<i class="crown">♛</i>' : ""}${esc(m.from)}</span><span class="txt" data-i18n-skip>${esc(m.text)}</span><time>${fmtTime(m.at)}</time></div>`).join("");
-  box.scrollTop = box.scrollHeight;
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;   // 위로 올려 읽는 중이면 그 자리에 둔다
+  box.innerHTML = typeof LobbyChat !== "undefined" ? LobbyChat.linesHTML() : "";
+  if (atEnd || !renderChat.drawn) box.scrollTop = box.scrollHeight;
+  renderChat.drawn = true;
+  const net = $("#chat-net");
+  if (net) {
+    const on = typeof LobbyChat !== "undefined" && LobbyChat.on(), bad = on && LobbyChat.fails > 1;
+    net.className = "net " + (on && !bad ? "on" : "off");
+    net.textContent = !on ? "● 오프라인" : bad ? "● 연결 중…" : I18N.t("● {0}명", Math.max(1, LobbyChat.online));
+    net.title = !on ? "서버 미연결: 메시지는 이 기기에만 저장됩니다" : "지금 대기실에 있는 모험가";
+  }
 }
 ChatNet.onMessage(m => { if (App.screen === "lobby") renderChat(); const u = Store.user(); if (m && u && m.from !== u.id && typeof FEEL !== "undefined") FEEL.play("chat", .6); });
+if (typeof LobbyChat !== "undefined") LobbyChat.onChange(() => { if (App.screen === "lobby") renderChat(); });
 
 /* ---------- 대전 시작 ---------- */
 async function startVsAI(f, opts) {   // opts.practice = 튜토리얼 ③ 연습 대전 (v3.24.3, 결정화 손짓은 이 판에서만) · opts.trial = v3.48 친구 초대 체험 덱
@@ -1259,6 +1296,16 @@ function showAdmin(tab) {
       ${sec("마법", `${sp.length}장 · 마법 카드 시뮬레이터 v0.3 잣대`, sp)}
       ${sec("아이템", `${cs.filter(c => c.type === "item").length}장 · 아이템 카드 시뮬레이터 잣대`, cs.filter(c => c.type === "item"))}
     </section>`;
+  } else if (tab === "notice") {
+    /* 2026-12-01 공지 쓰기 · 고치기(사용자): 대기실 채팅창 머리 · 대전의 예전 전투 기록 자리에 뜬다. 저장은 서버 데이터(server/lobby.js db.notices) */
+    const on = typeof LobbyChat !== "undefined" && LobbyChat.on();
+    body = `<div class="users adm-notice">
+      <h3 class="panel-title">공지 <small>대기실 채팅창 위 · 대전 화면에 뜹니다 · 여러 개면 돌아가며 · 한 공지에 여러 줄(4줄 · 300자까지) · 8개까지</small></h3>
+      ${on ? `<div class="an-list" id="an-list"></div>
+      <div class="an-btns"><button type="button" class="btn sm" id="an-add">+ 공지 더하기</button><button type="button" class="btn sm primary" id="an-save">저장</button><span class="an-state muted small" id="an-state"></span></div>
+      <h4 class="an-pv-h">미리 보기</h4>${typeof Notice !== "undefined" ? Notice.html("ntc-admin") : ""}`
+      : `<p class="empty">공지는 서버(ETHERION 서버)로 연 게임에서 씁니다. 지금은 서버에 연결되어 있지 않습니다.</p>`}
+    </div>`;
   } else {
     body = `<div class="users">${users.length ? `<table class="utable"><thead><tr><th>모험가</th><th>시작 단체</th>${GROUP_IDS.map(g => `<th>${GROUPS[g].name}</th>`).join("")}<th>보유 카드</th><th>레벨</th><th>전적</th><th></th></tr></thead><tbody>
         ${users.map(x => `<tr><td><b>${esc(x.id)}</b></td><td>${GROUPS[x.group] ? GROUPS[x.group].name : "-"}</td>
@@ -1268,17 +1315,18 @@ function showAdmin(tab) {
         </tbody></table>` : '<p class="empty">아직 등록된 모험가가 없습니다. 로그아웃한 뒤 "새 모험가"로 등록하면 여기에 나타납니다.</p>'}
         <p class="note">${typeof Net !== "undefined" && Net.on ? "서버에 등록된 모든 모험가입니다. 지급 · 회수는 서버에 바로 반영됩니다." : "이 목록은 이 브라우저에 저장된 계정입니다. 서버(ETHERION 서버.bat)로 열면 서버의 전체 계정을 관리합니다."}</p></div>`;
   }
-  const tabs = GROUP_IDS.map(g => [g, `${GROUPS[g].name} (${cardsOfGroup(g).length})`, GROUPS[g].faction]).concat([["users", `모험가 관리 (${users.length})`, ""]]);
+  const tabs = GROUP_IDS.map(g => [g, `${GROUPS[g].name} (${cardsOfGroup(g).length})`, GROUPS[g].faction]).concat([["users", `모험가 관리 (${users.length})`, ""], ["notice", "공지", ""]]);
   $("#app").innerHTML = `<section class="screen screen-admin">
     ${headerHTML("관리자 보관소")}
     <div class="admin">
       <div class="tabs">${tabs.map(([k, l, fa]) => `<button class="tab ${tab === k ? "on" : ""}${fa ? " fac-" + fa : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
-      ${tab === "users" ? body : `<div class="vault">${body}</div>`}
+      ${tab === "users" || tab === "notice" ? body : `<div class="vault">${body}</div>`}
     </div>
   </section>`;
   const root = $(".screen-admin");
   bindHeader(root);
   $$(".tab", root).forEach(b => b.addEventListener("click", () => showAdmin(b.dataset.tab)));
+  if (tab === "notice") { bindNoticeAdmin(root); return; }
   if (tab !== "users") {
     bindPreview(root);
     root.addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if (b) showEditor(b.dataset.edit); });
@@ -1293,6 +1341,52 @@ function showAdmin(tab) {
   }
 }
 
+/* 관리자 보관소 "공지" 탭: 공지마다 글 상자 하나(줄바꿈 = 공지 안의 줄), 빼기 · 차례 바꾸기, 저장하면 서버에 */
+async function bindNoticeAdmin(root) {
+  const listEl = $("#an-list", root); if (!listEl) return;
+  const st = $("#an-state", root), pv = $(".ntc-admin", root);
+  let rows = [];
+  const say = (t, cls) => { st.textContent = t; st.className = "an-state small " + (cls || "muted"); };
+  /* 미리 보기는 저장 전 글로 굴린다(다른 화면의 공지는 저장해야 바뀐다) */
+  const preview = () => {
+    if (!pv) return;
+    const txt = rows.map(r => r.trim()).filter(Boolean);
+    pv._ntcI = Math.min(pv._ntcI || 0, Math.max(0, txt.length - 1));
+    Notice.mount(pv, txt.map((text, i) => ({ id: "pv" + i, text })));
+  };
+  const paint = () => {
+    listEl.innerHTML = rows.map((t, i) => `<div class="an-row"><span class="an-no">${i + 1}</span><textarea rows="2" maxlength="300" data-i="${i}" aria-label="공지 ${i + 1}" data-i18n-skip>${esc(t)}</textarea>
+      <span class="an-ops"><button type="button" class="btn xs" data-up="${i}" ${i ? "" : "disabled"} aria-label="위로">▲</button><button type="button" class="btn xs" data-dn="${i}" ${i < rows.length - 1 ? "" : "disabled"} aria-label="아래로">▼</button><button type="button" class="btn xs" data-del="${i}">빼기</button></span></div>`).join("")
+      || '<p class="muted small">공지가 없습니다. "+ 공지 더하기"를 누르세요.</p>';
+    $("#an-add", root).disabled = rows.length >= 8;
+    preview();
+  };
+  say("불러오는 중…");
+  await LobbyChat.fetchNotices();
+  rows = Notice.list.map(x => x.text);
+  say(rows.length ? `저장된 공지 ${rows.length}개` : "저장된 공지가 없습니다.");
+  paint();
+  listEl.addEventListener("input", e => { const t = e.target.closest("textarea[data-i]"); if (!t) return; rows[+t.dataset.i] = t.value; say("저장하지 않은 변경이 있습니다.", "warn"); clearTimeout(listEl._pv); listEl._pv = setTimeout(preview, 250); });
+  listEl.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const sw = (i, j) => { [rows[i], rows[j]] = [rows[j], rows[i]]; };
+    if (b.dataset.del != null) rows.splice(+b.dataset.del, 1);
+    else if (b.dataset.up != null) sw(+b.dataset.up, +b.dataset.up - 1);
+    else if (b.dataset.dn != null) sw(+b.dataset.dn, +b.dataset.dn + 1);
+    else return;
+    say("저장하지 않은 변경이 있습니다.", "warn"); paint();
+  });
+  $("#an-add", root).addEventListener("click", () => { if (rows.length >= 8) return; rows.push(""); paint(); const ts = $$("textarea", listEl); if (ts.length) ts[ts.length - 1].focus(); });
+  $("#an-save", root).addEventListener("click", async () => {
+    const b = $("#an-save", root); b.disabled = true; say("저장하는 중…");
+    const r = await LobbyChat.saveNotices(rows.map(t => t.trim()).filter(Boolean));
+    b.disabled = false;
+    if (!r || !r.ok) { say((r && r.msg) || "저장하지 못했습니다.", "bad"); return; }
+    rows = Notice.list.map(x => x.text); paint();
+    say(`저장했습니다 · 공지 ${rows.length}개`, "good"); toast("공지를 저장했습니다.", "good");
+  });
+}
+
 /* ---------- 시작 ---------- */
 function boot() {
   Store.load();
@@ -1304,6 +1398,9 @@ function boot() {
   ChatNet.connect();
   /* v3.0 상점과 덱 조정실을 다른 탭에 띄워도 같은 저장소를 쓴다: 한쪽에서 사거나 고치면 다른 쪽이 바로 다시 그린다 */
   addEventListener("storage", e => { if (e.key !== STORE_KEY) return; Store.load(); if (typeof App.refresh === "function") App.refresh(); });
+  /* 2026-12-01 뒤로가기 · 새로 고침으로 떠났다 돌아오면 하던 판으로(js/resume.js): 컴퓨터 판은 바로, 온라인은 서버에 내 방이 있으면 방으로 */
+  if (typeof Resume !== "undefined" && Resume.boot()) return;
   showTitle();
+  if (typeof Resume !== "undefined") Resume.online();
 }
 document.addEventListener("DOMContentLoaded", boot);

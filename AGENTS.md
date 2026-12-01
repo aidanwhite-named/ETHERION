@@ -2,6 +2,9 @@
 
 브라우저 카드 대전 게임 ETHERION의 폴더다. 설명은 `README.md`, 버전 기록은 `docs/CHANGELOG.md`.
 
+## 깃발 그림 = 일러스트 (2026-12-01, 사용자)
+- 깃발(단체) 문장은 **일러스트만** — `img/ui/emblem/<깃발>.png`(문장) · `faction_<진영>.png`(진영) · `img/ui/banner/<깃발>.png`(명판 천). 화면에 깃발을 그릴 때는 `groupEmblem(g)`(span.emblem.pic) · `groupFlagPic(g)`(svg 틀에 그림, `js/view.js`) · `flagArt(k, g)`(`js/game.js` `FLAG_ART`)를 쓰고 `glyphSVG(GROUPS[g].glyph)`를 깃발 자리에 새로 쓰지 않는다(그림이 없는 깃발의 대체로만). 카드 그림이 없을 때의 카드 문양은 깃발이 아니라 그대로.
+
 ## 그림 작업 전에 반드시 읽을 것
 지도, 카드, 게임 화면(UI), 아이콘, 카드 일러스트를 만들거나 고치기 전에
 **`docs/STYLE_GUIDE.md`** 를 읽고 그 규칙을 따른다.
@@ -25,6 +28,7 @@
 ## 그 밖에
 - **시작 에테르 0 · 첫 턴부터 결정화 · 턴 46초(2026-11-22, 사용자 결정)**: `RULES.essence` 0(예전 위대한 정수 1) · `RULES.maxCrystals` 13(에테르 최대 13 그대로) · `mkPlayer`의 `crysBank` 1(첫 턴부터 1장). 에테르 곡선은 예전과 같고(1턴 1 · 2턴 2 …) 카드 1장을 더 바칠 뿐이다. 준비 단계 시간은 `TURN_LIMIT_MS` 46000(game.js 한 곳). 결정화 안내는 game.js `etherHTML`의 `nudge`(결정 `CRYS_NUDGE` 4개 미만이거나 에테르 0인데 그 턴에 결정화하지 않았으면 구슬 반짝임 `.nudge` + 두 줄 명판, css/crys-hint.css) · `CrysHint`(유령 카드, 어느 판에서든 결정화 3번까지) · `finishPrep`의 빈손 확인 창 · `canPlay`의 "결정화하면 에테르 +1" 꼬리 · `Guide`(`CRYS_GUIDE_TEXT`). 시험 `node tools/firstturn/test.js`.
 - **시작 핸드 20초(2026-11-29, 사용자 — 처음 40초)**: `js/game.js` `MULL_LIMIT_MS`(`mulliganUI` · `mullClockStart`) — 0이 되면 고른 것과 상관없이 "그대로 시작". 화면에만 있는 제한이라 판 규칙 · 기록은 그대로. 온라인(서버가 판을 가짐)은 서버도 `server/match.js` `MATCH.mullMs`(40초, 사람마다 처음 물은 때부터)로 끊는다 — 기기 시간을 바꾸면 서버 값도 여유(첫 패 돌리기 · 망)를 두고 함께 본다. 시험 `node tools/match/test.js`.
+- **브라우저 뒤로가기 · 이어하기(2026-12-01, `js/resume.js`)**: 뒤로가기는 페이지를 떠나지 않고 게임 안의 뒤로(`BackNav.pop` — 창 닫기 → 대전 중 나가기 확인 → `App.back` → 대기실은 두 번 눌러 떠남). 컴퓨터 판은 시드 + `G.vlog`를 `localStorage etherion.resume`에 두고 다시 열면 그 기록을 속도 0으로 다시 둬 이어 간다(`G.ffwd`) — 그래서 컴퓨터 판의 결과를 바꾸는 것은 서버 검산과 같이 시드 · 기록만으로 되살아나야 한다(`replay_check`가 "같음"이면 된다). 온라인은 서버의 내 방으로 돌아가 판에 다시 붙는다. 시험 `node tools/resume/test.js [--phone]`.
 - **`:has()`를 body · html · 화면 칸처럼 큰 것에 걸지 않는다 · `:has()` 뒤에 `> :not(…)` · `*` 같은 꼬리를 달지 않는다(2026-11-25)**: 이 둘이 겹쳐 전장에서 글자 하나 · 효과 요소 하나만 바뀌어도 문서 전체(1,250개)의 스타일을 다시 계산했다 — 폰에서 턴마다 멈칫하던 까닭(3턴에 스타일 계산 12초 → 고친 뒤 3초). 화면 상태는 JS가 `<html>`에 클래스로(`snd-off` — js/bgm.js), 카드 상태는 HTML을 만들 때 클래스로(`.c-boxin.bx-eq` — js/view.js) 붙인다. 새 `:has()`를 쓰면 CHANGELOG "폰 멈칫거림 원인 제거"의 방법(글자 하나 바꾸고 다시 계산되는 요소 수 보기)으로 확인한다.
 - **전장은 바뀐 조각만 갈아 끼운다 (2026-11-27, `js/game.js` `PATCH` · `render()`)**: `render()`는 HTML을 예전처럼 통째로 만들지만 화면에는 바뀐 조각(뼈대 `PATCH.SKEL`의 자식 — 카드 · 명판 · 에테르 · 소각장 · 덱 · 단추 묶음)만 넣는다. 속 HTML이 같고 그 뒤 아무도 손대지 않은 조각은 요소가 그대로 남는다. 지킬 것: ① `render()` 밖에서 전장 요소를 고치는 코드는 그대로 써도 된다(MutationObserver가 보고 다음에 새것으로 바꾼다) — 단 **JS 프로퍼티(`el._x = …`)는 MutationObserver에 보이지 않으니** 전장 요소에 얹는 상태는 클래스 · 속성 · HTML로 둔다. ② 다시 그릴 때마다 되풀이하는 자리 맞춤 · 글 맞춤을 `render()`에 더하면 `PATCH.drop()` **앞**에 둔다(뒤에 두면 조각을 손댄 것으로 쳐 매번 새로 만든다). ③ 같은 HTML이 잇달아 와도 다시 돌아야 하는 한 번짜리 CSS 애니메이션 클래스를 카드에 새로 만들면 `PATCH.FXCLS`에 넣는다(지금 acting · targeted · countering · revealing · aura-hit · aura-src · dying · hit). ④ 조각을 담는 새 틀(줄 · 칸)을 만들면 `PATCH.SKEL`에 넣는다 — 안 넣으면 그 틀이 통째로 한 조각이 된다(느려질 뿐 틀리지는 않다). ⑤ **조각 꼬리표(2026-11-30)**: `render()`가 큰 조각의 HTML을 `PATCH.cut(열쇠, html)`로 감싸면, 문자열이 지난번과 같고 손대지 않은 조각은 읽지도(파싱) 견주지도 않는다. 전장에 큰 조각을 새로 만들면 `render()` 안에서 감싼다 — 요소 하나 · 뼈대의 바로 아래 자식 · 열쇠는 `keyOf`와 같게(`"u"+uid` · `"#"+id`) 또는 겹치지 않는 `"k:이름"`. 어기면 그 판은 꼬리표 없이 그린다(`PATCH.cutBad`, 콘솔 경고 — 느려질 뿐 틀리지는 않다). 조각 HTML 함수는 `render()` 밖에서도 불리니 꼬리표는 `render()`가 켠 동안(`cutOn`)에만 붙는다. ⑥ **미리 그려 두기(`WARM`, 2026-11-30)**: 카드가 전장 · 소각장에 처음 나올 때의 스타일 · 글꼴 값을 준비 단계의 쉬는 틈에 미리 치른다(화면 밖에 넣었다 빼기만, 판 상태는 그대로). 카드가 놓이는 새 자리(틀 · 크기가 다른 곳)를 만들면 `WARM.plan` · `one`에 그 모습을 더한다. 끄기 `etherion.pref.patch = false`(전체) · `etherion.pref.warm = false`(미리 그리기). 확인 방법은 CHANGELOG "전장 다시 그리기" · "다시 그리기 고정 값 줄이기".
 - **전장의 줄 · 칸에 `container-type`(크기 기준 상자)을 걸고 `cqw` · `cqh`를 쓰는 대신 `js/game.js` `syncBoxVars`가 잰 px 변수를 쓴다(2026-11-28)**: 크기 기준 상자는 속이 조금만 바뀌어도 배치 도중에 그 안의 스타일을 다시 계산한다 — 핸드 줄 · 에테르 제단 · 소각장이 그랬을 때 다시 그리기 한 번의 배치가 60~120ms였다. 지금은 `#board`의 `--hand-w`(핸드 줄 폭) · `--alt-bw/bh/tw/th`(제단, CSS에서 `--aw` · `--ah` → 고리 지름 `--rw`) · `--burn-bw/tw`(소각장 → `--bw`). 고리 안의 크기는 `calc(var(--rw) * .22)`처럼 쓴다. 전장에 폭을 따라가야 하는 새 상자를 만들면 `syncBoxVars`에 한 줄 더하고, 그 상자의 크기가 속과 상관없이 정해지게 한다(`contain: size` · `inline-size`). 카드(`.card.fm` · `.c-box`)만 크기 기준 상자로 남는다. 확인 방법은 CHANGELOG "빠르게: 대기실 열기 · 대전 다시 그리기".
@@ -214,6 +218,16 @@
 - 방 단추 · 칸에 `data-trial` 속성을 쓰지 않는다(체험 덱 띠 `js/deckcode.js`가 문서 전체에서 잡는다 — 깃발 고르기는 `data-tr`). 상태 클래스는 `is-*` · `s-*`로 쓴다(`ready` · `play` 같은 흔한 이름은 전장 CSS와 겹친다).
 - 그림 자리(로비 배경 · 대기실 배경 · 빈 자리)는 `css/rooms.css` 맨 위 `--rm-art-*`, 프롬프트는 `tools/art/prompts/online_lobby.md`. 지금은 CSS 대체.
 - 시험: `node tools/rooms/test.js`(서버 API 58개) · `node tools/rooms/e2e.js [스크린샷 폴더]`(headless Chrome 창 둘로 방 만들기 → 입장 → 채팅 → 준비 → 한 판 → 전적 → 내보내기 · 나가기, PC · 폰 스크린샷. 임시 서버 · 임시 데이터). e2e는 기본이 서버 중계(진짜 게임과 같은 길), `--local` = 시험용 통로(BroadcastChannel), `--peerjs` = PeerJS. 윈도는 `CHROME` 환경 변수 또는 기본 설치 경로.
+
+## 대기실 채팅 · 공지 (2026-12-01, 사용자)
+- PC 대기실 가운데 = 대기실 채팅(예전 덱 요약 자리), 폰 · 앱식 배치는 오른쪽 열(`js/screens.js` `placeLobbyChat`). 서버 모드면 대기실에 있는 사람끼리(`server/lobby.js` — `POST /api/lobby`, long-poll · 메모리에만), 서버 없이 연 게임은 예전처럼 이 기기에만(`ChatNet`). 기기 쪽 `js/lobbychat.js` `LobbyChat`.
+- **공지** = 관리자가 쓴 글(`db.notices`, 관리자 보관소 "공지" 탭 `bindNoticeAdmin`). 대기실 채팅창 머리와 대전 화면의 예전 전투 기록 자리(`#bnotice`, 전투 기록 서랍은 뺐다 — 판 기록은 `G.log` · 개발용 로그는 결과 창 단추)에 같은 `Notice`가 돈다. 공지 · 채팅 글은 `esc()`로만 넣는다(관리자 글도 HTML로 읽지 않음). 설명 `docs/SERVER.md` 5.55.
+- 대전의 공지 상자는 `PATCH.OPAQUE`(arc-host 클래스)라 render가 속을 건드리지 않는다 — 속은 `Notice`가 굴린다.
+
+## 서버 봇 (2026-12-01, 사용자)
+- 온라인 대전에 사람처럼 방을 여는 봇(`server/bots/` — `index.js` 운영 · `brain.js` 생각 일꾼 · `plan.js` 수 바꾸기 · `names.js` 닉네임 · 방 제목). 설명 `docs/SERVER.md` 5.6. 켜기 `config.json` `"bots": 0~5`(1분마다 다시 읽음) 또는 `--bots N`.
+- **봇이 봇인 걸 드러내지 않는다(사용자)**: 봇 표시는 `db.bots.ids`에만. 기기에 가는 것(방 `view` · 판 `mView` · 스냅샷 · 전적)에 봇 칸을 넣지 않는다. 닉네임 · 제목에 규칙(번호 · 같은 꼬리말 · 같은 길이)을 만들지 않는다.
+- 봇은 사람과 같은 요청(`ROOMS.handle` · `MATCHES.handle`)만 쓰고 "내가 볼 판"만 본다 — 판 규칙 · 숨은 정보 규칙을 바꾸면 봇도 그대로 따른다. 사람이 둘 수 있는 새 행동을 만들면 `brain.js`의 기록(감싼 act 목록)과 `plan.js` `resolveAct`도 본다. 실력은 `node tools/bots/strength.js`.
 
 ## 다국어 — 한국어 · English · 日本語 · 简体中文 (2026-11-27, 사용자)
 - **게임만** 옮긴다. 소설 · 연대기(`js/chronicle.js`) · 카일란(`js/kailan.js`) · 순례 대사 · 순례기(`js/pilgrimtext.js`, `.pg-say` 등)는 한국어로만 — `js/i18n.js` `SKIP_CLASS` · `data-i18n-skip` 속성. 채팅 · 이름 같은 사람 글에도 `data-i18n-skip`.

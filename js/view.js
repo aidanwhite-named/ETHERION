@@ -35,6 +35,14 @@ const RUNE_RING = '<circle cx="32" cy="32" r="28" fill="none" stroke="currentCol
 function glyphSVG(key, spell) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true" fill="currentColor">${spell ? RUNE_RING + '<g transform="translate(14 14) scale(.56)">' + GLYPH[key] + "</g>" : GLYPH[key]}</svg>`;
 }
+/* 2026-12-01 깃발 문양 = 일러스트 문장(img/ui/emblem/<깃발>.png, 사용자 — 코드로 그린 깃발 문양은 쓰지 않는다).
+   glyphSVG와 같은 svg 틀에 그림을 담아, 부르는 곳의 svg 크기 규칙을 그대로 쓴다. 그림이 없는 깃발(FLAG_ART.has에 없음)만 예전 문양 */
+const flagPicSrc = g => (typeof flagArt === "function" ? flagArt("emblem", g) : (typeof GROUPS !== "undefined" && GROUPS[g] ? `img/ui/emblem/${g}.png?v=2` : ""));
+function groupFlagPic(g) {
+  const src = flagPicSrc(g);
+  if (!src) return glyphSVG(GROUPS[g].glyph);
+  return `<svg class="flag-pic" viewBox="0 0 64 64" aria-hidden="true"><image href="${src}" width="64" height="64" preserveAspectRatio="xMidYMid meet"/></svg>`;
+}
 function cardGlyph(c) {
   if (c.type === "item") return glyphSVG(ITEM_GLYPH[c.item.icon] || "sword");
   return glyphSVG(GROUPS[c.group].glyph, c.type !== "unit");

@@ -23,6 +23,7 @@
      POST /api/trade    {fn, args}      교역소(TradeLocal 함수 이름 그대로)
      POST /api/room     {a, …}          온라인 대전 방: 목록 · 만들기 · 입장 · 준비 · 채팅 · 내보내기 (메모리에만, long-poll)   — server/rooms.js
      POST /api/match    {a, id, …}      서버가 갖는 온라인 판: 수 보내기 · 판 소식 (메모리에만, long-poll)   — server/match.js · matchwork.js
+     POST /api/lobby    {a, …}          대기실 채팅(메모리에만, long-poll) · 관리자 공지(db.notices)   — server/lobby.js
      POST /api/relay    {a, code, …}    온라인 대전 중계: 두 기기가 둔 수를 건넴 (메모리에만, long-poll)   — server/relay.js
    스냅샷(모든 응답에 붙음): { me(암호 뺌), stock, unread, rev, now, others(관리자만) } */
 "use strict";
@@ -39,6 +40,7 @@ const { makeBilling } = require("./billing.js");
 const { makeRooms, ROOM_LIMITS } = require("./rooms.js");
 const { makeRelay, RELAY_LIMITS } = require("./relay.js");
 const { makeMatches, MATCH_LIMITS } = require("./match.js");
+const { makeLobby, LOBBY_LIMITS } = require("./lobby.js");
 
 const VERSION = "3.27";
 const ROOT = path.join(__dirname, "..");
@@ -169,6 +171,7 @@ const LIMITS = {
 Object.assign(LIMITS, AUTH_LIMITS);   // 메일 코드 요청 · 틀림 (server/auth.js)
 Object.assign(LIMITS, ROOM_LIMITS);   // 2026-11-26 온라인 대전 방: 방 만들기 · 채팅 · 틀린 비밀번호 · 입장 (server/rooms.js)
 Object.assign(LIMITS, MATCH_LIMITS);  // 2026-11-29 서버가 갖는 판: 수 보내기 (server/match.js)
+Object.assign(LIMITS, LOBBY_LIMITS);  // 2026-12-01 대기실 채팅 · 공지 저장 (server/lobby.js)
 Object.assign(LIMITS, RELAY_LIMITS);  // 2026-11-28 대전 중계: 번호 열기 · 들어가기 · 수 주고받기 (server/relay.js)
 if (CFG.codeGapSec != null) LIMITS.codeGap.ms = Math.max(0, +CFG.codeGapSec || 0) * 1000;   // 같은 주소로 코드를 다시 받기까지(기본 60초) — 시험용으로 줄일 수 있다
 const hits = new Map();
@@ -532,6 +535,11 @@ const MATCHES = makeMatches({ log, limited, hit, onEnd: (m, res) => {
   markDirty();
 } });
 const ROOMS = makeRooms({ R, log, limited, hit, hashPw, checkPw, relay: RELAY, match: MATCHES });
+/* 2026-12-01 대기실 채팅(메모리에만) · 공지(db.notices, 관리자만 고침) — server/lobby.js */
+const LOBBY = makeLobby({ db, log, limited, hit, markDirty });
+/* 2026-12-01 서버 봇 (server/bots) — 방을 열고 들어온 사람과 둔다. config.json "bots": 0~5 (1분마다 다시 읽음) 또는 --bots N */
+const BOT_ARG = (() => { const i = process.argv.indexOf("--bots"); return i > 0 ? process.argv[i + 1] : null; })();
+const BOTS = require("./bots").makeBots({ R, db, ROOMS, MATCHES, log, markDirty, cfgPath: CONFIG_PATH, fixed: BOT_ARG });
 /* 메일 코드 확인: 가입한 주소면 로그인, 아니면 가입 표 */
 function authVerify(b, ip) {
   const r = AUTH.authVerify(b, ip);
@@ -543,7 +551,7 @@ function authVerify(b, ip) {
 function wipeUser(u) {
   BILL.detach(u);
   dropSessions(u.id);
-  ROOMS.forget(u.id); MATCHES.forget(u.id);
+  ROOMS.forget(u.id); MATCHES.forget(u.id); LOBBY.forget(u.id);
   if (db.trade && db.trade.notices) delete db.trade.notices[u.id];
   for (const id in db.matches || {}) if (db.matches[id].uid === u.id) delete db.matches[id];
   delete db.users[u.id];
@@ -716,10 +724,12 @@ const server = http.createServer(async (req, res) => {
     if (sess.u.admin && !adminPlaceOk(req)) return send(res, 403, { ok: false, msg: "관리자는 이 주소에서 쓸 수 없습니다." });   // v3.45.2 adminFrom: "tailnet" — 관리자 토큰이 바깥에서 쓰이면 거절
     if (route === "/api/relay" && req.method === "POST") { const out = await RELAY.handle(sess.u, body, req); if (out === null) return res.end(); return send(res, 200, out); }   // 2026-11-28 대전 중계 — 판 하나에 요청이 많아 api 한도 대신 relayMsg 한도
     if (route === "/api/match" && req.method === "POST") { const out = await MATCHES.handle(sess.u, body, req); if (out === null) return res.end(); return send(res, 200, out); }   // 2026-11-29 서버가 갖는 판 — 수가 많아 api 한도 대신 matchAct 한도
+    if (route === "/api/lobby" && req.method === "POST") { const out = await LOBBY.handle(sess.u, body, req); if (out === null) return res.end(); return send(res, 200, out); }   // 2026-12-01 대기실 채팅 · 공지 — long-poll이라 api 한도 대신 lobbyChat 한도
     if (limited("api", sess.key)) return send(res, 429, { ok: false, msg: "요청이 너무 잦습니다. 잠시 뒤에 다시 해 주세요." });
     hit("api", sess.key);
     current = sess.u;
     if (route === "/api/room" && req.method === "POST") { const out = await ROOMS.handle(sess.u, body, req); if (out === null) return res.end(); return send(res, 200, out); }   // 2026-11-26 방 (poll은 방이 바뀔 때까지 붙잡는다 — 기기가 먼저 끊으면 null)
+    if (route === "/api/admin/bots" && req.method === "POST") return send(res, 200, sess.u.admin ? BOTS.admin(body, sess.u.id) : { ok: false, msg: "관리자만 할 수 있습니다." });   // 2026-12-01 관리자 설정: 서버 봇 켜기 · 끄기 · 수 (server/bots)
     if (route === "/api/logout" && req.method === "POST") { ROOMS.forget(sess.u.id); delete db.sessions[sess.key]; markDirty(); log("나감", sess.u.id); return send(res, 200, { ok: true }); }
     if (route === "/api/me") return send(res, 200, Object.assign({ ok: true }, snapshot(sess.u)));
     if (route === "/api/account" || (route.startsWith("/api/account/") && req.method === "POST")) return send(res, 200, await account(sess, route, body, ipOf(req)));

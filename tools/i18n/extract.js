@@ -89,7 +89,7 @@ function keysOf(item) {
 }
 const files = [
   ...fs.readdirSync(path.join(ROOT, "js")).filter(f => f.endsWith(".js") && !SKIP.has(f)).map(f => "js/" + f),
-  ...["server/server.js", "server/rooms.js", "server/auth.js", "server/billing.js", "server/rules.js", "server/replay.js"].filter(f => fs.existsSync(path.join(ROOT, f)))
+  ...["server/server.js", "server/rooms.js", "server/auth.js", "server/billing.js", "server/rules.js", "server/replay.js", "server/lobby.js"].filter(f => fs.existsSync(path.join(ROOT, f)))
 ];
 const keys = new Map();
 for (const f of files) {

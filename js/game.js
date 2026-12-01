@@ -63,7 +63,7 @@ const GRand = () => (G && G.rand ? G.rand() : Math.random());
 /* v3.40 서버가 검산하는 판(cfg.verify, js/rewards.js · server/replay.js): 코인 다시 던지기의 결과는 판 시드 · 턴 · 코인 자리로 정한다(서버가 같은 값을 다시 낸다).
    사람 쪽(0번)이 둔 수는 G.vlog에 남는다: act(행동) · mull(멀리건) · ready(준비 완료) · coin(코인 다시 던지기, 양쪽). 서버는 cfg.replay로 이 기록을 그대로 둔다 */
 function reflipRand(n, uid, idx) {
-  if (!G || !G.cfg || !G.cfg.verify || G.cfg.seed == null) return Math.random();
+  if (!G || !G.cfg || !(G.cfg.verify || G.cfg.keepLog || G.cfg.replayView) || G.cfg.seed == null) return Math.random();   // 2026-12-01 기록을 남기는 컴퓨터 판(keepLog)도 — 이어하기 · 다시보기가 같은 코인을 다시 낸다
   const h = (G.cfg.seed ^ Math.imul(G.turn + 1, 2654435761) ^ Math.imul(n + 7, 40503) ^ Math.imul(uid + 13, 69069) ^ Math.imul(idx + 3, 1103515245)) >>> 0;
   return mulberry32(h)();
 }
@@ -839,6 +839,7 @@ async function aiPrep(p) {
 function startMatch(cfg) {
   if (!cfg.headless && !cfg.replayView && !cfg.replay && cfg.mode !== "online" && typeof Intro !== "undefined" && Intro.need()) { Intro.open(() => startMatch(cfg)); return; }   // 2026-11-28 첫 대전 앞 한눈에 보기(js/intro.js)
   if (typeof FEEL !== "undefined" && !cfg.headless && !cfg.replayView) FEEL.play("sortie", .9);
+  if (!cfg.headless && typeof LobbyChat !== "undefined") LobbyChat.fetchNotices();   // 2026-12-01 대전 공지(예전 전투 기록 자리) — 받으면 다시 그린다
   UID = 0;
   const rand = cfg.rand || (cfg.seed != null ? mulberry32(cfg.seed) : null);   // v3.10 온라인: 두 기기가 같은 시드 · 2026-11-29 cfg.rand: 서버가 갖는 판(server/matchwork.js)의 난수 — 기기는 알 수 없다
   if (typeof FX !== "undefined") { FX.itemFront.clear(); FX.peek = null; if (FX.curse) FX.curse.clear(); if (FX.scrap) { FX.scrap.clear(); FX.scrapNew.clear(); } }
@@ -847,7 +848,7 @@ function startMatch(cfg) {
     fx: { dying: [] }, viewer: 0, control: null, speed: cfg.speed != null ? cfg.speed : cfg.mode === "online" ? 1 : Prefs.get("speed", 1) /* 2026-11-29 온라인 대전은 늘 ×1 — 두 사람의 화면이 같은 빠르기로 흐른다(설정에 저장된 배속은 그대로 두고 이 판에서만) */, winner: null, reason: "",
     onExit: cfg.onExit, cfg, players: null, ready: null, handoff: false, leave: {}, inspect: null, showLog: Prefs.get("logOpen", false) === true && !(typeof document !== "undefined" && isPhone()),   /* 2026-11-25 폰은 늘 닫힌 채 시작 — 폰의 기록은 서랍이라, 연 채로 끝낸 다음 판에 준비 완료 단추 · 시계 · 메뉴를 덮고 시작했다 */
     econ: typeof newEcon === "function" ? newEcon() : null, rules: cfg.rules || {},
-    vlog: (cfg.verify || cfg.keepLog) && !cfg.replay ? [] : null, broken: [], kills: [0, 0]   // v3.40 검산 기록 · 부서진 카드(서버 검산이 센다) · v3.46 keepLog: 다시보기 기록 · kills: 쓰러뜨린 유닛
+    vlog: cfg.resume ? cfg.replay.slice() : (cfg.verify || cfg.keepLog) && !cfg.replay ? [] : null, ffwd: !!cfg.resume, broken: [], kills: [0, 0]   // v3.40 검산 기록 · 부서진 카드(서버 검산이 센다) · v3.46 keepLog: 다시보기 기록 · kills: 쓰러뜨린 유닛
   };
   setCombatRules(G.rules);
   if (G.online) G.viewer = G.me;
@@ -878,7 +879,7 @@ function startMatch(cfg) {
 function actMulligan(p, uids) {
   const back = p.hand.filter(it => uids.includes(it.uid));
   if (!back.length) return 0;
-  if (G && G.vlog && p.idx === 0 && (!p.isAI || G.cfg.vlogAI)) G.vlog.push({ t: "mull", u: back.map(it => it.uid) });   // v3.40 서버 검산 기록
+  if (G && G.vlog && !G.ffwd && p.idx === 0 && (!p.isAI || G.cfg.vlogAI)) G.vlog.push({ t: "mull", u: back.map(it => it.uid) });   // v3.40 서버 검산 기록
   p.hand = p.hand.filter(it => !uids.includes(it.uid));
   for (const it of back) { p.deck.push(it.id); if (G.leave) G.leave[it.uid] = "deck" + p.idx; }   // v3.10.4 되돌린 카드는 소각장이 아니라 덱으로 날아간다
   shuffleG(p.deck);
@@ -975,8 +976,11 @@ async function loop(myG, deal) {
       const p = G.players[prepIdx()];
       if (p.isAI) { G.control = null; await (p.ai === "hard" ? aiPrepHard(p) : aiPrep(p)); }
       else if (isRemote(p)) await Online.remotePrep(p);   // v3.10 상대 기기에서 온 수를 차례로 둔다
-      else if (G.cfg.replay) { if (G.cfg.replayView && !G.cfg.headless) await replayPrepView(p); else replayPrep(p); }   // v3.40 서버 검산: 기록한 수를 그대로 둔다 · v3.46 다시보기는 천천히
-      else { await humanPrep(p); if (G === myG && G.online && G.phase !== "over") Online.send({ t: "ready" }); vrec({ t: "ready" }); }
+      else if (G.cfg.replay && !G.ffwd) { if (G.cfg.replayView && !G.cfg.headless) await replayPrepView(p); else replayPrep(p); }   // v3.40 서버 검산: 기록한 수를 그대로 둔다 · v3.46 다시보기는 천천히
+      else if (!(G.ffwd && replayPrep(p))) {   // 2026-12-01 이어하기(js/resume.js): 기록한 준비 단계는 그대로 두고, 기록이 끝난 자리부터 사람이 둔다
+        if (G.ffwd) Resume.live(myG);
+        await humanPrep(p); if (G === myG && G.online && G.phase !== "over") Online.send({ t: "ready" }); vrec({ t: "ready" });
+      }
       if (G !== myG || G.phase === "over") break;
       settleUpkeep(p);
       if (G.phase === "atkPrep") { log(`${p.name} 공격 준비 완료`, "sys"); G.phase = "defPrep"; }   // v3.20.1 기록을 먼저(전투 로그의 단계 머리표가 맞게)
@@ -989,6 +993,7 @@ async function loop(myG, deal) {
       await runCombat();
     } else break;
   }
+  if (G === myG && G.ffwd) Resume.live(myG);   // 2026-12-01 이어하기: 마지막 전투 중에 떠났던 판
   if (G === myG) { render(); await T(500); if (G === myG && !G.cfg.headless) showResult(); }
 }
 function humanPrep(p) {
@@ -1006,30 +1011,58 @@ function humanPrep(p) {
    처음 하는 사람에게 단계마다 말풍선 하나씩. 다 보거나 "안내 끄기"를 누르면 다시 보이지 않는다 (Prefs guideDone).
    안내는 화면 요소에 붙어 따라다니고(place), 사람의 조작을 막지 않는다. */
 const CRYS_GUIDE_TEXT = "에테르는 <b>결정화</b>로 법니다. 핸드에서 <b>지금 안 쓸 카드 1장을 누른 뒤 빛나는 구슬을 누르세요</b>(끌어다 놓아도 됩니다). 결정이 되어 <b>바로, 그리고 매 턴</b> 에테르가 1 늘어납니다. 카드를 고른 뒤 <b>결정화</b> 단추나 <b>C</b> 키를 눌러도 됩니다.";
+const GUIDE_TIPS = {
+  tCrys: { title: "어떤 카드를 결정화할까", text: "<b>당분간 낼 수 없는 카드</b>를 바치세요 — 지금 에테르보다 레벨이 한참 높은 카드, 겹친 카드, 맞는 유닛이 없는 아이템. <b>Lv 1~3 카드는 남겨</b> 다음 몇 턴에 냅니다. 결정은 판 끝까지 매 턴 에테르 1을 주니, 초반에 한 장씩 꾸준히 바칠수록 큰 카드가 빨리 옵니다." },
+  tLevel: { title: "에테르만큼 레벨", text: "결정 수가 곧 매 턴 에테르입니다. 에테르 N이면 <b>레벨 합이 N까지</b> 낼 수 있습니다 — 에테르 3이면 Lv 3 한 장, 또는 Lv 1 + Lv 2. 살아남은 유닛의 <b>유지비</b>가 먼저 빠지고, 남은 에테르는 전투 때 코인을 다시 굴리는 데 씁니다." },
+  tAtk: { title: "공격 턴 — 맨 앞부터 부수기", text: "내 유닛은 <b>1번 칸부터</b> 차례로 상대의 <b>맨 앞 유닛</b>을 칩니다(같은 번호끼리가 아닙니다). 피해 = 공격 − 방어, 한 턴에 받은 피해는 쌓여 <b>체력이 0이 되면 쓰러집니다</b> — 단단한 적은 여러 유닛으로 이어 치세요. 맨 앞이 쓰러지면 다음 유닛이 앞으로 오고, 막을 유닛이 없으면 남은 공격이 <b>상대 생명을 레벨만큼</b> 깎습니다." },
+  tDef: { title: "방어 턴 — 한 자리로 막기", text: "상대 공격 유닛은 모두 <b>내 맨 앞 유닛 하나와 차례로</b> 맞붙습니다. 단단한 유닛 <b>하나만 1번 칸에 세워도</b> 쓰러질 때까지 공격을 다 받아 내고, 살아 있으면 맞받아칩니다(반격). 받은 피해는 턴이 끝나면 낫습니다. 칸을 비우면 공격마다 레벨만큼 생명이 줄지만 다음 턴 에테르 +1을 받습니다." },
+  tWin: { title: "이기는 법", text: "상대 생명을 <b>먼저 0으로</b> 만들면 이깁니다. 생명은 막지 못한 공격과 매 턴 카드를 뽑을 때 줄어듭니다. <b>공격 턴</b>에는 상대 맨 앞을 부숴 생명까지 길을 열고, <b>방어 턴</b>에는 맨 앞을 지켜 내 생명을 아끼세요. 내 덱이 먼저 떨어져도 집니다." }
+};
 const Guide = {
   el: null, queue: [], seen: {}, cur: null, tailG: null,
   on() { return !Prefs.get("guideDone", false); },
   // v3.61.1 나머지 안내를 첫 턴에 다 봤어도 결정화 안내(crys)는 결정화할 수 있게 된 턴에 한 번 더 — 그 판(tailG)에서만
   tail() { return !!G && this.tailG === G && !this.seen.crys; },
+  /* 2026-12-01 처음 하는 사람이 모르던 다섯 가지(사용자): 어떤 카드를 결정화하나 · 에테르와 레벨 · 공격 턴 · 방어 턴(한 자리로 막기) · 이기는 법.
+     "처음 안내"는 그 상황이 처음 올 때 한 번씩(Prefs tipSeen — 첫 판 안내를 이미 마친 사람에게도 한 번). "안내 끄기"(guideOff)면 나오지 않는다.
+     글은 GUIDE_TIPS 한곳. 튜토리얼 ② 전투 배우기(js/manual.js PAGES "처음 판의 길잡이")와 같은 내용을 짧게 */
+  tipsOn() { return !Prefs.get("guideOff", false); },
+  tipSeen(k) { const o = Prefs.get("tipSeen", {}); return !!(o && o[k]); },
+  tipMark(k) { const o = Prefs.get("tipSeen", {}) || {}; if (o[k]) return; o[k] = 1; Prefs.set("tipSeen", o); },
+  tips(phase, p, L) {
+    if (!this.tipsOn() || G.cfg.replayView) return;
+    const me = p.idx, foe = 1 - me, has = k => this.tipSeen(k) || L.some(x => x.key === k);
+    const add = (k, o) => { if (!has(k)) L.push(Object.assign({ key: k, tip: true }, GUIDE_TIPS[k], o)); };
+    const canC = crysLeft(p) > 0 && p.crystals.length < RULES.maxCrystals && p.hand.length > 0;
+    if (canC && p.crystals.length < CRYS_NUDGE) add("tCrys", { sel: "#crys" + me, side: "right" });
+    if (p.crystals.length >= 2) add("tLevel", { sel: "#crys" + me, side: "right" });
+    if (phase === "atkPrep" && G.attacker === me && (p.hand.some(isUnit) || p.field.some(isUnit))) add("tAtk", { sel: ".frow-bot .slots", side: "top" });
+    if (phase === "defPrep" && G.attacker !== me) add("tDef", { sel: `.frow-bot .slot[data-s="0"]`, side: "top" });
+    if (phase === "atkPrep" && G.attacker === me && G.turn >= 3 && this.tipSeen("tAtk")) add("tWin", { sel: "#life" + foe, side: "bottom" });
+  },
   steps(phase, p) {
     const me = p.idx;
     if (phase === "atkPrep" || phase === "defPrep") {
       const L = [];
-      if (!this.on()) { if (this.tail() && crysLeft(p) > 0 && p.crystals.length < RULES.maxCrystals && p.hand.length) L.push({ key: "crys", sel: "#crys" + me, side: "right", pulse: true, title: "결정화", text: CRYS_GUIDE_TEXT }); return L; }
+      if (!this.on()) { if (this.tail() && crysLeft(p) > 0 && p.crystals.length < RULES.maxCrystals && p.hand.length) L.push({ key: "crys", sel: "#crys" + me, side: "right", pulse: true, title: "결정화", text: CRYS_GUIDE_TEXT }); this.tips(phase, p, L); return L; }
       // 결정화 한도(crysBank)는 beginTurn에서 쌓여 첫 턴부터 1장(2026-11-22 시작 에테르 0 — 첫 턴에 결정화해야 카드를 낸다). 빛나는 구슬(pulse → .tut-pulse)로 놓을 곳을 보여 준다
       const canC = crysLeft(p) > 0 && p.crystals.length < RULES.maxCrystals;
       if (!this.seen.ether) { L.push({ key: "ether", sel: "#crys" + me, side: "right", pulse: true, title: "에테르 · 결정화", text: "카드를 내는 힘입니다. <b>레벨 N 카드 = 에테르 N</b>. 처음에는 <b>0</b>이라 아무것도 낼 수 없습니다 — 핸드에서 <b>지금 안 쓸 카드 1장을 누른 뒤 빛나는 이 구슬을 누르세요</b>(끌어다 놓아도 됩니다). <b>결정</b>이 되어 바로, 그리고 매 턴 에테르가 1 늘어납니다. 바친 카드는 소각장으로 갑니다. " + (canC ? "<b>지금 먼저 해 보세요.</b>" : "") + " 결정화는 턴마다 1장씩(안 하면 쌓여서 나중에 한꺼번에 해도 됩니다). 쓰지 않은 에테르는 다음 턴으로 넘어가지 않으니, 전투 때 <b>코인 뒤집기</b>에 쓰세요." }); if (canC) this.seen.crys = true; }
       else if (!this.seen.crys && canC && p.hand.length) L.push({ key: "crys", sel: "#crys" + me, side: "right", pulse: true, title: "결정화", text: CRYS_GUIDE_TEXT });
+      const crysAt = L.length;   // 처음 안내(결정화할 카드)를 결정화 말풍선 바로 뒤에
       if (!this.seen.hand) L.push({ key: "hand", sel: ".hand-me", side: "top", title: "핸드", text: "카드를 <b>누르면</b> 상대 전장 오른쪽에 크게(설명까지) 보이고, " + (isPhone() ? "<b>두 번 누르면</b>" : "<b>더블클릭</b>하면") + " 전장에 올라갑니다. 카드 오른쪽 아래 세로 숫자는 위부터 공격 · 방어 · 체력. 그림 아래 글 상자 맨 위 줄의 <b>+</b>와 겹친 동전은 맞붙을 때마다 던지는 코인 — 동전 하나에 앞면이면 +1, <b>+2●</b>처럼 앞에 숫자가 있으면 앞면마다 그 값입니다(동전 수가 곧 코인 수). 공격·방어·체력에 동전이 하나씩 있으면 <b>동전 하나</b>를 던져 셋에 함께 붙습니다." });
-      if (!this.seen.front) L.push({ key: "front", sel: `.frow-bot .slot[data-s="0"]`, side: "top", title: "맞붙는 순서", text: "내 유닛은 <b>1번 칸부터</b> 차례로 <b>상대의 맨 앞 유닛</b>과 맞붙습니다 (같은 번호끼리가 아닙니다). 피해 = 공격 − 방어. 체력이 0이 되면 쓰러지고, 남은 피해는 턴이 끝나면 낫습니다." });
-      if (phase === "defPrep" && !this.seen.def) L.push({ key: "def", sel: ".frow-top .slots", side: "bottom", title: "방어", text: "상대의 배치가 보입니다. 상대 1번 칸 유닛이 내 맨 앞 유닛과 먼저 맞붙습니다. 막지 못한 공격은 생명으로 가지만, 대신 <b>다음 턴 에테르 +1</b>을 받습니다." });
+      /* 2026-12-01 예전 "맞붙는 순서" · "방어" 말풍선은 처음 안내(공격 턴 · 방어 턴 — GUIDE_TIPS)가 맡는다 */
+      const T = []; this.tips(phase, p, T);
+      const tc = T.filter(x => x.key === "tCrys" || x.key === "tLevel");
+      L.splice(crysAt, 0, ...tc); L.push(...T.filter(x => !tc.includes(x)));
+      if (phase === "defPrep") this.seen.def = true;
       if (!this.seen.ready) L.push({ key: "ready", sel: ".ready-btn", side: "left", title: "준비 완료", text: "다 놓았으면 누르세요" + (isPhone() ? "" : " (Enter)") + ". 양쪽이 준비를 마치면 전투가 자동으로 진행됩니다." });
       return L;
     }
     return [];
   },
   maybe(phase, p) {
-    if (!this.on() && !this.tail() || G.cfg.headless || G.cfg.replayView || G.mode === "hotseat" && p.idx !== 0) return;   // 2026-11-28 다시보기에는 첫 판 안내를 띄우지 않는다
+    if (!this.on() && !this.tail() && !this.tipsOn() || G.cfg.headless || G.cfg.replayView || G.mode === "hotseat" && p.idx !== 0) return;   // 2026-11-28 다시보기에는 첫 판 안내를 띄우지 않는다
     const L = this.steps(phase, p);
     if (!L.length) return;
     this.queue = L; this.next();
@@ -1039,9 +1072,10 @@ const Guide = {
     const st = this.queue.shift();
     if (!st) { if (this.seen.ready && this.seen.def && this.on()) { Prefs.set("guideDone", true); if (!this.seen.crys) this.tailG = G; } return; }
     this.seen[st.key] = true; this.cur = st;
+    if (st.tip) this.tipMark(st.key);
     const el = document.createElement("div");
-    el.className = "guide gd-" + st.side;
-    el.innerHTML = `<p class="gd-eyebrow">첫 판 안내 · ${esc(st.title)}</p><p class="gd-text">${st.text}</p><div class="gd-btns"><button type="button" class="btn xs ghost" data-g="off">안내 끄기</button><button type="button" class="btn xs primary" data-g="next">${this.queue.length ? "다음" : "알겠어요"}</button></div><i class="gd-arrow"></i>`;
+    el.className = "guide gd-" + st.side + (st.tip ? " gd-tip" : "");
+    el.innerHTML = `<p class="gd-eyebrow">${st.tip ? `처음 안내 · ${esc(st.title)}` : `첫 판 안내 · ${esc(st.title)}`}</p><p class="gd-text">${st.text}</p><div class="gd-btns"><button type="button" class="btn xs ghost" data-g="off">안내 끄기</button><button type="button" class="btn xs primary" data-g="next">${this.queue.length ? "다음" : "알겠어요"}</button></div><i class="gd-arrow"></i>`;
     el.addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (!b) return; if (b.dataset.g === "off") { Prefs.set("guideDone", true); Prefs.set("guideOff", true); this.tailG = null; CrysHint.hide(); render();   /* 2026-11-22 안내를 끄면 결정화 손짓 · 레벨 글자(CrysHint)도 끈다 — 연습 대전이 guideOff를 되돌린다 */ this.queue = []; this.hide(); } else this.next(); });
     document.body.appendChild(el); this.el = el;
     this.place();
@@ -1092,9 +1126,10 @@ function replayPrep(p) {
   const L = G.cfg.replay;
   while (L.length) {
     const e = L.shift(); if (!e) continue;
-    if (e.t === "ready") return;
+    if (e.t === "ready") return true;
     if (e.t === "act" && REPLAY_ACTS[e.fn] && Array.isArray(e.a)) REPLAY_ACTS[e.fn](p, ...e.a.slice(0, 3));
   }
+  return false;   // 준비 완료 전에 기록이 끝났다(이어하기 — 여기부터 사람이 둔다)
 }
 /* v3.46 다시보기 끝: 기록과 같게 흘렀는지 알려 주고 퀘스트로 */
 async function replayResult() {
@@ -1349,8 +1384,12 @@ async function showSettings() {
     <p class="pick-label">배경음 <small class="muted">— 입장 화면은 타이틀 곡, 그 밖의 화면(대전 포함)은 열네 곡을 무작위로 이어 틂</small></p>
     <div class="speed set-bgm">${[["off", "끄기"], ["low", "작게"], ["mid", "보통"]].map(([v, n]) => `<button type="button" class="btn xs ${typeof BGM !== "undefined" && BGM.level === v ? "on" : ""}" data-bgm="${v}">${n}</button>`).join("")}</div>${Store.isAdmin() ? `
     <p class="pick-label">턴 시간 제한 <small class="muted">— 관리자만: 준비 단계마다 ${TURN_LIMIT_MS / 1000}초. 끄면 시간이 다 되어도 턴이 넘어가지 않습니다 (지금 판에도 바로 적용)</small></p>
-    <div class="speed set-tlimit">${[["on", "켜기 (기본)"], ["off", "끄기"]].map(([v, n]) => `<button type="button" class="btn xs ${(Prefs.get("turnLimitOff", false) === true ? "off" : "on") === v ? "on" : ""}" data-tl="${v}">${n}</button>`).join("")}</div>` : ""}`;
+    <div class="speed set-tlimit">${[["on", "켜기 (기본)"], ["off", "끄기"]].map(([v, n]) => `<button type="button" class="btn xs ${(Prefs.get("turnLimitOff", false) === true ? "off" : "on") === v ? "on" : ""}" data-tl="${v}">${n}</button>`).join("")}</div>${typeof Net !== "undefined" && Net.on && Net.token ? `
+    <p class="pick-label" data-i18n-skip>서버 봇 <small class="muted">— 관리자만: 온라인 대전에 사람처럼 방을 여는 상대 (0 = 끔, 최대 5). 서버를 다시 켜도 그대로</small></p>
+    <div class="speed set-bots" data-i18n-skip>${[0, 1, 2, 3, 4, 5].map(n => `<button type="button" class="btn xs" data-bots="${n}" disabled>${n ? n + "명" : "끄기"}</button>`).join("")}</div>
+    <p class="muted small set-bots-st" data-i18n-skip>불러오는 중…</p>` : ""}` : ""}`;
   await modal(html, [{ label: "닫기", value: true, cls: "primary" }], { cls: "wide set-modal", onOpen: w => {
+    if (w.querySelector(".set-bots")) botsAdmin(w, null);
     w.addEventListener("click", e => {
       const lg = e.target.closest("[data-lang]");
       if (lg && typeof I18N !== "undefined" && lg.dataset.lang !== I18N.lang) {
@@ -1378,10 +1417,23 @@ async function showSettings() {
       if (f && typeof FEEL !== "undefined") { FEEL.setLevel(f.dataset.sfx); w.querySelectorAll("[data-sfx]").forEach(x => x.classList.toggle("on", x.dataset.sfx === FEEL.level)); }
       const tl = e.target.closest("[data-tl]");
       if (tl && Store.isAdmin()) { Prefs.set("turnLimitOff", tl.dataset.tl === "off"); w.querySelectorAll("[data-tl]").forEach(x => x.classList.toggle("on", x === tl)); }
+      const bt = e.target.closest("[data-bots]");
+      if (bt && Store.isAdmin()) botsAdmin(w, +bt.dataset.bots);
       const m = e.target.closest("[data-bgm]");
       if (m && typeof BGM !== "undefined") { BGM.setLevel(m.dataset.bgm); w.querySelectorAll("[data-bgm]").forEach(x => x.classList.toggle("on", x.dataset.bgm === BGM.level)); }
     });
   } });
+}
+/* 2026-12-01 관리자 설정 · 서버 봇(server/bots): 지금 수 · 봇마다 상태를 받아 그리고, n을 주면 그 수로 바꾼다 (POST /api/admin/bots) */
+async function botsAdmin(w, n) {
+  const st = w.querySelector(".set-bots-st"), btns = w.querySelectorAll("[data-bots]");
+  btns.forEach(b => (b.disabled = true));
+  let r = null; try { r = await Net.fetch("POST", "/api/admin/bots", n == null ? {} : { count: n }); } catch (e) {}
+  if (!w.isConnected) return;
+  if (!r || !r.ok) { st.textContent = (r && r.msg) || "서버 봇 상태를 받지 못했습니다."; btns.forEach(b => (b.disabled = false)); return; }
+  btns.forEach(b => { b.disabled = !!r.fixed; b.classList.toggle("on", +b.dataset.bots === r.count); });
+  const ko = { wait: "방에서 기다림", foe: "상대와 방에", play: "대전 중", rest: "쉬는 중", off: "꺼짐" };
+  st.textContent = (r.count ? `켜짐 ${r.count}명` : "꺼짐") + (r.fixed ? " (서버를 --bots로 켜서 고정)" : "") + (r.bots.length ? " · " + r.bots.map(b => `${b.id} ${ko[b.state] || b.state} ${b.w}승 ${b.l}패`).join(" · ") : "");
 }
 function setSpeed(s) { if (!G) return; if (G.online) return;   /* 2026-11-29 온라인 대전은 배속을 바꿀 수 없다(단추 · 단축키 · 설정 어느 길로도) */ G.speed = s; Prefs.set("speed", s); render(); }
 /* v3.32.4 코인 '자동으로 봉인' 단축키(A). 코인 창의 상자가 있으면 그것을 눌러(그 창의 change 처리로 바로 봉인까지), 없으면 설정만 바꾼다 */
@@ -1458,8 +1510,9 @@ function bannerFor(phase) {
   const pi = phase === "atkPrep" ? G.attacker : phase === "defPrep" ? 1 - G.attacker : -1;
   if (G.mode === "ai" && pi >= 0 && pi !== 0) return [phase === "atkPrep" ? `라운드 ${roundOf(G.turn)} · 상대 차례` : "상대 차례", `${G.players[pi].name}이(가) 준비하고 있습니다`, "foe"];
   if (G.online && pi >= 0 && pi !== G.me) return phase === "atkPrep" ? [`라운드 ${roundOf(G.turn)} · 상대 공격`, `${A.name}이(가) 준비하고 있습니다`, "foe", "atk"] : null;   // 2026-11-30 온라인: 공격 준비 띠는 공격하는 사람만 · 방어 준비 띠는 방어하는 사람만. 상대가 공격하는 턴은 "상대 공격" 띠로 알린다(사용자)
-  if (phase === "atkPrep") return [`라운드 ${roundOf(G.turn)} · 공격 준비`, `${A.name}${A.group ? " · " + GROUPS[A.group].name : ""}`, mine(A) && G.mode === "ai" ? "me" : G.mode === "ai" ? "foe" : "atk", "atk"];   // [3] 띠 그림(RITE_ICON)
-  if (phase === "defPrep") return ["방어 준비", `${D.name}${D.group ? " · " + GROUPS[D.group].name : ""}`, mine(D) && G.mode === "ai" ? "me" : G.mode === "ai" ? "foe" : "def", "def"];
+  /* 2026-12-01 내 공격 · 방어 준비 띠 = 라운드를 크게(사용자 — "공격 준비" · "방어 준비" 글은 뺌). 칼 · 방패 그림이 공격 · 방어를 알린다 */
+  if (phase === "atkPrep") return [`ROUND ${roundOf(G.turn)}`, `${A.name}${A.group ? " · " + GROUPS[A.group].name : ""}`, mine(A) && G.mode === "ai" ? "me" : G.mode === "ai" ? "foe" : "atk", "atk"];   // [3] 띠 그림(RITE_ICON)
+  if (phase === "defPrep") return [`ROUND ${roundOf(G.turn)}`, `${D.name}${D.group ? " · " + GROUPS[D.group].name : ""}`, mine(D) && G.mode === "ai" ? "me" : G.mode === "ai" ? "foe" : "def", "def"];
   if (phase === "combat") return ["전투", `${A.name} → ${D.name}`, "combat"];
   return null;
 }
@@ -1609,6 +1662,7 @@ function floatAt(target, text, cls, row) {   // row: 해로운 효과 차례(har
    양쪽이 다 멈추면 "코인 뒤집기": 손해 본 코인(+ 코인은 뒷면, v3.12.5 − 코인은 앞면)을 그 유닛의 주인이 누르면 에테르 1을 내고 그 코인만 다시 던진다 (교전마다 한 번).
    뒤집지 않으려면 "운명 수락". 컴퓨터도 같은 규칙으로 뒤집는다. 돌려주는 값: 뒤집은 코인 목록 [{p, uid, idx, heads}] */
 const COIN_LIMIT_MS = 6500;   // v1.9: 5초 → 8초, v1.9.1: 8초 → 6.5초
+const COIN_CARD_REF = 252;   // 2026-12-01 코인 창 크기의 기준 — 1920×1080 PC 전장 칸(카드) 높이. 이 높이에서 창이 1.25배(coinClash fitStage)
 const REFLIP_LIMIT_MS = 8000;   // 2026-11-17 다시 굴릴지 고르는 시간 — 지나면 "굴리지 않고 넘어가기"(에테르 안 씀). 전에는 고르는 단계에 시간제한이 없어 안 누르면 판이 멈췄다
 /* v3.12.5 − 동전: 같은 동전에 묶인 공·방·체 값의 합이 − 이면 앞면이 손해다 → 다시 굴릴 수 있는 면이 앞면.
    2026-11-22 맞바꿈 코인(한 동전에 + · − 가 함께, 예: 방어 +1 · 공격 −1)은 그 맞붙음에서 쓰는 값으로 가린다(who: "a" 공격하는 유닛 · "d" 방어하는 유닛) —
@@ -1798,19 +1852,23 @@ function coinClash(info) {
       ${sd.coins.length && !sd.kept ? `<div class="cs-sand"><i></i></div>` : ""}</div>`;
     const st = document.createElement("div");
     st.className = "coinstage" + (sides[1].kept ? " cs-solo" : "");   // 2026-11-29 이미 정해진 방어 코인은 창을 그리지 않고 공격 쪽 창 하나만 (공격 코인은 교전마다 새로 던진다 — 11-28에 창을 통째로 빼서 공격 코인이 안 보였다)
-    st.innerHTML = `${sideHTML(order[0], "left")}<div class="cs-mid"><div class="cs-vs">VS</div></div>${sideHTML(order[1], "right")}`;
+    st.innerHTML = `${sideHTML(order[0], "left")}<div class="cs-mid"><div class="cs-vs">VS</div></div>${sideHTML(order[1], "right")}<button type="button" class="cs-close" aria-label="코인 창 닫기" data-tip="코인 창 닫기\n코인 결과와 판 진행은 그대로입니다 — 다시 굴리기 없이 넘어갑니다.">×</button>`;
     layer.appendChild(st);
     // v1.9.5 코인 창 1.5배. 화면이 작아 넘치면 들어갈 만큼만 키운다 (폭 760px 이하는 1배)
     // v2.4.2: 너무 커서 전체를 1.2배 줄임 (1.5배 → 1.25배)
     // v3.16.2 폰 · 앱(html.mobile): 창은 css/mobile.css에서 좁고 납작하게, 배율도 1.25배 → 1배 (코인은 조금만 작아진다)
-    const fitStage = () => { const cap = innerWidth <= 760 ? 1 : document.documentElement.classList.contains("mobile") ? 1.2 : 1.5; const z = Math.max(0.5, Math.min(cap, innerWidth * 0.97 / st.offsetWidth, innerHeight * 0.95 / st.offsetHeight) / 1.2); st.style.setProperty("--csz", z.toFixed(3)); };
+    /* 2026-12-01 PC는 전장 카드 크기에 맞춘다(사용자): 낮은 해상도(1366×768 · 1280×720)에서 카드는 작아지는데 창은 1.25배 그대로라 판을 거의 덮었다.
+       1080p 전장 칸(카드 높이 COIN_CARD_REF px)에서 지금 크기(1.25배)가 되도록 칸 높이에 비례해 줄인다(가장 작게 0.72배). 폰 · 앱은 예전 그대로 */
+    const mob = document.documentElement.classList.contains("mobile");
+    const slotH = () => { const e = !mob && boardEl && boardEl.querySelector(".frow-bot .slot"); return e ? e.getBoundingClientRect().height : 0; };
+    const fitStage = () => { const cap = innerWidth <= 760 ? 1 : mob ? 1.2 : 1.5, sh = slotH(); let z = Math.max(0.5, Math.min(cap, innerWidth * 0.97 / st.offsetWidth, innerHeight * 0.95 / st.offsetHeight) / 1.2); if (sh > 0) z = Math.min(z, Math.max(0.72, 1.25 * sh / COIN_CARD_REF)); st.style.setProperty("--csz", z.toFixed(3)); };
     fitStage();
     const panel = sd => st.querySelector(`.cs-side.cs-${sd.who}`);
     st.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 * k, easing: "ease-out" });
     order.forEach((sd, j) => panel(sd).animate([{ opacity: 0, transform: `translateX(${j ? 60 : -60}px)` }, { opacity: 1, transform: "none" }], { duration: 300 * k, easing: "cubic-bezier(.2,.8,.2,1)" }));
     sfx("coin_flip");
     st.querySelector(".cs-vs").animate([{ opacity: 0, transform: "scale(1.8)" }, { opacity: 1, transform: "scale(1)" }], { duration: 360 * k, delay: 120 * k, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
-    let finished = false, phase = "spin";
+    let finished = false, phase = "spin", hidden = false;
     const timers = new Set();
     const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
     const clearAll = () => { timers.forEach(clearTimeout); timers.clear(); };
@@ -1822,7 +1880,7 @@ function coinClash(info) {
     };
     /* 2026-11-17 항복하면 코인 창을 바로 닫는다(다시 던지기 없이) */
     FX.coinAbort = () => { if (finished) return; finished = true; clearAll(); if (st.isConnected) st.remove(); FX.coinStop = null; FX.coinReflip = null; FX.coinAbort = null; res([]); };
-    const burstOn = (sd, kind, size) => { const r = panel(sd).querySelector(".cs-coins").getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, kind, size); };
+    const burstOn = (sd, kind, size) => { if (hidden) return; const r = panel(sd).querySelector(".cs-coins").getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, kind, size); };
     const landAnim = (el, heads, dur) => {
       el.classList.remove("spinning", "is-heads", "is-tails", "can-flip");
       const end = 1080 + (heads ? 0 : 180);
@@ -1835,6 +1893,7 @@ function coinClash(info) {
     };
     /* v1.9.5 코인이 앞면이 되는 순간 "차창"(앞면이 여럿이면 0.12초씩 이어서), 뒷면이면 무딘 톡 */
     const coinRing = (el, faces, els) => {
+      if (hidden) return;   // 2026-12-01 닫은 창은 소리 · 반짝임 없이
       const cs = els || Array.from(el.querySelectorAll(".cs-coin"));
       let j = 0;
       faces.forEach((h, i) => { if (!h) return; const c = cs[i]; later(() => { sfx("coinHeads"); if (c) { c.classList.remove("ching"); void c.offsetWidth; c.classList.add("ching"); } }, j++ * 120); });
@@ -1959,7 +2018,7 @@ function coinClash(info) {
         }
       }
       // v1.9.5 결과를 보여 주는 시간 2배: 1.1초 → 2.2초
-      if (!pending.length) { const rv = revealAll(); later(() => { if (G === myG) finish(); else { st.remove(); res(flips); } }, (2200 + rv) * k); return; }
+      if (!pending.length) { const rv = revealAll(); later(() => { if (G === myG) finish(); else { st.remove(); res(flips); } }, hidden ? 300 : (2200 + rv) * k); return; }
       st.classList.add("deciding");
       left = new Set(pending.map(sd => sd.who));
       /* 2026-11-17 다시 굴릴지 고르는 시간제한: 사람 창마다 모래띠를 다시 채우고, REFLIP_LIMIT_MS가 지나면 넘어가기(skipSide).
@@ -1971,13 +2030,14 @@ function coinClash(info) {
           if (bar) { bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = `csSand ${REFLIP_LIMIT_MS}ms linear forwards`; }
         });
         later(() => mine.forEach(sd => skipSide(sd)), REFLIP_LIMIT_MS);
+        if (hidden) later(() => mine.forEach(sd => skipSide(sd)), 0);   // 2026-12-01 닫은 창: 묻지 않고 넘어가기
       }
       // v1.9.5 다시 던진 결과도 2배(0.9 → 1.8초). 사람이 "넘기기"를 누른 것은 그대로 0.9초
       const done = (who, ms) => {
         left.delete(who);
         if (!left.size) {
           const rv = revealAll();   // v3.12.6 모두 정한 뒤에 가린 상대 코인을 연다
-          later(() => { if (G === myG) finish(); else { st.remove(); res(flips); } }, ((rv ? Math.max(ms || 1800, 2200) : (ms || 1800)) + rv) * k);
+          later(() => { if (G === myG) finish(); else { st.remove(); res(flips); } }, hidden ? 300 : ((rv ? Math.max(ms || 1800, 2200) : (ms || 1800)) + rv) * k);
         } else if (sides.some(s => s.hide) && !order.some(s => s.human && left.has(s.who))) {
           const me = order.find(s => s.human && s.coins.length); if (me) { const b = panel(me).querySelector(".cs-flip"); if (b && !b.innerHTML) b.innerHTML = `<span class="cf-hint ai">상대의 결정을 기다리는 중…</span>`; }
         }
@@ -2028,8 +2088,17 @@ function coinClash(info) {
       };
       if (auto && pending.some(sd => sd.human)) later(() => pending.forEach(sd => skipSide(sd)), 3000 * k);
     };
+    /* 2026-12-01 닫기(×): 창만 감춘다. 면은 엔진이 이미 정했으므로 내 코인은 바로 봉인하고(운명 봉인을 누른 것과 같음),
+       다시 굴릴지 묻는 단계는 시간이 다 된 것처럼 넘어간다(에테르 안 씀). 상대 쪽 · 온라인 주고받기는 그대로 돈다 — 판 진행 · 코인 결과는 같다 */
+    const closeStage = () => {
+      if (hidden || finished) return; hidden = true;
+      st.classList.add("cs-hidden");
+      sides.forEach(sd => { if (sd.human && !sd.stopped) landSide(sd, true); });
+      if (phase === "decide") sides.forEach(sd => skipSide(sd));
+    };
     // 단추 · 코인 누르기
     st.addEventListener("click", e => {
+      if (e.target.closest(".cs-close")) { closeStage(); return; }
       const b = e.target.closest(".cs-stop");
       if (b) {
         const sd = sides.find(x => x.who === b.dataset.side); if (!sd) return;
@@ -2708,31 +2777,19 @@ function phaseText() {
   const pi = prepIdx();
   if (G.mode === "ai" && pi >= 0 && pi !== G.viewer) return { t: "상대 차례", who: `${G.players[pi].name} 준비 중`, icon: "◇", foe: true };
   if (G.online && G.phase === "atkPrep" && G.attacker !== G.viewer) return { t: "상대 공격", who: `${A.name} 준비 중`, icon: "⚔", foe: true };   // 2026-11-30 온라인: 상대가 공격하는 턴임을 가운데 띠에도(사용자)
-  if (G.phase === "atkPrep") return { t: "공격 준비", who: A.name, icon: "⚔" };
-  if (G.phase === "defPrep") return { t: "방어 준비", who: D.name, icon: "⛨" };
+  /* 2026-12-01 가운데 띠의 "공격 준비" · "방어 준비" 글은 띠에 쓰지 않는다(mine — 라운드만 크게, 사용자). 공격 · 방어는 준비 완료 단추와 방향 표시가 알린다 */
+  if (G.phase === "atkPrep") return { t: "공격 준비", who: A.name, icon: "⚔", mine: true };
+  if (G.phase === "defPrep") return { t: "방어 준비", who: D.name, icon: "⛨", mine: true };
   if (G.phase === "combat") return { t: "전투", who: `${A.name} → ${D.name}`, icon: "✦" };
   return { t: "경기 종료", who: G.winner != null ? G.players[G.winner].name + " 승리" : "", icon: "◆" };
 }
 const isPhone = () => document.documentElement.classList.contains("mobile");   // 폰 · 앱(js/mobile.js) — 손가락 말투 · 한 줄 패널
+/* 가운데 띠 안내 글. 2026-12-01 준비 단계의 안내 글(상대 배치를 보고 막기 · 끌어서 올리기 …)은 뺐다(사용자) — 유지비 경고 · 전투 중 줄 · 경기 끝 까닭만 */
 function actionBarHTML(me) {
   if (G.phase === "combat") { const l = G.log[G.log.length - 1]; return `<div class="hint live">${l ? esc(l.text) : "전투가 진행 중입니다…"}</div>`; }
-  if (G.control !== me.idx || G.handoff) {
-    if (G.phase === "over") return `<div class="hint">${esc(G.reason || "")}</div>`;
-    const w = G.players[prepIdx()];
-    return `<div class="hint">${esc(w ? w.name : "")}이(가) 준비하고 있습니다…</div>`;
-  }
-  const s = G.sel;
-  if (s && s.kind === "hand") return `<div class="hint">끌어서 <b>빈 칸</b> · <b>에테르</b>(결정화) · <b>소각장</b>에 놓기 · <b>더블클릭</b> = 빈 칸에 올리기</div>`;
-  if (s && s.kind === "field") return `<div class="hint">끌어서 자리 바꾸기 · <b>소각장</b>으로 보내기</div>`;
-  const r = role(me);
-  const short = ether(me) < 0 ? ` <b class="bad">유지비가 모자랍니다: 결정화하거나 유닛을 소각하세요.</b>` : "";
-  /* 2026-11-25 폰: 가운데 띠의 안내 글을 다시 보인다(css/mobile.css) — 손가락 말로, 두 줄까지. 유지비 경고는 그것만 */
-  if (isPhone()) return `<div class="hint">${short || (r === "atk"
-    ? "카드를 <b>두 번 누르거나 끌어서</b> 올리기 · 아이템은 유닛 위로"
-    : "상대 배치를 보고 막기 · 못 막은 공격은 생명 감소, 다음 턴 에테르 +1")}</div>`;
-  return `<div class="hint">${r === "atk"
-    ? "<b>더블클릭</b> 또는 <b>끌어서</b> 유닛·공격 마법 올리기 · 아이템은 유닛 위로"
-    : "상대 배치를 보고 막기 · 막지 못한 공격은 생명 감소, 대신 다음 턴 에테르 +1"}${short}</div>`;
+  if (G.phase === "over") return G.reason ? `<div class="hint">${esc(G.reason)}</div>` : "";
+  if (G.control !== me.idx || G.handoff) return "";
+  return ether(me) < 0 ? `<div class="hint"><b class="bad">유지비가 모자랍니다: 결정화하거나 유닛을 소각하세요.</b></div>` : "";
 }
 function onField(uid) { return G.players.some(p => p.field.some(x => x && x.uid === uid)); }
 /* ---------- 판 위 버튼 문양 (viewBox 0 0 24 24) ---------- */
@@ -2835,7 +2892,7 @@ function focusHTML(me, ctrl) {
       ${info.length ? `<dl class="f-info">${info.map(([k, v]) => `${k ? `<dt>${esc(k)}</dt>` : ""}<dd${k ? "" : ' class="wide"'}>${esc(v)}</dd>`).join("")}</dl>` : ""}
     </div>` : ""}</aside>`;
 }
-/* 아무 카드도 고르지 않았을 때 왼쪽 열: (접힌) 단축키. v3.64.1 "최근 기록"은 뺐다 — 판의 기록은 전투 기록 창(#logdrawer)에서 본다 */
+/* 아무 카드도 고르지 않았을 때 왼쪽 열: (접힌) 단축키. v3.64.1 "최근 기록"은 뺐다(2026-12-01 전투 기록 창도 뺌 — 그 자리는 공지) */
 function focusIdleHTML(ctrl) {
   const keys = [["1–9", "핸드 고르기"], ["Q–T", "칸에 놓기 · 장착"], ["C", "결정화"], ["X", "소각"], ["S", "셔플"], ["Enter", "준비 완료"], ["A", "코인 자동 봉인 켜고 끄기"], ["Esc", "선택 풀기"]];
   return `<aside class="focus-idle${ctrl ? " live" : ""}" aria-hidden="true">
@@ -2937,32 +2994,34 @@ function syncBoxVars() {
 /* v3.9.3: 넓은 화면이면 깃발 · 에테르를 전장 줄로, 소각장을 핸드 줄로 */
 function wideBoard() { return !window.matchMedia || matchMedia("(min-width: 761px)").matches; }
 
-/* v3.62.1 전투 기록: 판의 기록을 모두(G.log, 5000줄까지) 보여 주고 넘치면 스크롤. 펼쳤을 때만 줄을 그린다 */
-function logLinesHTML() { return G.log.map(l => `<div class="l ${l.cls}">${esc(l.text)}</div>`).join(""); }
-/* PC(넓은 화면 · 폰 아님)에서는 기록을 상대 핸드 오른쪽 ~ 상대 덱(과 생명) 왼쪽 틈에 붙여 둔다(.docked, css/style.css "전투 기록 자리").
-   접으면 머리 줄(마지막 기록 한 줄)만, 펼치면 가운데 띠 위까지 내려온다. 틈이 좁거나 폰 · 앱이면 예전처럼 오른쪽 서랍 */
+/* 2026-12-01 대전 공지(관리자 공지, js/lobbychat.js Notice) — 예전 전투 기록 자리(사용자). 전투 기록 서랍(v3.62.1)은 뺐다 — 판의 기록은 G.log · 개발용 로그(BLog, 결과 창 단추)에 그대로 남는다.
+   PC(넓은 화면 · 폰 아님)에서는 상대 핸드 오른쪽 ~ 상대 덱(과 생명) 왼쪽 틈에 붙인다(.docked, css/notice.css). 틈이 좁거나 폰 · 앱이면 상대 줄 위 가운데에 얇게 */
 const LOGDOCK = { g: null, hr: null };
 function placeLog() {
-  const d = boardEl && boardEl.querySelector("#logdrawer"); if (!d) return;
+  const d = boardEl && boardEl.querySelector("#bnotice"); if (!d) return;
   const off = () => { if (d.classList.contains("docked")) { d.classList.remove("docked"); d.removeAttribute("style"); } };
-  if (isPhone()) return off();   // 2026-11-25 폰은 늘 서랍 — 자리를 재지 않는다(재면 방금 그린 화면의 배치를 그 자리에서 계산하게 된다)
+  if (isPhone()) return off();   // 2026-11-25 폰은 자리를 재지 않는다(재면 방금 그린 화면의 배치를 그 자리에서 계산하게 된다)
   const hand = boardEl.querySelector(".prow-top .hand-opp"), deck = boardEl.querySelector(".frow-top .zone.deck"),
     info = boardEl.querySelector(".prow-top .pinfo"), mid = boardEl.querySelector(".midbar"), pb = d.offsetParent;
   if (document.documentElement.classList.contains("mobile") || !wideBoard() || !hand || !deck || !mid || !pb) return off();
   const hrc = hand.getBoundingClientRect(), wk = Math.round(hrc.left) + ":" + Math.round(hrc.width);
-  if (LOGDOCK.g !== G || LOGDOCK.wk !== wk) { LOGDOCK.g = G; LOGDOCK.wk = wk; LOGDOCK.hr = null; }   // 판이 바뀌거나 창 크기가 바뀌면 다시 잰다
-  const hc = [...hand.children].map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
-  // 상대 핸드 오른쪽 끝: 이 판에서 본 가장 먼 끝을 쓴다(카드를 낼 때마다 기록 창이 들썩이지 않게). 아직 못 봤으면 핸드 칸의 80% 자리
-  const now = hc.length ? Math.max(...hc.map(r => r.right)) : null;
-  if (now != null) LOGDOCK.hr = Math.max(LOGDOCK.hr || 0, now);
-  const hr = LOGDOCK.hr != null ? LOGDOCK.hr : hrc.left + hrc.width * .8;
+  if (LOGDOCK.g !== G || LOGDOCK.wk !== wk) { LOGDOCK.g = G; LOGDOCK.wk = wk; LOGDOCK.hr = LOGDOCK.hl = null; }   // 판이 바뀌거나 창 크기가 바뀌면 다시 잰다
+  const hc = [...hand.children].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.left >= hrc.left - 1 && r.right <= hrc.right + 1);   // 2026-12-01 덱에서 날아오는 중인 카드(핸드 칸 밖)는 세지 않는다
+  // 상대 핸드 양 끝: 이 판에서 본 가장 먼 끝을 쓴다(카드를 낼 때마다 공지 상자가 들썩이지 않게). 아직 못 봤으면 핸드 칸의 10% · 80% 자리
+  if (hc.length) { LOGDOCK.hr = Math.max(LOGDOCK.hr || 0, ...hc.map(r => r.right)); LOGDOCK.hl = Math.min(LOGDOCK.hl == null ? Infinity : LOGDOCK.hl, ...hc.map(r => r.left)); }
+  const hr = LOGDOCK.hr != null ? LOGDOCK.hr : hrc.left + hrc.width * .8, hl = LOGDOCK.hl != null ? LOGDOCK.hl : hrc.left + hrc.width * .1;
   const o = pb.getBoundingClientRect();
   const right = Math.min(deck.getBoundingClientRect().left, info ? info.getBoundingClientRect().left : Infinity) - 12;
-  const left = hr + 14, top = hrc.top + 2, bottom = mid.getBoundingClientRect().top - 8;
-  if (right - left < 200 || bottom - top < 120) return off();
+  const top = hrc.top + 2, bottom = mid.getBoundingClientRect().top - 8;
+  /* 핸드 오른쪽 틈(~ 상대 덱 · 생명)과 왼쪽 틈(핸드 칸 왼쪽 끝 ~ 첫 카드) 가운데 넓은 쪽. 둘 다 좁으면 상대 줄 위 가운데 */
+  const gaps = [[hr + 14, right], [hrc.left + 4, hl - 14]].sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]));
+  const [left, rgt] = gaps[0];
+  if (rgt - left < 200 || bottom - top < 60) return off();
+  const was = d.classList.contains("docked") && d.style.width;
   d.classList.add("docked");
-  d.style.left = (left - o.left) + "px"; d.style.top = (top - o.top) + "px"; d.style.width = (right - left) + "px";
+  d.style.left = (left - o.left) + "px"; d.style.top = (top - o.top) + "px"; d.style.width = Math.min(rgt - left, 460) + "px";
   d.style.setProperty("--ld-h", (bottom - top) + "px");
+  if (was !== d.style.width && typeof Notice !== "undefined") { const el = d.querySelector(".ntc"); if (el) Notice.fitVp(el); }   // 폭이 바뀌면 줄 수가 바뀐다
 }
 /* ---------- 바뀐 곳만 갈아 끼우기 (2026-11-27, 사용자 — 카드를 옮길 때 · 마법을 쓸 때 버벅임) ----------
    예전 render()는 전장 HTML을 통째로 갈아 끼웠다(boardEl.innerHTML). 카드 한 장을 옮겨도 요소 1,500여 개(그중 파친코 판이 690개)를
@@ -3266,7 +3325,6 @@ if (typeof document !== "undefined" && document.fonts && document.fonts.ready) d
 
 function render() {
   if (!G || G.cfg.headless || !boardEl) return;
-  const logOld = $("#log"), logKeep = logOld && logOld.scrollHeight - logOld.scrollTop - logOld.clientHeight > 24 ? logOld.scrollTop : null;   // v3.62.1 기록을 올려 읽는 중이면 그 자리를 지킨다
   const me = G.players[G.viewer], them = opp(me);
   const key = G.viewer + "|" + (G.handoff ? 1 : 0);
   const animOK = !!(FX.last && FX.last.g === G && FX.last.key === key && G.speed !== 0 && !RM());
@@ -3293,7 +3351,7 @@ function render() {
     <div class="midbar v7">
       <div class="mb-well"></div>
       <div class="mb-center">
-        <div class="phase ${ph.foe ? "ph-etc" : G.phase === "atkPrep" ? "ph-atk" : G.phase === "defPrep" ? "ph-def" : "ph-etc"}"><span class="ph-turn ph-round" data-tip="${esc(`라운드 ${roundOf(G.turn)} · 이 라운드의 ${roundStep(G.turn)}번째 턴\n라운드 = 공격 턴과 방어 턴이 한 번씩 지나가는 것\n(전체 턴 ${G.turn})`)}">ROUND<b>${roundOf(G.turn)}</b><span class="rd-steps">${[1, 2].map(i => `<i class="${i < roundStep(G.turn) ? "done" : i === roundStep(G.turn) ? "now" : ""}"></i>`).join("")}</span></span><span class="ph-t">${ph.t}</span><span class="ph-who">${esc(ph.who)}</span>
+        <div class="phase ${ph.foe ? "ph-etc" : G.phase === "atkPrep" ? "ph-atk" : G.phase === "defPrep" ? "ph-def" : "ph-etc"}"><span class="ph-turn ph-round" data-tip="${esc(`라운드 ${roundOf(G.turn)} · 이 라운드의 ${roundStep(G.turn)}번째 턴\n라운드 = 공격 턴과 방어 턴이 한 번씩 지나가는 것\n(전체 턴 ${G.turn})`)}"><span class="rd-lbl">ROUND</span><b>${roundOf(G.turn)}</b><span class="rd-steps">${[1, 2].map(i => `<i class="${i < roundStep(G.turn) ? "done" : i === roundStep(G.turn) ? "now" : ""}"></i>`).join("")}</span></span>${ph.mine ? "" : `<span class="ph-t">${ph.t}</span><span class="ph-who">${esc(ph.who)}</span>`}
           <span class="ph-dir ${atkDown ? "down" : "up"}" data-tip="공격 방향: ${atkDown ? "상대 → 나" : "나 → 상대"}">${atkDown ? "▼" : "▲"}</span></div>
         <div class="actionbar">${actionBarHTML(me)}</div>
       </div>
@@ -3304,7 +3362,6 @@ function render() {
         ${X("k:toolbar", `<div class="toolbar" role="toolbar" aria-label="메뉴">
           ${G.online ? "" : `<button type="button" class="tb-btn tb-speed" data-act="speed-cycle" aria-label="연출 속도" data-tip="연출 속도 ×${G.speed}\n누를 때마다 ${SPEEDS.join(" → ")}">${uiIcon("hourglass")}<span>×${G.speed}</span></button>
           <i class="tb-sep"></i>`}
-          <button type="button" class="tb-btn${G.showLog ? " on" : ""}" data-act="log" aria-label="기록" data-tip="전투 기록">${uiIcon("log")}</button>
           <button type="button" class="tb-btn" data-act="rules" aria-label="규칙" data-tip="규칙">${uiIcon("rules")}</button>
           ${typeof Emote !== "undefined" ? `<button type="button" class="tb-btn" data-act="emote" aria-label="이모티콘" data-tip="이모티콘">${uiIcon("emote")}</button>` : ""}<!-- 2026-11-28 대전 중 이모티콘(js/emote.js) -->
           ${typeof BGM !== "undefined" && BGM.tbHTML && !isPhone() ? `<i class="tb-sep"></i>${BGM.tbHTML()}` : ""}<!-- 2026-11-25 폰: 소리 단추 둘은 뺀다(설정 창에 있다) — 남은 단추를 키운다(css/mobile.css) -->
@@ -3320,14 +3377,13 @@ function render() {
   </div>
   ${G.rules.text ? `<div class="rule-chip" data-tip="${esc(`판 규칙 · ${G.rules.who || ""}\n${G.rules.text}`)}"><i>◆</i><b>${esc(G.rules.name)}</b><span>${esc(G.rules.text)}</span></div>` : ""}
   ${X("k:focus", focusHTML(me, ctrl))}
-  ${X("#logdrawer", `<aside class="logdrawer${G.showLog ? " open" : ""}" id="logdrawer"><div class="ld-head"><button type="button" class="ld-fold" data-act="log" aria-expanded="${G.showLog}"><i class="ld-caret" aria-hidden="true">▸</i><b>전투 기록</b><span class="ld-last">${G.log.length ? esc(G.log[G.log.length - 1].text) : ""}</span></button>${typeof BLog !== "undefined" && !isPhone() ? BLog.btnsHTML() : ""}<button class="btn xs ghost ld-close" data-act="log">닫기</button></div>
-    <div class="log" id="log">${G.showLog ? logLinesHTML() : ""}</div></aside>`)}
+  ${typeof Notice !== "undefined" && Notice.list.length ? X("#bnotice", `<div class="bnotice arc-host" id="bnotice">${Notice.html("ntc-battle")}</div>`) : ""}<!-- 2026-12-01 전투 기록 자리 = 관리자 공지(js/lobbychat.js Notice, 사용자 — 전투 기록 서랍은 뺐다. 개발용 로그는 결과 창 단추). arc-host = 속은 Notice가 굴린다(PATCH.OPAQUE) -->
   ${G.handoff ? `<div class="handoff" data-act="handoff"><div><p class="ho-eyebrow">PASS THE SCROLL</p><h2>${esc(me.name)}의 차례</h2><p>${G.phase === "atkPrep" ? "공격 준비" : "방어 준비"}를 할 차례입니다. 상대가 화면을 보지 않을 때 눌러 주세요.</p><button class="btn primary">핸드 펼치기</button></div></div>` : ""}`;
   } finally { PATCH.cutOn = false; }
   PATCH.apply(html, key);   // 2026-11-27 바뀐 조각만 갈아 끼운다(예전: boardEl.innerHTML = …)
   syncBoxVars();   // 2026-11-28 핸드 줄 · 제단 · 소각장 크기 → #board 변수 (자리 맞춤 · 글 맞춤보다 먼저)
-  placeLog();   // 자리를 먼저 잡아야 스크롤 높이가 맞다
-  const lg_ = $("#log"); if (lg_) lg_.scrollTop = logKeep != null ? logKeep : lg_.scrollHeight;
+  { const nb = boardEl.querySelector(".ntc-battle"); if (nb && typeof Notice !== "undefined" && !Notice.els.has(nb)) Notice.mount(nb); }
+  placeLog();
   /* v3.32.1 폰 · 앱: 준비 완료 단추(+모래시계)를 가운데 띠에서 내 덱 왼쪽(f-piles)으로 옮긴다. 가운데 띠를 얇게 하고 그만큼 상대 전장 카드를 키운다(css/mobile.css) */
   if (swap && document.documentElement.classList.contains("appui")) { const rw = boardEl.querySelector(".mb-right .rd-wrap"), pl = boardEl.querySelector(".frow-bot .f-piles"); if (rw && pl) { rw.classList.add("rd-pile"); pl.prepend(rw); } }
   if (typeof Arcade !== "undefined" && !document.documentElement.classList.contains("mobile")) { Arcade.mount(boardEl); Arcade.place(boardEl); }   /* v3.20.5 폰 · 앱에서는 파친코 · 결정 상자를 두지 않는다 */
@@ -4169,6 +4225,7 @@ function atMidbar(a) {
   const mb = document.querySelector("#board .midbar"), r = mb && mb.getBoundingClientRect();
   if (r && r.height) { a.style.left = (r.left + r.width / 2) + "px"; a.style.top = (r.top + r.height / 2) + "px"; }
 }
+const FLAG_CUT_ALPHA = 0.5;   // 2026-12-01 공격 · 반격 깃발 문장의 가장 진한 때(1 = 예전)
 function flagCutIn(uid, kind, ms) {
   const it = G && G.reg ? G.reg[uid] : null, c = it ? CARDS[it.id] : null;
   const src = c && flagArt("emblem", c.group); if (!src) return false;
@@ -4185,17 +4242,19 @@ function flagCutIn(uid, kind, ms) {
   ms = Math.max(700, Math.min(ms, 1400));
   const glow = a.querySelector(".ac-glow"), emb = a.querySelector(".ac-emb");
   const o = { duration: ms, fill: "forwards" };
+  /* 2026-12-01 공격 · 반격의 문장은 더 흐리게(사용자): 진하기 FLAG_CUT_ALPHA 배. 마법 발동은 그대로 */
+  const q = kind === "spell" ? 1 : FLAG_CUT_ALPHA;
   glow.animate([
     { opacity: 0, transform: "scale(.5)" },
-    { opacity: 1, transform: "scale(1)", offset: 0.1 },
-    { opacity: 0.55, transform: "scale(1.1)", offset: 0.55 },
+    { opacity: q, transform: "scale(1)", offset: 0.1 },
+    { opacity: 0.55 * q, transform: "scale(1.1)", offset: 0.55 },
     { opacity: 0, transform: "scale(1.6)" }
   ], Object.assign({ easing: "ease-out" }, o));
   const an = emb.animate([
     { opacity: 0, transform: `scale(.55) rotate(${-8 * dir}deg)`, easing: "cubic-bezier(.2,.9,.3,1.25)" },
-    { opacity: 1, transform: "scale(1.08) rotate(0deg)", offset: 0.12 },
-    { opacity: 1, transform: "scale(1) rotate(0deg)", offset: 0.24 },
-    { opacity: 0.95, transform: "scale(1.04) rotate(0deg)", offset: 0.58, easing: "cubic-bezier(.5,0,.8,.6)" },
+    { opacity: q, transform: "scale(1.08) rotate(0deg)", offset: 0.12 },
+    { opacity: q, transform: "scale(1) rotate(0deg)", offset: 0.24 },
+    { opacity: 0.95 * q, transform: "scale(1.04) rotate(0deg)", offset: 0.58, easing: "cubic-bezier(.5,0,.8,.6)" },
     { opacity: 0, transform: `scale(1.35) rotate(${3 * dir}deg)` }
   ], o);
   an.onfinish = () => { a.remove(); if (FX.arena === a) FX.arena = null; };
@@ -4810,14 +4869,6 @@ function onBoardClick(e) {
   if (act === "rules") { showRules(); return; }
   if (act === "emote") { Emote.toggle(t); return; }
   if (act === "surrender") { surrender(); return; }
-  if (act === "log") {
-    G.showLog = !G.showLog; Prefs.set("logOpen", G.showLog);
-    const d = $("#logdrawer"); if (d) d.classList.toggle("open", G.showLog);
-    $$('[data-act="log"].tb-btn', boardEl).forEach(b => b.classList.toggle("on", G.showLog));
-    const f = $(".ld-fold", boardEl); if (f) f.setAttribute("aria-expanded", G.showLog);
-    const lg_ = $("#log"); if (lg_) { lg_.innerHTML = G.showLog ? logLinesHTML() : ""; lg_.scrollTop = lg_.scrollHeight; }   // v3.62.1 접어 둔 동안은 줄을 그리지 않는다
-    return;
-  }
   if (act === "do-cancel") { G.sel = null; G.inspect = null; render(); return; }
   // 상대 카드나 내 차례가 아닐 때 누른 전장 카드: 크게 보기
   if (act === "slot" && (!ctrl || +t.dataset.p !== me.idx)) {
