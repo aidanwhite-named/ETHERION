@@ -122,7 +122,10 @@ if (typeof addEventListener === "function" && typeof document !== "undefined") {
   addEventListener("pagehide", () => Resume.save());
   document.addEventListener("visibilitychange", () => { if (document.hidden) Resume.save(); });
   if (BackNav.on) {
-    addEventListener("pointerdown", e => { if (e.isTrusted) BackNav.arm(); }, true);   // 사람이 누른 것만(게임이 만든 Esc 등은 사용자 활성화가 아니다)
+    /* 사람이 누른 것만(게임이 만든 Esc 등은 사용자 활성화가 아니다). 마우스는 누를 때, 손가락 · 펜은 뗄 때 — 터치의 pointerdown은 사용자 활성화가 아니라서
+       (HTML 규격: 터치는 pointerup · touchend가 활성화) 그때 쌓은 칸은 사파리 · 크롬이 뒤로가기 때 건너뛸 수 있다(2026-12-01 모바일 점검) */
+    addEventListener("pointerdown", e => { if (e.isTrusted && e.pointerType === "mouse") BackNav.arm(); }, true);
+    addEventListener("pointerup", e => { if (e.isTrusted && e.pointerType !== "mouse") BackNav.arm(); }, true);
     addEventListener("keydown", e => { if (e.isTrusted && !e.repeat) BackNav.arm(); }, true);
     addEventListener("popstate", () => BackNav.pop());
   }

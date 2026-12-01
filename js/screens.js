@@ -33,7 +33,8 @@ const Bg = {
     const A = MENU_ART ? (mob && MENU_ART.m || MENU_ART.src) : TITLE_ART && TITLE_ART.src;
     const T = MENU_ART && (mob && MENU_ART.titansM || MENU_ART.titans);   // v3.48.1 세 존재 층(투명) — 배경 위에 겹친다
     const u = x => `url("${new URL(x, location.href).href}")`;
-    if (A) art.style.backgroundImage = T ? `${u(T)}, ${u(A)}` : u(A);
+    /* 2026-12-01 메뉴 그림(1.4MB)은 타이틀 그림을 다 받은 뒤에 건다(index.html afterTitle) — 숨은 층이라도 걸면 바로 받아 타이틀 그림과 망을 나눠 썼다 */
+    if (A) (typeof afterTitle === "function" ? afterTitle : f => f())(() => { art.style.backgroundImage = T ? `${u(T)}, ${u(A)}` : u(A); });
     if (MENU_ART) art.classList.add("own");
     this.cv.parentNode.insertBefore(art, this.cv);
   },
@@ -193,7 +194,7 @@ function ringSVG() {
 }
 /* 타이틀 그림 (가이드 0.2 · 2.17): 배경 · 세 존재 · 로고가 모두 들어 있는 그림 한 장. null이면 예전 타이틀(코드로 그린 고리와 로고).
    w · h는 그림의 비율, focus는 그림 속 로고 가운데(0~1) — 입장 연출의 문이 여기서 열린다. 더 큰 그림으로 바꿀 때 비율이 같으면 src만 고친다 */
-/* v3.41 폰 · 앱(html.mobile)은 1920×1080 판(title_art_m.jpg) — 4K를 폰 메모리에 풀면 약 33MB, 1920이면 8MB. PC는 4K 그대로 */
+/* v3.41 폰 · 앱(html.mobile)은 1920×1080 판(title_art_m.jpg) — 4K를 폰 메모리에 풀면 약 33MB, 1920이면 8MB. PC는 4K 그대로(2026-12-01부터 4K · 레티나 PC만, 아래 TITLE_BIG) */
 /* v3.45 메뉴 화면(대기실 · 상점 · 교역소 · 덱 조정실 · 원정 · 순례 · 관리자 · 입장 관문) 배경 그림. null이면 타이틀 그림을 그대로 쓴다(지금).
    메뉴 전용 그림을 받으면 여기만 고친다 — 예: { src: "img/ui/menu/menu_bg.jpg", m: "img/ui/menu/menu_bg_m.jpg" }(m = 폰 · 앱용 1920×1080). 프롬프트 tools/art/prompts/scenes.md */
 /* v3.55.7 메뉴 배경은 세 존재 그림(scenes.md 2번) 한 장 — 검은 하늘 · 가운데 아래가 비어 메뉴 글자가 읽힌다. 원본 PNG는 tools/art/out/raw/ui/menu/titans_net.png.
@@ -202,7 +203,8 @@ const MENU_ART = { src: "img/ui/menu/menu_bg.jpg?v=2", m: "img/ui/menu/menu_bg_m
 /* 2026-11-28 새 타이틀 그림(절대자 셋 · 맨 위 빈 원의 실루엣 · 로고 한가운데) — PC 3840×2160, 폰 · 앱은 같은 그림의 1920×1080 판(title_art_m.jpg).
    받은 원본은 Gemini 2752×1536(워터마크를 지운 것 tools/art/out/raw/ui/title/title_art_1128.png) — 양옆 11px씩 잘라 16:9로 맞추고 PC 판은 1.4배 키웠다. 예전 폰 전용 그림 title_art_v2.jpg(로고가 아래)는 쓰지 않는다.
    tall = 세로 화면에서 그림을 가로폭의 k배로 키우고 로고를 화면 높이 ly 자리에 둔다(css/title-art.css 와 같은 값을 --tk · --tly 로 넘긴다) */
-const TITLE_ART = document.documentElement.classList.contains("mobile") ? { src: "img/title/title_art_m.jpg?v=1128b", w: 1920, h: 1080, focus: [.5, .52], tall: { k: 2.05, ly: .45 } } : { src: "img/title/title_art.jpg?v=1128b", w: 3840, h: 2160, focus: [.5, .52], tall: { k: 2.05, ly: .45 } };
+/* 2026-12-01 큰 판은 index.html이 정한 TITLE_BIG(화면 실제 픽셀이 2000을 넘는 PC)만 — 1920×1080 이하 PC는 폰과 같은 1920px 판(2MB → 0.6MB, 첫 화면이 빨리 뜬다) */
+const TITLE_ART = !(typeof TITLE_BIG !== "undefined" ? TITLE_BIG : !document.documentElement.classList.contains("mobile")) ? { src: "img/title/title_art_m.jpg?v=1128b", w: 1920, h: 1080, focus: [.5, .52], tall: { k: 2.05, ly: .45 } } : { src: "img/title/title_art.jpg?v=1128b", w: 3840, h: 2160, focus: [.5, .52], tall: { k: 2.05, ly: .45 } };
 /* 2026-12-01 그림 입장(js/portal.js artEnter): 타이틀 그림이 화면에 놓인 자리(css/title-art.css와 같은 셈)와 맨 위 "빈 원"(아르케) 자리, 내려앉을 지도.
    빈 원 = 3840×2160 그림의 (1925, 159) · 안쪽 반지름 135px. 린데어 환석 = 지도 좌표 (712, 700) / 1200×900 (js/kailan.js p_linde) */
 const ENTRY_MAP = document.documentElement.classList.contains("mobile") ? { src: "img/ui/map/kailan_base_m.jpg", size: [1600, 1200] } : { src: "img/ui/map/kailan_base.jpg", size: [2000, 1500] };
@@ -240,6 +242,7 @@ function showTitle() {
     /* 2026-12-01 예전(v3.9.7)에는 브라우저가 소리를 막아 둔 채 처음 누르면 그 누름으로 음악만 켜고 타이틀에 머물렀다 —
        처음 연 창에서 Begin이 "아무 반응 없음"으로 보였다(사용자). 이제 첫 누름에 바로 들어간다(소리 잠금은 같은 누름에 풀린다) */
     App.screen = "leaving";
+    if (typeof afterTitle === "function") afterTitle.now();   /* 그림을 다 받기 전에 눌렀으면 미뤄 둔 메뉴 · 지도 그림을 지금 받는다 */
     const ring = $("#title .t-ring").getBoundingClientRect();
     let at = { x: ring.left + ring.width / 2, y: ring.top + ring.height / 2 };
     if (TITLE_ART) {   /* 그림이 화면을 덮도록(cover) 늘어난 뒤의 로고 자리 */
@@ -264,7 +267,7 @@ function showTitle() {
   /* 입장은 Begin 단추(또는 Enter 키)로만 — 빈 곳을 누르면 들어가던 것은 뺐다(창을 처음 누를 때 바로 들어가 버림) */
   App.titleGo = go;
   /* 그림 입장에 쓸 지도를 미리 받아 둔다(누른 뒤 1.7초에 나온다) */
-  if (TITLE_ART) setTimeout(() => { const im = new Image(); im.decoding = "async"; im.src = ENTRY_MAP.src; App.entryMapImg = im; }, 1500);
+  if (TITLE_ART) (typeof afterTitle === "function" ? afterTitle : f => setTimeout(f, 1500))(() => { if (App.entryMapImg) return; const im = new Image(); im.decoding = "async"; im.src = ENTRY_MAP.src; App.entryMapImg = im; });   /* 2026-12-01 타이틀 그림을 다 받은 뒤에(예전: 1.5초 뒤 — 느린 망에서는 타이틀 그림과 겹쳤다) */
 }
 document.addEventListener("keydown", e => {
   if (App.screen === "title" && App.titleGo && e.key === "Enter" && !e.repeat) { e.preventDefault(); App.titleGo(); }
@@ -646,14 +649,13 @@ function showLobby() {
       <main class="deck-view lobby-mid" id="deck-view">
       <aside class="chat lobby-chat" aria-label="대기실 채팅">
         <div class="chat-head"><h3 class="panel-title">대기실 채팅</h3><span class="net off" id="chat-net"></span></div>
+        <div class="side-altar chat-altar" id="side-altar"></div>
         ${typeof Notice !== "undefined" ? Notice.html("ntc-lobby") : ""}
         <div class="chat-log" id="chat-log"></div>
         <form class="chat-form" id="chat-form"><input id="chat-in" maxlength="200" placeholder="메시지 입력…" autocomplete="off" aria-label="채팅 메시지"><button class="btn sm primary" type="submit">보내기</button></form>
       </aside>
       </main>
       <aside class="side-col">
-      <button type="button" class="lf-tog lf-side" data-fold="side" title="출정의 단 접기 · 펴기" aria-label="출정의 단 접기 · 펴기"><i aria-hidden="true"></i></button>
-      <div class="side-altar" id="side-altar"></div>
       </aside>
     </div>
   </section>`;   /* v3.55.4 튜토리얼 · 매뉴얼 · 룰북 명판은 뺐다 — 튜토리얼은 상단 띠, 매뉴얼 · 룰북은 연대기 머리 */
@@ -672,6 +674,10 @@ function showLobby() {
   $$(".deck-tile", root).forEach(b => b.addEventListener("dblclick", () => { if (!b.classList.contains("locked") && !lobbyCompact()) showEditor(b.dataset.g); }));
   renderDeckView();
   renderChat.drawn = false; renderChat();
+  { /* 2026-12-01 목록 높이가 바뀌어도(공지가 뜨고 빠짐 · 창 크기) 맨 아래를 보던 중이면 맨 아래에 붙여 둔다 */
+    const log = $("#chat-log"); let end = true;
+    log.addEventListener("scroll", () => { end = log.scrollHeight - log.scrollTop - log.clientHeight < 40; }, { passive: true });
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { if (end) log.scrollTop = log.scrollHeight; }).observe(log); }
   if (typeof Notice !== "undefined") Notice.mount($(".ntc-lobby", root));
   if (typeof LobbyChat !== "undefined") LobbyChat.start();
   $("#chat-form").addEventListener("submit", async e => {
@@ -691,9 +697,9 @@ function placeLobbyChat() {
 }
 function renderDeckView() {
   placeLobbyChat();
-  if (lobbyCompact()) return;   /* v3.32.2 폰 · 앱: 출정의 단은 깃발을 누르면 뜨는 출정 창에 */
+  const side = $("#side-altar");   /* 2026-12-01 출정 단추(컴퓨터와 대전 · 온라인 대전 …)는 채팅창 머리 아래 한 줄(사용자 — 오른쪽 열을 걷어 채팅을 넓힘) */
+  if (lobbyCompact()) { if (side) side.innerHTML = ""; return; }   /* v3.32.2 폰 · 앱: 출정의 단은 깃발을 누르면 뜨는 출정 창에 */
   const f = App.lobbyGroup;
-  const side = $("#side-altar");   /* v3.36 출정의 단은 오른쪽 열 아래 2 × 2 */
   if (side) { side.innerHTML = altarHTML(f, true); bindAltar(side, f); }
   fitLobby();
 }
@@ -716,13 +722,12 @@ function altarHTML(f, side) {
   const pilOn = typeof PILGRIM !== "undefined" && PILGRIM.open;   /* 2026-11-28 순례 잠시 닫음(PILGRIM.open) */
   const expOn = typeof Exp !== "undefined" && Exp.get() && !Exp.get().over;   /* v3.26 대기실의 원정 자리는 순례로. 원정은 하던 것을 마칠 때만 보인다 */
   /* 2026-11-15 출정의 단 단추는 모두 같은 모양(금테 · 밤색 바탕, css/realm.css .altar .btn.rite) — 순례 금색 · 온라인 보라 · 컴퓨터와 대전 강조를 걷어냄 */
-  /* v3.36 PC 대기실: 오른쪽 열 아래 2 × 2 — 덱 조정실 · 컴퓨터와 대전 / 순례 · 온라인 대전 (원정 계속은 아래 한 줄) */
-  if (side) return `<div class="altar side-altar-in"><div class="altar-gates g2">
-        <button class="btn rite" id="go-edit" title="덱 조정실">${menuIcon("quill")}<b>덱 조정실</b><small>DECK</small></button>
+  /* 2026-12-01 PC 대기실: 채팅창 머리 아래 한 줄 — 컴퓨터와 대전 · (순례) · 온라인 대전 · (원정 계속). 덱 조정실 단추는 뺐다(사용자 — 덱을 두 번 누르면 덱 조정실) */
+  if (side) return `<div class="altar side-altar-in"><div class="altar-gates bar">
         <button class="btn rite" id="go-ai" title="컴퓨터와 대전" ${playable ? "" : "disabled"}>${menuIcon("duel")}<b>컴퓨터와 대전</b><small>SPARRING</small></button>
         ${pilOn ? `<button class="btn rite" id="go-pil" title="성로 순례 — 하루에 한 번 열리는 길. 여덟 관문과 망각의 숲">${menuIcon("road")}<b>순례</b><small>PILGRIMAGE</small></button>` : ""}
-        <button class="btn rite${pilOn ? "" : " g2-wide"}" id="go-pvp" title="온라인 대전"${playable ? "" : "disabled"}>${menuIcon("banners")}<b>온라인 대전</b><small>ONLINE</small></button>
-        ${expOn ? `<button class="btn rite g2-wide" id="go-exp" title="칠룡의 고리 원정 — 하던 원정을 마저 한다 (새 원정은 열리지 않음)">${menuIcon("ring")}<b>원정 계속</b><small>EXPEDITION</small></button>` : ""}
+        <button class="btn rite" id="go-pvp" title="온라인 대전"${playable ? "" : "disabled"}>${menuIcon("banners")}<b>온라인 대전</b><small>ONLINE</small></button>
+        ${expOn ? `<button class="btn rite" id="go-exp" title="칠룡의 고리 원정 — 하던 원정을 마저 한다 (새 원정은 열리지 않음)">${menuIcon("ring")}<b>원정 계속</b><small>EXPEDITION</small></button>` : ""}
       </div></div>`;
   return `<div class="dv-actions altar">
       <button class="btn rite-side" id="go-edit">${menuIcon("quill")}<span>덱 조정실</span></button>
@@ -770,7 +775,7 @@ function fitLobby() {
   placeLobbyChat();
   dv.classList.remove("dv-fit"); lobby.style.removeProperty("--lobby-h");
   if (matchMedia("(max-width: 1180px)").matches) return;
-  const folded = lobby.classList.contains("fold-vault") || lobby.classList.contains("fold-side");
+  const folded = lobby.classList.contains("fold-vault");   /* 2026-12-01 오른쪽 열(fold-side)은 PC에서 없어졌다 */
   let lh = vault.getBoundingClientRect().height;
   if (folded) lh = Math.max(innerHeight - lobby.getBoundingClientRect().top - (parseFloat(getComputedStyle(lobby).paddingTop) || 0) - 24, 480);
   lobby.style.setProperty("--lobby-h", Math.round(lh) + "px");

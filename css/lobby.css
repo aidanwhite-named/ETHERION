@@ -97,13 +97,34 @@ html:not(.appui) .screen-lobby .lobby-mid > .chat { position: static; flex: 1 1 
   html:not(.appui) .screen-lobby .lobby-mid > .chat { min-height: 0; }
   html:not(.appui) .screen-lobby .deck-view.lobby-mid.dv-fit { min-height: 0; position: sticky; top: var(--stick-top, 84px); height: min(var(--lobby-h, 100dvh), calc(100dvh - var(--stick-top, 84px) - 22px)); }
 }
-.screen-lobby .lobby-chat .chat-log { min-height: 0; }
+/* 2026-12-01 채팅창은 세로 flex — 머리 · 출정 단추 · 공지 · 입력칸은 제 높이, 메시지 목록이 남는 높이를 다 쓴다(사용자: 입력칸만 크고 목록이 작았다).
+   예전 grid 네 줄(auto auto 1fr auto)은 공지가 없을 때(.ntc.empty = display: none) 줄이 하나씩 밀려 입력칸이 1fr 줄에 들어갔다 */
+.screen-lobby .lobby-chat { display: flex; flex-direction: column; }
+.screen-lobby .lobby-chat > * { flex: none; }
+.screen-lobby .lobby-chat > .chat-log { flex: 1 1 0; min-height: 120px; overflow-y: auto; }
+.screen-lobby .lobby-chat > .chat-form { align-items: center; }
+.screen-lobby .lobby-chat > .chat-form input { height: 40px; min-height: 0; }
+.screen-lobby .lobby-chat > .chat-form .btn { height: 40px; min-height: 0; padding-block: 0; }
+.screen-lobby .chat-altar:empty { display: none; }
+/* PC: 오른쪽 열(출정의 단)을 걷었다 — 출정 단추는 채팅창 머리 아래 한 줄(.chat-altar), 덱 조정실은 덱을 두 번 눌러서 */
+html:not(.appui) .screen-lobby .side-col, html:not(.appui) .screen-lobby .lf-side { display: none !important; }
+html:not(.appui) .screen-lobby .lobby { grid-template-columns: var(--lv-w, 400px) minmax(0, 1fr) !important; }
+@media (max-width: 1500px) { html:not(.appui) .screen-lobby .lobby { --lv-w: 330px; } }
+@media (max-width: 1180px) { html:not(.appui) .screen-lobby .lobby { --lv-w: 300px; } }
+@media (max-width: 760px) { html:not(.appui) .screen-lobby .lobby { grid-template-columns: minmax(0, 1fr) !important; } }
+html .screen-lobby .lobby-chat > .chat-altar.side-altar { order: 0; margin: 8px 0 2px; }
+.screen-lobby .chat-altar .altar { width: 100%; max-width: none; margin: 0; padding: 0; }
+.screen-lobby .chat-altar .altar-gates.bar { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.screen-lobby .chat-altar .btn.rite:not(.rb) { min-height: 52px; padding: 6px 12px; grid-template-columns: auto auto; column-gap: 10px; justify-content: center; align-content: center; }
+.screen-lobby .chat-altar .btn.rite .m-ico { grid-row: span 2; width: 24px; height: 24px; margin: 0; }
+.screen-lobby .chat-altar .btn.rite b { font-size: 16px; justify-self: start; }
+.screen-lobby .chat-altar .btn.rite small { justify-self: start; }
+@media (max-width: 760px) { .screen-lobby .chat-altar .altar-gates.bar { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* 폰 · 앱식 배치: 오른쪽 열 = 채팅(남는 높이를 다 씀) */
 html.appui .screen-lobby .side-col { align-self: stretch; display: flex; flex-direction: column; min-height: 0; }
 html.appui .screen-lobby .side-col > .lobby-chat { position: static; flex: 1 1 0; height: auto; min-height: 0; }
-.screen-lobby .lobby-chat { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 html:not(.appui) .screen-lobby .lobby-mid .chat-log { font-size: 15.5px; gap: 10px; padding: 8px 4px; }
 html:not(.appui) .screen-lobby .lobby-mid .msg .who { font-size: 14px; }
-html:not(.appui) .screen-lobby .lobby-mid .chat-form input { font-size: 15px; min-height: 40px; }
+html:not(.appui) .screen-lobby .lobby-mid .chat-form input { font-size: 15px; }
 .screen-lobby .lobby-chat .net.on { color: #8fd6a0; }
 .msg.adm .who { color: var(--gold-hi); }

@@ -1234,13 +1234,14 @@ const SHRINE_SVG = `<svg class="shrine" viewBox="-16 -26 132 174" aria-hidden="t
          파일이 있으면 저절로 쓰고, 없으면 그림 없이 구슬 · 결정 · 금빛 고리만 보인다.
    코드: 가운데 구슬과 숫자, 결정 12칸, 위대한 정수 1칸. 자리는 아래 ETHER_SLOTS 표 하나 — 새 그림에 맞춰 옮길 때는 이 표만 고친다. */
 const ETHER_ART = { size: 287, back: "img/ui/ether/ether_back.png?v=5",   /* v3.42 새 그림(1024px 중 구멍 372px → 287, 룬 고리 반지름 52~66 · 결정은 58.8 둘레) */ front: "img/ui/ether/ether_front.png", has: { back: false, front: false } };
-(function probeEtherArt() {
+/* 2026-12-01 제단 그림(1.9MB)은 첫 화면에 쓰지 않는다 — 타이틀 그림을 다 받은 뒤에 받는다(index.html afterTitle). 먼저 받으면 느린 망에서 타이틀 그림이 몇 초 늦게 떴다 */
+(typeof afterTitle === "function" ? afterTitle : f => f())(function probeEtherArt() {
   for (const k of ["back", "front"]) {
     const im = new Image();
     im.onload = () => { ETHER_ART.has[k] = true; if (document.querySelector(".ether.altar")) try { render(); } catch (e) {} };
     im.src = ETHER_ART[k];
   }
-})();
+});
 /* [x, y, 돌림(도)] — viewBox 0..200, 구슬 가운데 (100, 100) 반지름 50. 돌림 0 = 뾰족한 끝이 위.
    0번 = 위대한 정수(금 마름모), 1~12번 = 결정(차례대로 채워진다). 12시에 정수, 시계 방향으로 고르게(360 / 13도씩).
    v3.64: 결정 9 → 12칸. 칸 수는 RULES.essence + RULES.maxCrystals 를 따른다 */

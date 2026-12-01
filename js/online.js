@@ -667,3 +667,8 @@ async function onlineJoinUI(deck, code) {
     ui.fail(t); Online.reset();
   }
 }
+/* 2026-12-01 폰: 앱을 바꿨다 돌아오거나(안드로이드 · iOS) 사파리가 얼려 둔 페이지를 되살리면(bfcache) 붙잡아 둔 판 poll이 죽은 연결일 수 있다 —
+   끊고 1.5초 뒤 새로 묻는다(srvPoll). 서버는 90초 안에 다시 물으면 그대로 이어 준다(MATCH.goneMs) */
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+  const S = Online.srv; if (!document.hidden && S && S.live && S.ctl) try { S.ctl.abort(); } catch (e) {}
+});

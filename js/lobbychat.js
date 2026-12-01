@@ -169,3 +169,6 @@ const Notice = {
   }
 };
 addEventListener("resize", () => { clearTimeout(Notice._rz); Notice._rz = setTimeout(() => { for (const el of Notice.els) if (el.isConnected) Notice.fitVp(el); }, 150); });
+/* 2026-12-01 폰: 앱을 바꿨다 돌아오거나(안드로이드 · iOS) 사파리가 페이지를 얼려 두었다 되살리면(bfcache) 붙잡아 둔 poll은 끊겼거나 죽은 연결일 수 있다 —
+   기다리지 않고 바로 새로 묻는다(실패가 쌓였으면 최대 15초 기다리던 것도 건너뛴다) */
+document.addEventListener("visibilitychange", () => { if (!document.hidden && LobbyChat.running) { LobbyChat.stop(); LobbyChat.start(); } });
