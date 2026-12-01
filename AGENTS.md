@@ -196,6 +196,7 @@
 - 거래로 오가는 조각의 장부 이유는 "거래…"로 시작한다(경험치에서 빠짐, `js/level.js` `noXp`).
 
 ## 룰북 (v3.55)
+- **관리자 상점 값 · 확률 보기 (2026-12-01, 사용자)**: 관리자 「상점 설정」의 **값** 칸 = `shop.c[id].price`(서버가 정본, 비우면 `shopPriceBase` — `PRICE_OVERRIDE` → 등급 값). `shopPrice`는 이 값을 먼저 본다(구매 · 다 가진 카드 환산 · 레거시 환불). **팔면 `shopSellPrice` = 상점 값 × `SHOP_SELL_RATE`(0.6, 내림)**만 돌려준다(2026-12-01, 사용자). 무작위로 무언가를 주는 곳의 확률은 `js/odds.js` `Odds`(수레바퀴 · 문양 맞추기 · 판 끝 행운 · 순례(`PILGRIM.open`일 때만) · 승화) 한 창에 모으고, 단추는 `Odds.btn(섹션)`. 숫자는 상수에서 읽는다 — **새 뽑기 · 확률 보상을 만들면 `Odds.SECTIONS`에 더하고** `node tools/odds/test.js`. 유료 판매를 붙일 때의 게임 안 확률 공개 자리다.
 - 게임의 짜임(상점 · 합성 · 파친코 · 순례 · 보상 · 계정 …) 설명은 `js/rulebook.js`(대기실 명판 「룰북」). 글은 맨 아래 `RULEBOOK`, **숫자는 글에 쓰지 않고** `{값 이름}` → `RB_VALUES`(게임 상수에서 읽음), 여러 줄 표는 `RB_TABLES`. 매뉴얼은 대전 규칙 · 카드 읽기 쪽만.
 - 상수 이름을 바꾸거나 새 규칙(재화 · 보상 · 확률)을 만들면 룰북 값 · 글도 함께 보고 `node tools/rulebook_check.js`를 돌린다.
 
@@ -220,7 +221,7 @@
 - 시험: `node tools/rooms/test.js`(서버 API 58개) · `node tools/rooms/e2e.js [스크린샷 폴더]`(headless Chrome 창 둘로 방 만들기 → 입장 → 채팅 → 준비 → 한 판 → 전적 → 내보내기 · 나가기, PC · 폰 스크린샷. 임시 서버 · 임시 데이터). e2e는 기본이 서버 중계(진짜 게임과 같은 길), `--local` = 시험용 통로(BroadcastChannel), `--peerjs` = PeerJS. 윈도는 `CHROME` 환경 변수 또는 기본 설치 경로.
 
 ## 대기실 채팅 · 공지 (2026-12-01, 사용자)
-- PC 대기실 가운데 = 대기실 채팅(예전 덱 요약 자리), 폰 · 앱식 배치는 오른쪽 열(`js/screens.js` `placeLobbyChat`). 서버 모드면 대기실에 있는 사람끼리(`server/lobby.js` — `POST /api/lobby`, long-poll · 메모리에만), 서버 없이 연 게임은 예전처럼 이 기기에만(`ChatNet`). 기기 쪽 `js/lobbychat.js` `LobbyChat`.
+- PC 대기실 가운데 = [고른 덱 패널 | 대기실 채팅] 반반(2026-12-01 사용자 — 덱 패널은 `renderLobbyDeck`: 덱 점수 `deckScoreHTML`(덱 조정실과 같은 함수) 아래 탭 셋 — 카드 구성 · 내 전적 `lobbyStatsHTML` · 퀘스트 `lobbyQuestHTML`(받기 · 바꾸기 바로), 연 탭만 그림 · 서버에 따로 묻지 않음, 1000px 아래는 위아래), 폰 · 앱식 배치는 채팅이 오른쪽 열 · 덱 요약은 출정 창(`js/screens.js` `placeLobbyChat`). 서버 모드면 대기실에 있는 사람끼리(`server/lobby.js` — `POST /api/lobby`, long-poll · 메모리에만), 서버 없이 연 게임은 예전처럼 이 기기에만(`ChatNet`). 기기 쪽 `js/lobbychat.js` `LobbyChat`.
 - **공지** = 관리자가 쓴 글(`db.notices`, 관리자 보관소 "공지" 탭 `bindNoticeAdmin`). 대기실 채팅창 머리와 대전 화면의 예전 전투 기록 자리(`#bnotice`, 전투 기록 서랍은 뺐다 — 판 기록은 `G.log` · 개발용 로그는 결과 창 단추)에 같은 `Notice`가 돈다. 공지 · 채팅 글은 `esc()`로만 넣는다(관리자 글도 HTML로 읽지 않음). 설명 `docs/SERVER.md` 5.55.
 - 대전의 공지 상자는 `PATCH.OPAQUE`(arc-host 클래스)라 render가 속을 건드리지 않는다 — 속은 `Notice`가 굴린다.
 
@@ -245,6 +246,9 @@
 - **배경음은 Gemini(Lyria), 효과음은 생성 AI 없이 코드로 직접 합성한다**(2026-11-16~, 사용자가 Stable Audio 결과를 원치 않음). v1 도구는 `tools/sfx/synth/` — `render.py`가 `tools/sfx/prompts/sfx.jsonl`의 `sounds[].single` 문장을 읽어 `<키>.ogg · .mp3`를 만든다. 손 레시피(`recipes_common.py` · 짧은 음악 `recipes_music.py`)가 있으면 그것, 없으면 문장 엔진(`recipes_text.py`: 낱말 → `layers.py`의 층, 마디 순서 = 시간)이 만든다. 실행 `~/develop/sfx-synth/.venv/bin/python tools/sfx/synth/render.py <폴더> [키 · 접두어* …] -j8`(numpy · scipy venv, ffmpeg), 고른 층만 보기 `--plan`, 검사 `check.py <폴더>`. 같은 키는 늘 같은 소리. 소리가 마음에 안 들면 그 키의 손 레시피를 `recipes_common.py`에 더한다. 만든 파일을 `audio/sfx/`에 같은 이름으로 넣는다(새 키면 `index.json` · `index.js`에도). 배경음 지시서 `tools/bgm/PROMPT_BGM_MINOR.md`(서정 · 비장 · 단조판 — 지금 기준, 같은 15곡 이름 · 쓸 곳. 옛 판 · 만드는 법은 `tools/bgm/PROMPT_BGM.md`: 15곡, 1부 서정적인 랩소디 5 + 2부 성향이 다른 10, 쓸 곳은 타이틀 1 · 대기실 쪽 7 · 대전 7 제안), 효과음 `tools/sfx/PROMPT_SFX.md`(공용 158 + 카드 706장 = 소리 1,279키).
 - **카드마다 공격 · 방어 소리가 다르다**(마법은 발동, 아이템은 장착). 새 카드를 만들면 `tools/sfx/notes/<깃발>.json`에 소리 지시도 함께 쓰고(쓰는 법 PROMPT_SFX.md 6장) `node tools/sfx/build_sfx_prompts.js` → `tools/sfx/prompts/`. 지시가 없는 카드는 도구가 알려 준다.
 - 받은 소리 파일은 `audio/inbox/bgm/` · `audio/inbox/sfx/`(카드는 `cards/`)에 들어온다. 테이크 나누기는 `prompts/sfx.jsonl`의 `takes`를 따른다.
+
+## 대전 화면 정리 (2026-12-01, 사용자)
+- 가운데 띠: 내 준비 단계에는 ROUND 옆에 "지금 할 일"(`phaseNowHTML` — 방향 화살표 · 내 공격/방어 준비 · 할 일 한 줄). 놀이 상자(파친코 · 결정)는 기본으로 접힌다(`arcToggleMount`, `Prefs arcOpen`). 내 생명 판에는 핸드 수를 두지 않는다(핸드가 옆에 보임). 명판 둘째 줄은 사람도 깃발 이름(전적은 말풍선). PC 전장 바탕은 `css/relic-art.css`의 전장 그림 — 타이틀 그림 규칙(`title-sm`)을 `.g-art`에 걸지 않는다.
 
 ## 단축키 (v3.32.4)
 - 전장 단축키는 `js/game.js` keydown 한 곳(1~9 · Q~T · C · X · S · Enter · Esc · 코인 Space/Enter · R · **A = 코인 자동으로 봉인**). M · N은 `js/bgm.js`(음악 · 효과음). 새 키를 쓰기 전에 둘 다 보고, 한글 자판 글자(ㄱ · ㅁ …)도 받는다. 새 키는 `focusIdleHTML`의 표와 `js/manual.js` 단축키 표에도 적는다.

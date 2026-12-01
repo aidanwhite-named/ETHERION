@@ -64,4 +64,5 @@ html.fx-lite .t-art { animation: artIn 1.8s ease-out both; }
 
 /* v3.41 폰 · 앱: 전장 · 덱 조정실 배경도 1920×1080 판 (4K는 폰 메모리에 약 33MB) */
 html.mobile .screen-game > .g-art, html.mobile .screen-editor > .ed-art,
-html.title-sm .screen-game > .g-art, html.title-sm .screen-editor > .ed-art {   /* 2026-12-01 title-sm = 1920×1080 이하 PC(index.html) */ background-image: url("../img/title/title_art_m.jpg?v=1128b"); }
+html.title-sm .screen-editor > .ed-art {   /* 2026-12-01 title-sm = 1920×1080 이하 PC(index.html) — 덱 조정실만. 전장(.g-art)은 PC도 relic-art.css의 전장 그림(battle_bg.jpg)이다:
+   여기에 html.title-sm .g-art를 함께 적었더니 세기가 relic-art.css보다 높아 1920 이하 PC 전장 바탕이 로고 박힌 타이틀 그림으로 바뀌었다(내 전장 칸 뒤에 큰 ETHERION 글자) */ background-image: url("../img/title/title_art_m.jpg?v=1128b"); }

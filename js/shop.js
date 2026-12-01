@@ -1,7 +1,7 @@
 /* ETHERION — 상점
    모든 카드가 있다. 왼쪽은 조직도(상점 → 3진영 → 9단체): 진영을 누르면 그 진영의 단체가 펼쳐지고,
    단체를 누르면 오른쪽에 그 단체의 카드가 가격과 함께 나온다. 카드를 누르면 원본 카드와 구매·판매 버튼.
-   v1.4.3: 판매는 산 값 그대로 돌려받는다. 덱에 넣어 둔 장수만큼은 팔 수 없다.
+   v1.4.3: 판매는 산 값 그대로 돌려받는다 → 2026-12-01 상점 값의 60%(shopSellPrice). 덱에 넣어 둔 장수만큼은 팔 수 없다.
    가격은 economy.js의 cardPrice.
    v1.6: 카드마다 등급(js/grades.js)을 구매·판매 버튼 왼쪽에 등급 색으로 보인다.
    v3.0: 값은 shopPrice(v3.54 등급별 — 일반 100 · 고급 200 · 레어 500 · 에픽 700 · 유니크 800, 스페셜 · 강화는 사고팔지 않음), 등급별 재고(SHOP_STOCK), 관리자는 무료·무제한, 여러 장 구매,
@@ -90,7 +90,7 @@ function shopCardTile(c, u) {
     <div class="sc-btns">
       ${gradeBadgeHTML(c, "sc-grade")}
       <button type="button" class="btn xs gold sc-buy" data-buy="${c.id}" ${off ? "disabled" : ""} title="${why}">${label}</button>
-      <button type="button" class="btn xs sc-sell" data-sell="${c.id}" ${Store.sellable(u, c.id) ? "" : "disabled"} title="${(u.collection[c.id] || 0) ? (Store.sellable(u, c.id) ? fmtGold(price) + "에 1장 판매 (재고로 돌아감)" : "덱에 들어 있는 카드는 팔 수 없습니다") : "가진 카드가 없습니다"}">판매</button>
+      <button type="button" class="btn xs sc-sell" data-sell="${c.id}" ${Store.sellable(u, c.id) ? "" : "disabled"} title="${(u.collection[c.id] || 0) ? (Store.sellable(u, c.id) ? fmtGold(shopSellPrice(c)) + "에 1장 판매 (상점 값의 " + Math.round(SHOP_SELL_RATE * 100) + "% · 재고로 돌아감)" : "덱에 들어 있는 카드는 팔 수 없습니다") : "가진 카드가 없습니다"}">판매</button>
     </div>
   </div>`;
 }
@@ -248,7 +248,7 @@ async function shopCardModal(id) {
   const canSell = Store.sellable(u, id) > 0;
   const qty = Store.isGuest(u) ? [] : [1, 4, 10].filter(n => n <= room);   // v3.37 필멸자는 둘러보기만
   const btns = [{ label: "닫기", value: null }];
-  if (canSell) btns.push({ label: admin ? "1장 판매 (재고로)" : `1장 판매 (+${fmtGold(price)})`, value: "sell" });
+  if (canSell) btns.push({ label: admin ? "1장 판매 (재고로)" : `1장 판매 (+${fmtGold(shopSellPrice(c))})`, value: "sell" });
   if (GROUPS[c.group] && Store.ownsGroup(u, c.group)) btns.push({ label: "덱 조정실에서 보기", value: "editor" });
   if (admin && left < Store.shopMax(id)) btns.push({ label: "이 카드 재고 채우기", value: "restock" });
   if (admin) btns.push({ label: "상점 설정…", value: "admin", cls: "alt" });   // v3.37 관리자 상점
@@ -342,17 +342,19 @@ async function shopAdminEdit(ids) {
       <label class="sa-row"><span>상점에</span><select id="sa-on"><option value="on" ${o.off ? "" : "selected"}>내놓기 (공개 · 판매)</option><option value="off" ${o.off ? "selected" : ""}>내리기</option></select></label>
       <label class="sa-row"><span>판매 시작</span><input type="datetime-local" id="sa-from" value="${dtv(o.from)}"><small>비우면 바로</small></label>
       <label class="sa-row"><span>판매 끝</span><input type="datetime-local" id="sa-until" value="${dtv(o.until)}"><small>비우면 계속</small></label>
+      <label class="sa-row"><span>값</span><input type="number" id="sa-price" min="1" max="10000000" value="${o.price != null ? o.price : ""}" placeholder="${shopPriceBase(c0)} (기본)"><small>환석 조각 · 비우면 기본 값</small></label>
       <label class="sa-row"><span>재고 최대</span><input type="number" id="sa-max" min="0" max="9999" value="${o.max != null ? o.max : ""}" placeholder="${stockMax(c0)} (등급 기본)"><small>비우면 등급 기본</small></label>
       <label class="sa-row"><span>지금 재고</span><input type="number" id="sa-now" min="0" max="9999" placeholder="그대로"><small>비우면 그대로 · 0이면 품절</small></label>
     </div>`;
   const read = w => {
     const q = s => w.querySelector(s).value.trim(), t = s => q(s) ? new Date(q(s)).getTime() : null;
-    val = { on: q("#sa-on") === "on", from: t("#sa-from"), until: t("#sa-until"), max: q("#sa-max") === "" ? null : +q("#sa-max"), now: q("#sa-now") === "" ? null : +q("#sa-now") };
+    val = { on: q("#sa-on") === "on", from: t("#sa-from"), until: t("#sa-until"), max: q("#sa-max") === "" ? null : +q("#sa-max"), price: q("#sa-price") === "" ? null : +q("#sa-price"), now: q("#sa-now") === "" ? null : +q("#sa-now") };
+    if (val.price != null && !(val.price >= 1 && val.price <= 1e7)) { toast("값은 1 이상 10,000,000 이하로 적어 주세요.", "warn"); return false; }
     if (val.from && val.until && val.until <= val.from) { toast("판매 끝이 시작보다 뒤여야 합니다.", "warn"); return false; }
   };
   const r = await modal(html, [{ label: "취소", value: null }, { label: "저장", value: "save", cls: "primary", onClick: read }], { cls: "sa-modal" });
   if (r !== "save" || !val) return;
-  const a = Store.shopSet(ids, { off: val.on ? null : 1, pub: val.on ? 1 : null, from: val.from, until: val.until, max: val.max });
+  const a = Store.shopSet(ids, { off: val.on ? null : 1, pub: val.on ? 1 : null, from: val.from, until: val.until, max: val.max, price: val.price });
   if (a && a.ok === false) { toast(a.msg, "warn"); return; }
   if (val.now != null) Store.shopStock(ids, val.now);
   toast(`${ids.length > 1 ? ids.length + "종" : "「" + c0.name + "」"} 상점 설정을 저장했습니다.`, "good");

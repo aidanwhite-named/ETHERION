@@ -41,21 +41,38 @@ const Replays = {
     const r = this.all()[i]; if (!r) return toast("기록을 찾지 못했습니다.", "warn");
     this.view(r, { onExit: () => { App.screen = null; showJournal("replay"); } });
   },
-  /* 2026-11-28 (사용자) 다시보기 화면: 위 가운데 표에 속도 ×1 ~ ×4 (이 판에서만 — 설정의 연출 속도는 그대로). o = { onExit, back: 끝 창 단추 이름 } */
+  /* 2026-11-28 (사용자) 다시보기 화면: 위 가운데 표에 속도 ×1 ~ ×4 (이 판에서만 — 설정의 연출 속도는 그대로). o = { onExit, back: 끝 창 단추 이름 }
+     2026-12-01 (사용자) 표에 나가기 단추 · 라운드 고르기. 라운드를 고르면 처음부터 속도 0으로 그 라운드 첫 턴까지 단숨에 두고(이어하기와 같은 길),
+     거기서부터 고른 속도로 보여 준다. 뒤로 가는 것도 같은 길(처음부터 다시 둔다) */
   SPEEDS: [1, 2, 3, 4],
-  view(r, o) {
-    o = o || {};
+  view(r, o, seek) {
+    o = o || {}; seek = seek || {};
+    const sp = seek.speed || 1, rounds = Math.max(1, Math.ceil((r.turn || 1) / 2)), at = seek.round || 1;
     App.screen = "game"; Bg.set("off");
+    const old = document.getElementById("replay-tag"); if (old) old.remove();
     const tag = document.createElement("div"); tag.id = "replay-tag";
-    tag.innerHTML = `<b>다시보기</b><small>${r.won ? "이긴 판" : "진 판"} · ${r.turn}턴 — 나가기는 오른쪽 위 메뉴</small><span class="rp-speed" role="group" aria-label="다시보기 속도">${this.SPEEDS.map(s => `<button type="button" class="btn xs${s === 1 ? " on" : ""}" data-rsp="${s}">×${s}</button>`).join("")}</span>`;
+    tag.innerHTML = `<b>다시보기</b><small>${r.won ? "이긴 판" : "진 판"} · ${r.turn}턴</small>`
+      + `<label class="rp-round">라운드 <select data-rround aria-label="라운드로 가기">${Array.from({ length: rounds }, (_, i) => `<option value="${i + 1}"${i + 1 === at ? " selected" : ""}>${i + 1}</option>`).join("")}</select><small>/ ${rounds}</small></label>`
+      + `<span class="rp-speed" role="group" aria-label="다시보기 속도">${this.SPEEDS.map(s => `<button type="button" class="btn xs${s === sp ? " on" : ""}" data-rsp="${s}">×${s}</button>`).join("")}</span>`
+      + `<button type="button" class="btn xs ghost rp-exit" data-rexit>나가기</button>`;
+    let reseek = null;
     tag.addEventListener("click", e => {
+      if (e.target.closest("[data-rexit]")) { if (G && G.cfg.replayView) exitMatch(); return; }
       const b = e.target.closest("[data-rsp]"); if (!b || !G || !G.cfg.replayView) return;
-      G.speed = +b.dataset.rsp; render();
+      if (G.cfg.seekTurn) G.cfg.seekSpeed = +b.dataset.rsp; else { G.speed = +b.dataset.rsp; render(); }
       tag.querySelectorAll("[data-rsp]").forEach(x => x.classList.toggle("on", x === b));
     });
+    tag.addEventListener("change", e => {
+      const s = e.target.closest("[data-rround]"); if (!s || !G || !G.cfg.replayView) return;
+      const on = tag.querySelector("[data-rsp].on");
+      reseek = { round: +s.value, speed: on ? +on.dataset.rsp : 1 };
+      exitMatch();
+    });
     document.body.appendChild(tag);
+    const seekTurn = at > 1 ? at * 2 - 1 : 0;   // 그 라운드의 첫 턴 (js/game.js roundOf)
     startMatch({ mode: "ai", seed: r.seed, p0: r.p0, p1: r.p1, rules: r.rules || undefined, replay: r.log.slice(), replayAll: r.log.slice(), replayView: true, expect: { won: r.won, turn: r.turn },
-      speed: 1, replayBack: o.back, onExit: () => { tag.remove(); if (o.onExit) o.onExit(); } });
+      speed: seekTurn ? 0 : sp, seekTurn: seekTurn || undefined, seekSpeed: sp, replayBack: o.back,
+      onExit: () => { if (reseek) { App.screen = null; this.view(r, o, reseek); return; } tag.remove(); if (o.onExit) o.onExit(); } });
   }
 };
 

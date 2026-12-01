@@ -17,7 +17,7 @@ const Pachinko = {
     const el = document.createElement("div");
     el.className = "pach";
     el.innerHTML = `<div class="pach-cab">
-        <div class="pach-top"><span class="pach-name">KRONEA'S WHEEL · 크로네아의 수레바퀴</span><span class="pach-gold" id="pach-gold"></span></div>
+        <div class="pach-top"><span class="pach-name">KRONEA'S WHEEL · 크로네아의 수레바퀴</span>${typeof Odds !== "undefined" ? Odds.btn("pachinko", "pach-odds") : ""}<span class="pach-gold" id="pach-gold"></span></div>
         <div class="pach-win">
           ${[0, 1, 2].map(i => `<div class="pach-reel" data-r="${i}"><div class="pach-strip"></div></div>`).join("")}
           <div class="pach-line"></div><div class="pach-glass"></div>

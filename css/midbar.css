@@ -1,5 +1,6 @@
 /* ETHERION — 가운데 띠(#board .midbar) · 전장 파친코 글자 (2026-12-01, 사용자)
-   - 띠의 "공격 준비" · "방어 준비" 글과 안내 글은 뺐다(js/game.js phaseText mine · actionBarHTML). 대신 라운드 숫자를 크게.
+   - 띠의 예전 "공격 준비" · "방어 준비" 글과 안내 글은 뺐다(js/game.js phaseText mine · actionBarHTML). 대신 라운드 숫자를 크게.
+     같은 날 뒤에 내 준비 단계에만 "지금 할 일"(phaseNowHTML · 아래 .ph-now)을 라운드 옆 빈자리에 되살렸다(사용자).
    - 1080p 창 이하(높이 1100px 이하)에서는 띠가 컸다(94px — 준비 완료 · 설정칸 80px). 창 높이를 따라 낮춘다.
    - 전장 파친코(js/minigames.js Slot)의 글자가 낮은 해상도에서 9~10px이었다 → 키우고, 긴 안내는 두 줄까지.
    폰 · 앱식 배치(html.appui)는 css/mobile.css 그대로 */
@@ -12,6 +13,17 @@
 .midbar.v7 .actionbar:empty { display: none; }
 html.appui .midbar.v7 .ph-round b { font-size: 26px; }
 html.mobile .midbar.v7 .ph-round b { font-size: 24px; }
+
+/* ---------- 2026-12-01 지금 할 일(js/game.js phaseNowHTML, 사용자): 내 준비 단계에 ROUND 옆 빈자리 ---------- */
+.midbar.v7 .ph-now { display: inline-flex; align-items: center; gap: 12px; min-width: 0; margin-left: 14px; padding-left: 16px; border-left: 1px solid rgba(217, 180, 106, .22); white-space: nowrap; }
+.midbar.v7 .ph-now .pn-dir { font-style: normal; font-size: 22px; line-height: 1; cursor: help; color: var(--rite-atk); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rite-atk) 60%, transparent)); }
+.midbar.v7 .ph-now.pn-def .pn-dir { color: var(--rite-def, #7fb6ff); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rite-def, #7fb6ff) 60%, transparent)); }
+.midbar.v7 .ph-now .pn-t { font-family: var(--kfont, var(--body)), serif; font-size: 21px; font-weight: 800; letter-spacing: .08em; color: #f6e2a8; text-shadow: 0 1px 3px #000; }
+.midbar.v7 .ph-now .pn-tip { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: rgba(230, 216, 187, .72); }
+@media (min-width: 761px) and (max-width: 1599px) { html:not(.mobile) .midbar.v7 .ph-now .pn-tip { display: none; } html:not(.mobile) .midbar.v7 .ph-now .pn-t { font-size: 18px; } }
+html.mobile .midbar.v7 .ph-now { margin-left: 10px; padding-left: 12px; gap: 10px; }
+html.mobile .midbar.v7 .ph-now .pn-t { font-size: 22px; }
+html.mobile .midbar.v7 .ph-now .pn-tip { font-size: 15px; }
 
 /* ---------- 낮은 화면(PC 예전 배치): 띠 높이 ---------- */
 @media (min-width: 761px) and (max-height: 1100px) {

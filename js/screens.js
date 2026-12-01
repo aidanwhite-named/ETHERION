@@ -647,6 +647,7 @@ function showLobby() {
         <p class="note">${u.admin ? "관리자는 9개 단체의 덱과 모든 카드를 가지고 있습니다." : u.guest ? "필멸자로 들어왔습니다. 9개 단체의 덱과 모든 카드를 쓸 수 있습니다. 내 깃발과 카드를 모으려면 나가서 '새 모험가'로 등록하세요." : "등록할 때 고른 깃발(최대 3개)의 덱만 쓸 수 있습니다. 순례 · 컴퓨터와 대전에서 카드를 얻고, 상점에서 사고팔 수도 있습니다."}</p>
       </nav>
       <main class="deck-view lobby-mid" id="deck-view">
+      <section class="lobby-deck" id="lobby-deck" aria-label="고른 덱"></section>
       <aside class="chat lobby-chat" aria-label="대기실 채팅">
         <div class="chat-head"><h3 class="panel-title">대기실 채팅</h3><span class="net off" id="chat-net"></span></div>
         <div class="side-altar chat-altar" id="side-altar"></div>
@@ -688,7 +689,7 @@ function showLobby() {
     if (ok) inp.value = "";
   });
 }
-/* 2026-12-01 PC 대기실 가운데 = 대기실 채팅 + 공지(사용자 — 예전 덱 요약은 덩그러니 비어 보였다). 덱 요약은 폰 출정 창(openDeckSheet)에만.
+/* 2026-12-01 PC 대기실 가운데 = 대기실 채팅 + 공지(사용자). 같은 날 가운데를 반으로 — 왼쪽 고른 덱 패널(renderLobbyDeck) · 오른쪽 채팅.
    폰 · 앱식 배치(가운데 칸이 없음)는 채팅을 오른쪽 열 출정의 단 아래로 옮긴다(placeLobbyChat) */
 function placeLobbyChat() {
   const chat = $(".screen-lobby .lobby-chat"), mid = $("#deck-view"), side = $(".screen-lobby .side-col"); if (!chat || !mid || !side) return;
@@ -701,7 +702,104 @@ function renderDeckView() {
   if (lobbyCompact()) { if (side) side.innerHTML = ""; return; }   /* v3.32.2 폰 · 앱: 출정의 단은 깃발을 누르면 뜨는 출정 창에 */
   const f = App.lobbyGroup;
   if (side) { side.innerHTML = altarHTML(f, true); bindAltar(side, f); }
+  renderLobbyDeck(f);
   fitLobby();
+}
+/* 2026-12-01 PC 대기실 가운데 왼쪽 = 고른 덱 패널(사용자 — 채팅은 절반 폭으로 오른쪽). 덱을 누를 때마다 다시 그린다.
+   머리(deckSumHTML — 폰 출정 창과 같음) · 덱 점수(deckScoreHTML — 덱 조정실과 같음) · 등급별 장수 · 카드 목록(종류별 묶음, 누르면 큰 카드) */
+function renderLobbyDeck(f) {
+  const box = $("#lobby-deck"); if (!box) return;
+  const u = Store.user(), G_ = GROUPS[f], d = Store.deck(u, f), ids = Object.keys(d.cards).filter(id => d.cards[id] > 0 && CARDS[id]);
+  sortDeckCards(ids);
+  const gN = {}; for (const id of ids) { const g = gradeOf(id); gN[g] = (gN[g] || 0) + d.cards[id]; }
+  const grades = GRADE_IDS.filter(g => gN[g]).map(g => `<span class="ld-gr" style="--gr:${GRADES[g].color}" title="${GRADES[g].name} (${GRADES[g].en})"><i></i>${GRADES[g].name} <b>${gN[g]}</b></span>`).join("");
+  const SEC = [["unit", "유닛"], ["spell", "마법"], ["item", "아이템"]];
+  const list = SEC.map(([k, l]) => {
+    const rows = ids.filter(id => kindOf(CARDS[id]) === k); if (!rows.length) return "";
+    const n = rows.reduce((s, id) => s + d.cards[id], 0);
+    return `<p class="ld-sec k-${k}">${l} <b>${n}</b></p><div class="ld-rows">${rows.map(id => {
+      const c = CARDS[id], sub = c.type === "unit" ? `${c.a}/${c.d}/${c.h}` : c.type === "item" ? "아이템" : TYPES[c.type].name;
+      return `<button type="button" class="ld-row k-${k}" data-card="${id}" data-face="${id}" style="--el:${ELEMENTS[c.el].color};--gr:${GRADES[gradeOf(c)].color}" title="${esc(c.name)} — 누르면 크게 보기"><span class="ld-lv">${c.lv}</span><span class="ld-name">${esc(c.name)}</span><span class="ld-sub">${sub}</span><span class="ld-n">×${d.cards[id]}</span></button>`;
+    }).join("")}</div>`;
+  }).join("");
+  box.className = `lobby-deck fac-${G_.faction}`; box.style.setProperty("--gc", G_.color);
+  /* 2026-12-01 탭(사용자): 카드 구성 · 내 전적(전체 · 시즌 · 깃발별 승리) · 퀘스트(오늘 · 주간). 연 탭만 그린다 — 자료는 로그인 때 받은 계정(u.stats · u.rank · u.ach · u.quests)이라 서버에 묻지 않는다 */
+  const tab = LOBBY_TABS.some(([k]) => k === Prefs.get("lobbyTab", "deck")) ? Prefs.get("lobbyTab", "deck") : "deck";
+  const qn = lobbyQuestReady(u);
+  const body = tab === "stats" ? lobbyStatsHTML(u, f) : tab === "quest" ? lobbyQuestHTML(u)
+    : `${grades ? `<p class="ld-grades">${grades}</p>` : ""}<div class="ld-list">${list || '<p class="empty">덱이 비어 있습니다. 덱을 두 번 눌러 덱 조정실에서 꾸미세요.</p>'}</div>`;
+  box.innerHTML = `${deckSumHTML(f)}
+    <div class="ed-score ld-score">${deckScoreHTML(d.cards, f)}</div>
+    <nav class="ld-tabs" role="tablist">${LOBBY_TABS.map(([k, l]) => `<button type="button" class="ld-tab${k === tab ? " on" : ""}" data-ltab="${k}" role="tab" aria-selected="${k === tab}">${l}${k === "quest" && qn ? `<i class="jr-dot">${qn}</i>` : ""}</button>`).join("")}</nav>
+    <div class="ld-body ld-${tab}">${body}</div>
+    ${tab === "deck" ? '<p class="ld-tip">덱을 두 번 누르면 덱 조정실</p>' : ""}`;
+  if (!box.dataset.bound) {
+    box.dataset.bound = "1";
+    if (typeof bindPreview === "function") bindPreview(box, { pin: true, hover: false });
+    box.addEventListener("click", e => {
+      const t = e.target.closest("[data-ltab],[data-lq],[data-lqr],[data-ljr]"); if (!t) return;
+      const u = Store.user(), d = t.dataset; if (!u) return;
+      if (d.ltab) { Prefs.set("lobbyTab", d.ltab); return renderLobbyDeck(App.lobbyGroup); }
+      if (d.ljr) return showJournal(d.ljr);
+      if (d.lq) {
+        const [k, i] = d.lq.split(":"), r = Store.questClaim(u, k, +i);
+        if (!r || r.ok === false) toast((r && r.msg) || "받지 못했습니다.", "warn");
+        else { toast(`퀘스트: ${[r.gold ? `+${r.gold.toLocaleString("ko-KR")} 조각` : "", r.spins ? `수레바퀴 표 ${r.spins}장` : ""].filter(Boolean).join(" · ") || "받았습니다"}`, "good"); if (typeof FEEL !== "undefined") FEEL.play("quest_done", .9); }
+      }
+      if (d.lqr != null) { const r = Store.questReroll(u, +d.lqr); if (r && r.ok === false) toast(r.msg, "warn"); }
+      if (typeof Journal !== "undefined") Journal.badge();   /* 상단 띠 조각 · 점은 Store.save가 다시 칠한다 */
+      renderLobbyDeck(App.lobbyGroup);
+    });
+  }
+}
+const LOBBY_TABS = [["deck", "카드 구성"], ["stats", "내 전적"], ["quest", "퀘스트"]];
+const lobbyQuestOk = u => typeof questOk === "function" && questOk(u) && u.quests;
+const lobbyQuestReady = u => lobbyQuestOk(u) ? (u.quests.daily || []).concat(u.quests.weekly || []).filter(q => q.done && !q.got).length : 0;
+const ldNum = n => Math.round(n || 0).toLocaleString("ko-KR");
+const ldBar = (n, goal) => `<span class="jr-bar"><i style="--p:${Math.min(1, goal ? n / goal : 0).toFixed(3)}"></i></span>`;
+/* 내 전적: 전체 승패 · 이번 시즌 온라인 등급 · 깃발별 승리(고른 덱의 깃발을 밝힘) · 쌓인 기록(업적 칸) */
+function lobbyStatsHTML(u, f) {
+  const S = u.stats || {}, w = S.w || 0, l = S.l || 0, n = w + l, rate = n ? Math.round(w / n * 100) : null;
+  const A = (u.ach && u.ach.c) || {}, flags = (u.ach && u.ach.flags) || {};
+  let rank = "";
+  if (typeof QUEST !== "undefined" && typeof questTierOf === "function" && u.rank) {
+    const R = u.rank, pts = R.pts || 0, t = questTierOf(pts), T = QUEST.tiers[t], N = QUEST.tiers[t + 1];
+    rank = `<section class="ld-card ld-rank"><header><b>이번 시즌 온라인 등급</b><small>${esc(R.season || "")}</small></header>
+      <div class="jr-tier t${t}"><i class="jr-tier-mark">${esc(T.name)}</i><div><b>${ldNum(pts)}점</b><small>${R.w || 0}승 ${R.l || 0}패</small>
+        ${N ? ldBar(pts - T.pts, N.pts - T.pts) + `<small>${esc(N.name)}까지 ${ldNum(N.pts - pts)}점</small>` : "<small>가장 높은 등급입니다</small>"}</div></div></section>`;
+  }
+  const mine = GROUP_IDS.filter(g => Store.ownsGroup(u, g)), fmax = Math.max(1, ...mine.map(g => flags[g] || 0));
+  const flagRows = mine.map(g => `<li class="${g === f ? "on" : ""}" style="--gc:${GROUPS[g].color}"><span class="ld-fn">${esc(GROUPS[g].name)}</span><span class="ld-fb"><i style="--p:${((flags[g] || 0) / fmax).toFixed(3)}"></i></span><b>${ldNum(flags[g])}</b></li>`).join("");
+  const cell = (v, l) => `<span><b>${ldNum(v)}</b><small>${l}</small></span>`;
+  return `<section class="ld-card ld-total"><header><b>전체 전적</b><small>컴퓨터 · 온라인 · 순례 모두</small></header>
+      <div class="ld-wl">${cell(w, "승")}${cell(l, "패")}<span><b>${rate == null ? "—" : rate + "%"}</b><small>승률</small></span>${cell(n, "판")}</div>
+      ${n ? `<span class="ld-wlbar"><i style="--p:${(w / n).toFixed(3)}"></i></span>` : ""}</section>
+    ${rank}
+    <section class="ld-card"><header><b>깃발별 승리</b><small>고른 덱의 깃발이 밝게</small></header><ol class="ld-flags">${flagRows}</ol></section>
+    <section class="ld-card"><header><b>쌓인 기록</b></header><div class="ld-wl ld-ach">${cell(A.kills, "쓰러뜨린 유닛")}${cell(A.hard, "어려움 승리")}${cell(A.online, "온라인 승리")}${cell(A.quick, "12턴 안 승리")}</div></section>`;
+}
+/* 퀘스트: 오늘 · 주간 줄(받기 · 바꾸기는 여기서 바로), 별 자리 · 업적은 퀘스트 화면 */
+function lobbyQuestHTML(u) {
+  if (!lobbyQuestOk(u)) return '<p class="ld-empty">필멸자 · 관리자 계정은 퀘스트가 없습니다. \'새 모험가\'로 등록하면 퀘스트를 쓸 수 있습니다.</p>';
+  if (typeof questFresh === "function" && questFresh(u)) Store.save();   /* 날이 바뀌었으면 새 퀘스트(퀘스트 화면을 열 때와 같음) */
+  const Q = u.quests;
+  const row = (q, kind, i) => `<li class="jr-q${q.done ? " done" : ""}${q.got ? " got" : ""}">
+      <div class="jr-q-main"><b>${esc(questText(q))}</b>${ldBar(q.n, q.goal)}<small>${ldNum(q.n)} / ${ldNum(q.goal)} · <i class="shard" aria-hidden="true"></i>${ldNum(q.gold)}</small></div>
+      <div class="jr-q-side">${q.got ? '<span class="jr-ok">받음</span>' : q.done ? `<button type="button" class="btn xs primary" data-lq="${kind}:${i}">받기</button>`
+        : kind === "daily" && (Q.reroll || 0) < QUEST.rerollPerDay ? `<button type="button" class="btn xs ghost" data-lqr="${i}" title="하루 한 번, 끝내지 않은 퀘스트를 다른 것으로">바꾸기</button>` : ""}</div></li>`;
+  return `<section class="ld-card"><header><b>오늘의 퀘스트</b><small>셋 모두 받으면 수레바퀴 표 ${QUEST.allDailySpins}장${Q.allBonus ? " (받음)" : ""}</small></header><ul class="jr-qs">${(Q.daily || []).map((q, i) => row(q, "daily", i)).join("")}</ul></section>
+    <section class="ld-card"><header><b>주간 퀘스트</b><small>별 ★${Q.stars || 0}</small></header><ul class="jr-qs">${(Q.weekly || []).map((q, i) => row(q, "weekly", i)).join("")}</ul></section>
+    <button type="button" class="btn sm ghost ld-more" data-ljr="quest">별 자리 · 업적은 퀘스트 화면에서 ›</button>`;
+}
+/* 덱 점수 · 평가(S~D) 한 줄: 덱 조정실 점수판(#ed-score)과 대기실 덱 패널이 함께 쓴다 */
+function deckScoreHTML(cards, f) {
+  const N = RULES.deckSize, sc = deckScore(cards), st = deckScore(Store.starter(f).cards), full = sc.n === N;
+  const ratio = st.total ? sc.total * (N / Math.max(1, sc.n)) / st.total : 1;   /* 40장이 안 되면 같은 평균으로 채웠다고 보고 견준다 */
+  const tier = sc.n ? DECK_TIERS.find(([r]) => ratio >= r)[1] : "–";
+  const diff = Math.round((ratio - 1) * 100);
+  return `<span class="sc-tier t-${tier === "–" ? "none" : tier}" title="덱 평가 — 기본 덱(${st.total}점)에 견준 비율"><i>${tier}</i></span>
+        <span class="sc-main"><em>덱 점수</em><b>${sc.total}</b><small>점${full ? "" : ` · ${sc.n}/${N}장`}</small></span>
+        <span class="sc-sub"><span>등급 <b>${sc.grade}</b> + 레벨 <b>${sc.lv}</b></span><span>기본 덱 ${st.total}점 ${sc.n ? (diff >= 0 ? "대비 +" : "대비 ") + diff + "%" : ""}</span></span>`;
 }
 /* 덱 요약 머리: 대기실 가운데(renderDeckView) · 폰 출정 창(openDeckSheet)이 함께 쓴다 */
 function deckSumHTML(f) {
@@ -1039,13 +1137,8 @@ function showEditor(f, focusId) {
     const deckSel = filterRows(deckList, c => E.cards[c.id] || 0, DS, "#ed-dfilter", "#ed-dgrades", "dpk", "dgr", "장");
     E.dGrade = DS.grade;
     {
-      const sc = deckScore(E.cards), st = deckScore(Store.starter(f).cards), full = sc.n === N;
-      const ratio = st.total ? sc.total * (N / Math.max(1, sc.n)) / st.total : 1;   /* 40장이 안 되면 같은 평균으로 채웠다고 보고 견준다 */
-      const tier = sc.n ? DECK_TIERS.find(([r]) => ratio >= r)[1] : "–";
-      const diff = Math.round((ratio - 1) * 100);
-      $("#ed-score").innerHTML = `<span class="sc-tier t-${tier === "–" ? "none" : tier}" title="덱 평가 — 기본 덱(${st.total}점)에 견준 비율"><i>${tier}</i></span>
-        <span class="sc-main"><em>덱 점수</em><b>${sc.total}</b><small>점${full ? "" : ` · ${sc.n}/${N}장`}</small></span>
-        <span class="sc-sub"><span>등급 <b>${sc.grade}</b> + 레벨 <b>${sc.lv}</b></span><span>기본 덱 ${st.total}점 ${sc.n ? (diff >= 0 ? "대비 +" : "대비 ") + diff + "%" : ""}</span></span>`;
+      const full = deckScore(E.cards).n === N;
+      $("#ed-score").innerHTML = deckScoreHTML(E.cards, f);
       $("#ed-score").title = `카드 한 장 점수 = 등급 점수 + 레벨\n등급 점수: ${GRADE_IDS.map(g => GRADES[g].name + " " + DECK_GRADE_PT[g]).join(" · ")}\n평가: 기본 덱 대비 S 125%↑ · A 112%↑ · B 95%↑ · C 80%↑ · D 그 아래${full ? "" : "\n(${N}장이 안 되면 지금 평균으로 ${N}장을 채웠다고 보고 평가)"}`;
     }
     $("#ed-filt-pool").classList.toggle("active", E.scope === "pool");

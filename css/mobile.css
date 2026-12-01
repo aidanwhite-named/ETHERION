@@ -368,6 +368,10 @@ html.mobile .lay-swap .frow-bot .ether.altar { width: calc(var(--cw) * .9); just
 html.mobile .lay-swap .frow-bot .eth-ring { --rw: min(var(--aw), var(--ah)); }
 html.mobile .lay-swap .eth-ring .eth-orb b { font-size: calc(var(--rw) * .31); }
 html.mobile .lay-swap .frow-bot .nameplate.banner.bn-h { align-self: flex-start; height: calc(var(--cw) * .78); }
+/* 2026-12-01 폰: 글씨 칸 = 천 몸통(깃발 그림의 장대 · 제비꼬리 홈을 뺀 곳). 예전 여백(.08 / .22 · .3 카드 폭)에서는 13px 글이 천 끝까지 닿아
+   상대 "· 컴퓨터"가 제비꼬리 홈으로, 내 전적 줄이 천 왼쪽 끝에 붙었다. 넘치는 글은 fitNameIds가 줄인다(최소 10px) */
+html.mobile .b-main.lay-swap .frow-bot .nameplate.banner.bn-h { padding: 0 calc(var(--cw) * .34) 0 calc(var(--cw) * .16); }
+html.mobile .b-main.lay-swap .frow-top .nameplate.banner.bn-h { padding: 0 calc(var(--cw) * .34) 0 calc(var(--cw) * .1); }
 html.mobile .lay-swap .frow-bot .ether.altar .eth-foot { position: absolute; left: calc(100% + 8px); bottom: 0; margin: 0; max-width: none; overflow: visible; flex-direction: column-reverse; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; gap: 2px; }   /* 보조 글(보너스 · 유지비)은 명판 위에 — 옆에 두면 16:9 폰에서 내 전장 1번 칸에 닿는다 */
 html.mobile .lay-swap .frow-bot .ether.altar .ether-sub { padding-left: 4px; line-height: 1.2; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 html.mobile .lay-swap .frow-bot .ether.altar .cry-state.cry-teach { align-items: flex-start; gap: 1px; padding: 3px 11px 4px; }

@@ -39,7 +39,15 @@ const SHOP_GRADE_PRICE = { common: 100, uncommon: 200, rare: 500, epic: 700, uni
 const SHOP_VALUE = { special: 800 };
 const shopTradable = c => { c = typeof c === "string" ? CARDS[c] : c; return !!c && !c.base && SHOP_GRADE_PRICE[gradeOf(c)] != null; };
 const SHOP_STOCK = { common: 100, uncommon: 80, rare: 50, upgrade: 0, epic: 30, unique: 10, special: 5 };   // v3.28 강화는 팔지 않는다(합쳐서만)
+/* 상점 값 = 관리자가 상점 설정에서 정한 값(있으면) → 아니면 코드의 값(shopPriceBase) */
 function shopPrice(c) {
+  c = typeof c === "string" ? CARDS[c] : c;
+  if (!c) return 0;
+  const adm = shopPriceAdmin(c.id);   // 2026-12-01 관리자 상점의 "값" 칸(Store.data.shop.c[id].price)
+  return adm != null ? adm : shopPriceBase(c);
+}
+/* 코드로 정해지는 값: PRICE_OVERRIDE → 등급별 값 → 스페셜 값 → 예전 공식. 관리자 설정 창의 "비우면" 안내에도 쓴다 */
+function shopPriceBase(c) {
   c = typeof c === "string" ? CARDS[c] : c;
   if (!c) return 0;
   if (PRICE_OVERRIDE[c.id] != null) return PRICE_OVERRIDE[c.id];
@@ -48,6 +56,14 @@ function shopPrice(c) {
   if (SHOP_VALUE[g] != null) return SHOP_VALUE[g];
   return SHOP_FLAT != null ? SHOP_FLAT : cardPrice(c);
 }
+/* 관리자가 정한 카드 값 — 없으면 null. 서버로 열면 서버의 설정이 정본(스냅샷 shop) */
+function shopPriceAdmin(id) {
+  const S = typeof Store !== "undefined" && Store.data && Store.data.shop, o = S && S.c && S.c[id];
+  const v = o ? +o.price : NaN; return v >= 1 && Number.isFinite(v) ? Math.round(v) : null;
+}
+/* 2026-12-01 (사용자) 상점에 팔면 상점 값의 60%만 돌려받는다(내림). 사는 값 · 레거시 환불 · 다 가진 카드 환산은 그대로 shopPrice */
+const SHOP_SELL_RATE = 0.6;
+function shopSellPrice(c) { return Math.floor(shopPrice(c) * SHOP_SELL_RATE); }
 function stockMax(c) { c = typeof c === "string" ? CARDS[c] : c; return c ? (SHOP_STOCK[gradeOf(c)] ?? SHOP_STOCK.common) : 0; }
 
 function cardPrice(c) {
@@ -107,7 +123,7 @@ Object.assign(Store, {
     const put = opts.toDeck ? this.draftAdd(u, id, n) : null;
     return { ok: true, n, price: price * n, have: u.collection[id], stock: stock - n, put };
   },
-  /* 상점 판매 (v1.4.3): 산 값 그대로 돌려받는다. 덱에 넣어 둔 장수만큼은 팔 수 없다 (덱이 깨지지 않게). v3.0 판 카드는 재고로 돌아간다 */
+  /* 상점 판매 (v1.4.3 → 2026-12-01): 상점 값의 SHOP_SELL_RATE(60%)를 돌려받는다. 덱에 넣어 둔 장수만큼은 팔 수 없다 (덱이 깨지지 않게). v3.0 판 카드는 재고로 돌아간다 */
   deckUse(u, id) { const c = CARDS[id], d = c && u.decks && u.decks[c.group]; return d && d.cards ? d.cards[id] || 0 : 0; },
   sellable(u, id) { if (CARDS[id] && (CARDS[id].base || (!shopTradable(id) && !this.isAdmin(u)))) return 0; const have = u.collection[id] || 0; return Math.max(0, have - (Store.allCards(u) ? 0 : this.deckUse(u, id))); },
   sellCard(u, id) {
@@ -118,7 +134,7 @@ Object.assign(Store, {
     const have = u.collection[id] || 0;
     if (!have) return { ok: false, msg: "가지고 있지 않은 카드입니다." };
     if (!this.sellable(u, id)) return { ok: false, msg: `덱에 ${this.deckUse(u, id)}장이 들어 있어 팔 수 없습니다. 덱 조정실에서 빼고 파세요.` };
-    const price = shopPrice(c);
+    const price = shopSellPrice(c);
     u.collection[id] = have - 1;
     if (!u.collection[id]) { delete u.collection[id]; if (u.fresh) delete u.fresh[id]; }
     this.data.stock = this.data.stock || {}; this.data.stock[id] = Math.min(this.shopMax(id), this.stockLeft(id) + 1);
@@ -133,7 +149,7 @@ Object.assign(Store, {
 
   /* ---------- v3.37 관리자 상점: 카드마다 상점에 내놓을지 · 언제까지 · 몇 장까지 (Store.data.shop) ----------
      shop.known = 이 설정이 처음 생길 때 있던 카드들(그대로 판다). 그 뒤 게임에 새로 넣은 카드(known에 없음)는 관리자가 [공개]하기 전까지 상점에 없다.
-     shop.c[id] = { off: 1 내림, pub: 1 새 카드 공개, from · until: 기간 판매(ms, 비우면 제한 없음), max: 재고 최대(비우면 등급 기본 SHOP_STOCK) }
+     shop.c[id] = { off: 1 내림, pub: 1 새 카드 공개, from · until: 기간 판매(ms, 비우면 제한 없음), max: 재고 최대(비우면 등급 기본 SHOP_STOCK), price: 값(조각, 비우면 등급 값 — shopPriceAdmin) }
      서버로 열면 서버가 정본이다(server.js OPS shopSet · shopStock, 스냅샷의 shop). 관리자 아닌 모험가는 "판매 중"인 카드만 보고 산다 */
   shopCfg() {
     const s = this.data.shop = this.data.shop || {};
@@ -152,12 +168,12 @@ Object.assign(Store, {
   },
   shopOpen(id, now) { return this.shopState(id, now) === "on"; },
   shopMax(id) { const o = this.shopCfg().c[id]; return o && o.max != null ? o.max : stockMax(id); },
-  /* 관리자: ids 카드에 설정을 덮어쓴다. patch 값이 null이면 그 칸을 지운다. { off, pub, from, until, max } */
+  /* 관리자: ids 카드에 설정을 덮어쓴다. patch 값이 null이면 그 칸을 지운다. { off, pub, from, until, max, price } */
   shopSet(ids, patch) {
     const s = this.shopCfg(); ids = [].concat(ids || []).filter(id => CARDS[id] && !CARDS[id].base);
     for (const id of ids) {
       const o = Object.assign({}, s.c[id]);
-      for (const k of ["off", "pub", "from", "until", "max"]) if (patch && k in patch) { if (patch[k] == null || patch[k] === false) delete o[k]; else o[k] = k === "off" || k === "pub" ? 1 : Math.max(0, Math.round(+patch[k])); }
+      for (const k of ["off", "pub", "from", "until", "max", "price"]) if (patch && k in patch) { if (patch[k] == null || patch[k] === false || (k === "price" && !(+patch[k] >= 1))) delete o[k]; else o[k] = k === "off" || k === "pub" ? 1 : Math.max(0, Math.min(k === "price" ? 1e7 : Infinity, Math.round(+patch[k]) || 0)); }
       if (Object.keys(o).length) s.c[id] = o; else delete s.c[id];
     }
     this.save();

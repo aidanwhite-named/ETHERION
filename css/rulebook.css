@@ -49,3 +49,22 @@
   .rb-data td { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .rb-sec > summary::after { transition: none; } }
+
+/* 2026-12-01 확률 보기 (js/odds.js) — 작은 단추는 어느 화면에 붙어도 같은 모양 */
+.od-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; font: 600 11px/1.6 var(--sans, inherit); color: var(--gold-hi, #e8c77a); background: rgba(20, 16, 10, .55); border: 1px solid rgba(217, 180, 106, .45); border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.od-btn::before { content: "%"; font-weight: 800; opacity: .8; }
+.od-btn:hover, .od-btn:focus-visible { background: rgba(217, 180, 106, .18); border-color: var(--gold-hi, #e8c77a); outline: none; }
+.pach-top .pach-odds { margin-left: auto; margin-right: 8px; font-size: 10px; padding: 1px 7px; }
+.slot-m .sm-odds { display: block; margin: 2px auto 4px; font-size: 10px; padding: 0 7px; }
+.pg-clock .od-btn { margin-left: auto; }
+.pg-odds .pg-odds-more { list-style: none; }
+.od-modal { width: min(640px, 94vw); max-height: 86vh; display: flex; flex-direction: column; }
+.od-modal .od-list { overflow-y: auto; min-height: 0; flex: 1; margin: 6px -4px 0; padding: 0 4px; }
+.od-modal .od-lead { margin: 2px 0 8px; }
+.od-sec { border-top: 1px solid rgba(217, 180, 106, .18); padding: 6px 0; }
+.od-sec > summary { cursor: pointer; font-weight: 700; color: var(--gold-hi, #e8c77a); padding: 4px 0; }
+.od-body { font-size: 13px; line-height: 1.6; }
+.od-body h4 { margin: 12px 0 4px; font-size: 13px; color: var(--gold-hi, #e8c77a); }
+.od-body p { margin: 4px 0; }
+.od-tbl th { width: auto; }
+.od-tbl td:not(:first-child), .od-tbl th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }

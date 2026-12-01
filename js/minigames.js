@@ -111,7 +111,7 @@ const Slot = {
     el.className = "slot-m";
     el.innerHTML = `<div class="sm-win">${[0, 1, 2].map(i => `<div class="sm-reel" data-r="${i}"><div class="sm-strip"></div></div>`).join("")}<div class="sm-line"></div></div>
       <div class="pach-fx"></div>
-      <p class="sm-msg" id="sm-msg">라운드마다 한 번</p>
+      <p class="sm-msg" id="sm-msg">라운드마다 한 번</p>${typeof Odds !== "undefined" ? Odds.btn("pachinko", "sm-odds") : ""}
       <button type="button" class="pach-btn sm-btn" id="sm-btn"><i></i><span>SPIN</span></button>`;
     el.querySelector("#sm-btn").addEventListener("click", () => this.spin());
     this.el = el;

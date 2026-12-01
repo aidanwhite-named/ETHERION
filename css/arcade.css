@@ -53,3 +53,21 @@
 .seed-btn:not(:disabled):active { box-shadow: 0 0 0 #124660, 0 1px 3px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .3); }
 @media (prefers-reduced-motion: reduce) { .arc-drawer { transition: none; } }
 @media (max-width: 760px) { .arc-stack { display: none; } }
+
+/* ---------- 2026-12-01 놀이 상자 접기(js/game.js arcToggleMount, 사용자) ----------
+   접힘(.f-piles.arc-shut): 상자 둘을 숨기고 덱 아래 높이에 "놀이 상자" 단추. 돌릴 수 있거나 물 줄 차례면 단추에 금빛 점.
+   펼침: 상자 오른쪽 위 구석에 작은 ✕ */
+.f-piles .arc-host { position: relative; }
+.arc-tog { position: absolute; z-index: 40; display: none; align-items: center; gap: 6px; cursor: pointer; font-family: var(--kfont, var(--body)), serif; color: #f6e2a8;
+  border: 1px solid rgba(217, 180, 106, .4); background: linear-gradient(180deg, rgba(24, 22, 36, .94), rgba(10, 10, 18, .94)); box-shadow: 0 4px 12px rgba(0, 0, 0, .55); }
+.arc-tog:hover { border-color: rgba(246, 226, 168, .8); color: #fff6dc; }
+html:not(.mobile) .arc-tog { display: inline-flex; }
+.f-piles:not(.arc-shut) .arc-tog { top: -8px; right: -8px; width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 50%; font: 700 15px/1 system-ui, sans-serif; }
+.f-piles:not(.arc-shut) .arc-tog .at-open { display: none; }
+.f-piles.arc-shut .arc-tog { right: 0; top: calc(50% + var(--cw) * .63); translate: 0 -100%; padding: 8px 14px; border-radius: 10px; font-size: 15px; letter-spacing: .04em; white-space: nowrap; }
+.f-piles.arc-shut .arc-tog .at-close { display: none; }
+.f-piles.arc-shut .arc-tog .at-open::after { content: " ▸"; color: rgba(246, 226, 168, .6); }
+.f-piles.arc-shut .arc-stack { display: none; }
+.f-piles.arc-shut:has(.slot-m.armed, .arc-drawer.out) .arc-tog::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--gold-hi, #f6e2a8); box-shadow: 0 0 8px var(--gold-hi, #f6e2a8); }
+@media (max-width: 1599px) { .f-piles.arc-shut .arc-tog { padding: 6px 10px; font-size: 13.5px; } }
+

@@ -62,6 +62,8 @@
   html:not(.appui) .screen-lobby .decks { position: relative; }
   html:not(.appui) .screen-lobby .lf-vault { position: absolute; top: 12px; right: 12px; z-index: 3; }
   html:not(.appui) .screen-lobby .decks .panel-title { padding-right: 36px; }
+  /* 2026-12-01 좁은 PC(1366)에서 "덱 / 보관함 · 단체마다 / 덱 하나"로 두 줄씩 깨지던 머리: 한 줄로. 덧말(단체마다 덱 하나)은 보관함이 좁은 1600px 아래에서 뺀다 */
+  html:not(.appui) .screen-lobby .decks .panel-title { white-space: nowrap; min-width: 0; }
   /* 접은 덱 보관함: 깃발 문장만 세로로 */
   html:not(.appui) .screen-lobby .fold-vault .decks { padding: 52px 8px 12px; gap: 8px; height: var(--lobby-h, auto); align-content: start; overflow-y: auto; scrollbar-width: none; }
   html:not(.appui) .screen-lobby .fold-vault .lf-vault { left: 50%; right: auto; translate: -50% 0; }
@@ -128,3 +130,96 @@ html:not(.appui) .screen-lobby .lobby-mid .msg .who { font-size: 14px; }
 html:not(.appui) .screen-lobby .lobby-mid .chat-form input { font-size: 15px; }
 .screen-lobby .lobby-chat .net.on { color: #8fd6a0; }
 .msg.adm .who { color: var(--gold-hi); }
+@media (min-width: 761px) and (max-width: 1599px) { html:not(.appui) .screen-lobby .decks .panel-title small { display: none; } }   /* 2026-12-01 위 "덱 보관함" 머리 참고 */
+
+/* 2026-12-01 PC 대기실 가운데 = [고른 덱 패널 | 채팅](사용자 — 채팅 폭을 절반으로 오른쪽에, 왼쪽은 덱을 누르면 덱 점수 · 카드 구성).
+   두 칸은 같은 폭(1fr 1fr) · 같은 높이. 덱 패널은 카드 목록(.ld-list)이, 채팅은 메시지 목록이 남는 높이를 다 쓴다(js/screens.js renderLobbyDeck).
+   1000px 이하는 위아래로 쌓는다(덱 패널 위 · 채팅 아래). 폰 · 앱식 배치(html.appui)는 가운데 칸이 없어 그대로(덱은 출정 창) */
+html:not(.appui) .screen-lobby .deck-view.lobby-mid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 18px; align-items: stretch; align-content: stretch; }
+html:not(.appui) .screen-lobby .lobby-mid > .chat { grid-column: 2; grid-row: 1; padding: 16px 16px 18px; }
+html:not(.appui) .screen-lobby .lobby-deck { grid-column: 1; grid-row: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 18px 18px 14px; --fc: var(--gc); --tint: color-mix(in srgb, var(--gc, var(--gold)) 12%, transparent); }
+html:not(.appui) .screen-lobby .lobby-deck > * { flex: none; margin: 0; }
+html:not(.appui) .screen-lobby .lobby-deck .ds-head { display: flex; align-items: center; gap: 14px; }
+html:not(.appui) .screen-lobby .lobby-deck .ds-head > .emblem { flex: none; width: 64px !important; height: 64px !important; }
+html:not(.appui) .screen-lobby .lobby-deck .ds-title { flex: 1; min-width: 0; display: grid; gap: 2px; }
+html:not(.appui) .screen-lobby .lobby-deck .ds-title > * { margin: 0; }
+html:not(.appui) .screen-lobby .lobby-deck .ds-title h3 { font-size: 22px; line-height: 1.2; word-break: keep-all; }   /* 긴 덱 이름은 두 줄로(말줄임 없이) */
+html:not(.appui) .screen-lobby .lobby-deck .ds-title .eyebrow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not(.appui) .screen-lobby .lobby-deck .ds-title .muted { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not(.appui) .screen-lobby .lobby-deck .ds-st { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 13px; margin-top: 2px; }
+html:not(.appui) .screen-lobby .lobby-deck .ds-kinds { display: flex; gap: 4px 10px; color: var(--muted); }
+html:not(.appui) .screen-lobby .lobby-deck .ds-kinds b { color: var(--ink); }
+html:not(.appui) .screen-lobby .lobby-deck .ds-draft { color: var(--gold-hi); }
+html:not(.appui) .screen-lobby .lobby-deck .dv-curve { flex: none; height: 64px; }
+html:not(.appui) .screen-lobby .lobby-deck .ld-score { margin: 0; cursor: default; padding: 4px 10px 4px 4px; }
+html:not(.appui) .screen-lobby .lobby-deck .ld-grades { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
+.ld-gr { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ld-gr i { width: 8px; height: 8px; transform: rotate(45deg); background: var(--gr); box-shadow: 0 0 6px color-mix(in srgb, var(--gr) 60%, transparent); }
+.ld-gr b { color: var(--ink); }
+html:not(.appui) .screen-lobby .lobby-deck .ld-list { flex: 1 1 0; min-height: 120px; overflow-y: auto; padding-right: 4px; display: grid; align-content: start; gap: 4px; }
+.ld-sec { margin: 6px 0 0; font-family: var(--caps); font-size: 12px; letter-spacing: .12em; color: var(--k-unit, var(--gold)); }
+.ld-sec:first-child { margin-top: 0; }
+.ld-sec.k-spell { color: var(--k-spell, #b48cff); } .ld-sec.k-item { color: var(--k-item, #c9a46a); }
+.ld-sec b { color: var(--ink); margin-left: 4px; }
+.ld-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 3px 8px; }
+.ld-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 30px; padding: 3px 8px 3px 4px; text-align: left; font: inherit; font-size: 13.5px; color: var(--ink);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--el) 15%, transparent), rgba(255, 255, 255, .015)); border: 1px solid rgba(255, 255, 255, .05); border-left: 3px solid var(--el); border-radius: 2px; cursor: pointer; }
+.ld-row:hover { border-color: color-mix(in srgb, var(--gold) 50%, transparent); border-left-color: var(--el); }
+.ld-lv { display: grid; place-items: center; width: 22px; height: 22px; font-family: var(--caps); font-size: 12px; font-weight: 700; color: #120f08; background: var(--gr); border-radius: 50%; }
+.ld-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; font-family: var(--caps); }
+.ld-n { font-family: var(--caps); font-size: 12.5px; color: var(--gold-hi); white-space: nowrap; }
+html:not(.appui) .screen-lobby .lobby-deck .ld-tip { font-size: 12px; color: var(--muted); text-align: center; }
+/* 창 높이가 낮으면(1366×768 등) 머리 문구를 줄여 카드 목록에 자리를 준다 */
+@media (max-width: 1500px) { html:not(.appui) .screen-lobby .lobby-deck .ds-title h3 { font-size: 19px; } html:not(.appui) .screen-lobby .lobby-deck .dv-curve span { width: 11px; } }
+@media (max-height: 820px) { html:not(.appui) .screen-lobby .lobby-deck .ds-title .muted, html:not(.appui) .screen-lobby .lobby-deck .ld-tip { display: none; }
+  html:not(.appui) .screen-lobby .lobby-deck { gap: 9px; padding-block: 14px 12px; } }
+/* 채팅이 절반 폭이 되어 출정 단추 셋이 좁다 — 글자 · 안쪽 여백을 줄이고, 더 좁으면 영어 글을 뺀다 */
+html:not(.appui) .screen-lobby .lobby-mid .chat-altar .btn.rite:not(.rb) { padding: 6px 8px; column-gap: 7px; }
+html:not(.appui) .screen-lobby .lobby-mid .chat-altar .btn.rite b { font-size: 15px; white-space: nowrap; }
+@media (max-width: 1600px) { html:not(.appui) .screen-lobby .lobby-mid .chat-altar .btn.rite small { display: none; }
+  html:not(.appui) .screen-lobby .lobby-mid .chat-altar .btn.rite .m-ico { grid-row: auto; width: 22px; height: 22px; } }
+/* 덱 패널 탭(카드 구성 · 내 전적 · 퀘스트): 탭 아래(.ld-body)가 남는 높이를 쓴다. 카드 구성은 그 안의 카드 목록이 굴러가고, 전적 · 퀘스트는 칸 전체가 굴러간다 */
+.ld-tabs { display: flex; gap: 4px; border-bottom: 1px solid rgba(217, 180, 106, .25); }
+.ld-tab { position: relative; padding: 7px 14px 8px; font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.ld-tab:hover { color: var(--ink); }
+.ld-tab.on { color: var(--gold-hi); border-bottom-color: var(--gold); }
+.ld-tab .jr-dot { margin-left: 6px; }
+html:not(.appui) .screen-lobby .lobby-deck .ld-body { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 4px; }
+html:not(.appui) .screen-lobby .lobby-deck .ld-body.ld-deck { overflow: hidden; padding-right: 0; }
+.ld-body > * { flex: none; margin: 0; }
+.ld-card { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid rgba(217, 180, 106, .16); border-radius: 3px; background: rgba(255, 255, 255, .02); }
+.ld-card > header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ld-card > header b { font-size: 14.5px; color: var(--gold-hi); }
+.ld-card > header small { font-size: 12px; color: var(--muted); }
+.ld-wl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.ld-wl > span { display: grid; gap: 1px; }
+.ld-wl b { font-family: var(--caps); font-size: 22px; color: var(--ink); line-height: 1.1; }
+.ld-wl small { font-size: 11.5px; color: var(--muted); }
+.ld-ach b { font-size: 18px; }
+.ld-wlbar { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--bad, #d05a4a) 45%, transparent); overflow: hidden; }
+.ld-wlbar i { display: block; height: 100%; width: calc(var(--p) * 100%); background: linear-gradient(90deg, #4f9a63, #8fd6a0); }
+.ld-rank .jr-tier { display: flex; align-items: center; gap: 12px; }
+.ld-rank .jr-tier > div { flex: 1; display: grid; gap: 2px; }
+.ld-rank .jr-tier .jr-bar { margin: 4px 0 1px; }
+.ld-flags { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ld-flags li { display: grid; grid-template-columns: 9em minmax(0, 1fr) 3em; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.ld-flags li.on { color: var(--ink); }
+.ld-flags li b { text-align: right; font-family: var(--caps); color: var(--ink); }
+.ld-fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-fb { display: block; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.ld-fb i { display: block; height: 100%; width: max(2px, calc(var(--p) * 100%)); background: color-mix(in srgb, var(--gc) 55%, transparent); }
+.ld-flags li.on .ld-fb i { background: var(--gc); box-shadow: 0 0 8px var(--gc); }
+.ld-quest .jr-qs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ld-quest .jr-q { padding: 8px 10px; gap: 10px; }
+.ld-quest .jr-q-main { flex: 1; min-width: 0; }
+.ld-quest .jr-q-main b { font-size: 13.5px; font-weight: 500; }
+.ld-quest .jr-q-main small { font-size: 12px; color: var(--muted); }
+.ld-more { justify-self: center; align-self: center; }
+.ld-empty { color: var(--muted); font-size: 14px; text-align: center; padding: 24px 8px; }
+@media (max-width: 1000px) {
+  html:not(.appui) .screen-lobby .deck-view.lobby-mid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+  html:not(.appui) .screen-lobby .lobby-mid > .chat { grid-column: 1; grid-row: 2; }
+  html:not(.appui) .screen-lobby .lobby-deck .ld-list { flex: none; max-height: 420px; }
+  html:not(.appui) .screen-lobby .lobby-deck .ld-body { flex: none; max-height: 520px; }
+}

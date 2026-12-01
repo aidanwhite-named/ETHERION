@@ -37,6 +37,7 @@ const RB_VALUES = {
   "deck.uniqueKinds": () => UNIQUE_DECK_MAX,
   "legacy.count": () => Object.values(CARDS).filter(c => c.retired).length,
   /* 상점 */
+  "shop.sellRate": () => rbP(SHOP_SELL_RATE),
   "shop.notSold": () => GRADE_IDS.filter(g => SHOP_GRADE_PRICE[g] == null).map(rbG).join(" · "),
   /* 강화 · 승화 */
   "up.cost": () => UPGRADE_COST,
@@ -116,8 +117,9 @@ const RB_TABLES = {
     const mx = L.length ? Math.max(...L.map(c => maxCopiesOf(c))) : RULES.maxCopies;
     return [rbChip(g), L.length + "종", mx + "장까지"]; }) }),
   /* 상점 값 · 처음 재고 */
-  shop: () => ({ cols: ["등급", "사기 · 팔기", "재고"], rows: GRADE_IDS.map(g => [rbChip(g),
+  shop: () => ({ cols: ["등급", "사기", "팔기", "재고"], rows: GRADE_IDS.map(g => [rbChip(g),
     SHOP_GRADE_PRICE[g] != null ? rbN(SHOP_GRADE_PRICE[g]) + " 조각" : "팔지 않음",
+    SHOP_GRADE_PRICE[g] != null ? rbN(Math.floor(SHOP_GRADE_PRICE[g] * SHOP_SELL_RATE)) + " 조각" : "—",
     SHOP_GRADE_PRICE[g] != null ? SHOP_STOCK[g] + "장" : "—"]) }),
   /* 승화: 레벨마다 나오는 정도 (레어 카드 점수 기준, js/fusion.js와 같은 셈) */
   fuseLevels: () => {
@@ -181,7 +183,7 @@ const RULEBOOK = [
     parts: [
       { p: "상단 띠의 **상점**에서 환석 조각으로 카드를 사고팝니다. 값은 등급으로 정해집니다." },
       { table: "shop" },
-      { li: ["팔면 **산 값 그대로** 돌려받고, 카드는 상점 재고로 돌아갑니다.",
+      { li: ["팔면 표의 값의 **{shop.sellRate}**만 돌려받고, 카드는 상점 재고로 돌아갑니다.",
              "재고는 모든 모험가가 함께 씁니다. 다 팔리면 누가 팔 때까지 기다립니다.",
              "{shop.notSold} 카드는 상점에서 사고팔 수 없습니다.",
              "새로 나온 카드는 관리자가 공개해야 상점에 나옵니다. 기간 판매 카드도 있습니다.",
@@ -330,7 +332,7 @@ const RulebookUI = (() => {
           <p class="man-none" hidden>찾는 말이 없습니다.</p>
         </nav>
         <div class="man-page rb-page" tabindex="0">
-          <p class="rb-intro">게임의 짜임을 섹션별로 모았습니다. 제목을 누르면 펼쳐집니다. 숫자는 지금 게임의 값을 그대로 읽어 옵니다. <button type="button" class="rb-all">모두 펼치기</button></p>
+          <p class="rb-intro">게임의 짜임을 섹션별로 모았습니다. 제목을 누르면 펼쳐집니다. 숫자는 지금 게임의 값을 그대로 읽어 옵니다. <button type="button" class="rb-all">모두 펼치기</button>${typeof Odds !== "undefined" ? " " + Odds.btn("pachinko", "rb-odds") : ""}</p>
           ${RULEBOOK.map((s, i) => `<details class="rb-sec" id="rb-${s.id}" data-ch="${s.id}"><summary><span class="no">${String(i + 1).padStart(2, "0")}</span><span class="rb-t"><b>${s.t}</b><small>${rbEsc(s.sum || "")}</small></span></summary><div class="rb-body">${rbSectionHTML(s)}</div></details>`).join("")}
           <p class="mn-end">— 끝 —</p>
         </div>

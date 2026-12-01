@@ -199,5 +199,35 @@
   "Round {0} · Opponent Attacks",
   "ラウンド{0} · 相手の攻撃",
   "第{0}轮 · 对手进攻"
+ ],
+ "내 공격 준비": [
+  "Your Attack Prep",
+  "自分の攻撃準備",
+  "我方进攻准备"
+ ],
+ "내 방어 준비": [
+  "Your Defense Prep",
+  "自分の防御準備",
+  "我方防御准备"
+ ],
+ "유닛 · 공격 마법을 칸에 놓고 준비 완료": [
+  "Place Units · Attack Spells, then Ready",
+  "ユニット・攻撃魔法を置いて準備完了",
+  "放置单位 · 进攻魔法后准备完成"
+ ],
+ "막을 유닛 · 방어 마법을 놓고 준비 완료": [
+  "Place blockers · Defense Spells, then Ready",
+  "防ぐユニット・防御魔法を置いて準備完了",
+  "放置防守单位 · 防御魔法后准备完成"
+ ],
+ "놀이 상자": [
+  "Play Box",
+  "遊びの箱",
+  "游戏箱"
+ ],
+ "놀이 상자 (문양 맞추기 · 결정 키우기)\n누르면 펴고 접습니다": [
+  "Play Box (Sigil Match · Crystal Garden)\nClick to open or close",
+  "遊びの箱(紋様合わせ・結晶育て)\n押すと開閉します",
+  "游戏箱（纹样配对 · 培育结晶）\n点击展开或收起"
  ]
 }

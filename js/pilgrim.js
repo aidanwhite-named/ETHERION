@@ -312,7 +312,7 @@ function showPilgrim(f) {
     body = `<div class="xp-card pg-first">
       <p class="eyebrow">오늘의 첫 승</p><h3>환석 ${fmtGold(p.pend.gold)}</h3>
       <p>${esc(TX.gamble.ask)}</p>
-      <ul class="pg-odds">${Object.keys(G).map(g => `<li class="grade-${g}">${gradeName(g)} <b>${pilPct(G[g])}</b></li>`).join("")}</ul>
+      <ul class="pg-odds">${Object.keys(G).map(g => `<li class="grade-${g}">${gradeName(g)} <b>${pilPct(G[g])}</b></li>`).join("")}${typeof Odds !== "undefined" ? `<li class="pg-odds-more">${Odds.btn("pilgrim")}</li>` : ""}</ul>
       <p class="muted small">걸면 이 ${fmtGold(p.pend.gold)} 대신 <b>카드 한 장</b>을 받습니다 — 꽝은 없고, 스페셜은 나오지 않습니다. 카드는 가진 깃발의 카드 가운데 덜 가진 것이 먼저 나옵니다. 하루에 한 번${server ? " — 서버가 서버의 날짜로 확인합니다" : ""}.</p>
       <p class="muted small pg-later-note"><b>순례길을 계속 간다</b>를 고르면 지금은 아무것도 받지 않고 다음 관문으로 갑니다. 남긴 보상은 오늘 안에 언제든 고를 수 있고, 고르지 않으면 자정에 조각으로 들어옵니다.</p>
       <div class="xp-btns"><button class="btn" data-p="later">순례길을 계속 간다</button><button class="btn" data-p="gamble">환석에 던진다 (카드 뽑기)</button><button class="btn primary" data-p="keep">조각을 받는다</button></div></div>`;
@@ -355,7 +355,7 @@ function showPilgrim(f) {
         ${groupEmblem(f, "big")}
         <div><p class="eyebrow">PILGRIMAGE · ${esc(FA.name)}</p><h2>성로 순례</h2>
         <p class="xp-lead">하루에 한 번 길이 열립니다. ${esc(TX.hub)}에서 떠나 <b>여덟 관문</b>에서 다른 깃발에게 인정받고, 아홉 번째 <b>망각의 숲</b>에서 나보다 조금 센(내 덱의 105%) 비친 나와 싸웁니다. 하루 <b>${PILGRIM.fights}판</b>까지. 그날 <b>첫 승</b>에 큰 보상이 있고, 숲을 지나면 조각을 더 받습니다.</p></div>
-        <div class="pg-clock"><span>새 길까지 <b>${pilUntil(midnight - now)}</b></span><span>새 주까지 <b>${daysToWeek}일</b> (수요일)</span></div>
+        <div class="pg-clock"><span>새 길까지 <b>${pilUntil(midnight - now)}</b></span><span>새 주까지 <b>${daysToWeek}일</b> (수요일)</span>${typeof Odds !== "undefined" ? Odds.btn("pilgrim") : ""}</div>
       </div>
       <div class="pg-tabs" role="tablist">
         <button type="button" role="tab" data-tab="road" aria-selected="${tab === "road"}" class="${tab === "road" ? "on" : ""}">오늘의 길</button>

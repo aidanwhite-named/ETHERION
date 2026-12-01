@@ -920,7 +920,7 @@ async function mulliganUI(p) {
   const limit = turnLimitOn();
   const html = `<h3>시작 핸드</h3>${limit ? mullClockHTML() : ""}<p class="muted">마음에 들지 않는 카드를 눌러 고르면 덱에 되돌리고 같은 장수를 새로 뽑습니다. 한 번만 할 수 있고, 생명은 줄지 않습니다.</p>
     <div class="mull-cards">${p.hand.map(it => `<button type="button" class="mull-card" data-uid="${it.uid}">${cardHTML(C(it), { size: "md" })}<span class="mull-tag">되돌림</span></button>`).join("")}</div>
-    <p class="mull-tip">기준: 1~3레벨 카드가 서너 장은 있어야 첫 턴부터 낼 수 있습니다. 에테르는 1에서 시작해 결정을 만들수록 늘어납니다.</p>`;
+    <p class="mull-tip">기준: 1~3레벨 카드가 서너 장은 있어야 첫 턴부터 낼 수 있습니다. 에테르는 0에서 시작해 결정을 만들수록 늘어납니다.</p>`;
   let btnEl = null;
   const r = await modal(html, [{ label: "그대로 시작", value: "keep" }, { label: "바꾸기", value: "swap", cls: "primary" }], { cls: "wide-modal mull-modal", dismiss: false, onOpen: w => {
     btnEl = w.querySelectorAll(".modal-btns .btn")[1];
@@ -970,6 +970,7 @@ async function loop(myG, deal) {
     await phaseBanner(G.mode === "ai" || G.online ? (G.attacker === G.viewer ? "선공" : "후공") : "선공", `동전 던지기 결과: ${first.name}이(가) 먼저 공격합니다`, "coin", 1500);
   } else for (const p of G.players) { if (p.isAI) aiMulligan(p); else if (G.cfg.replay) replayMull(p); }   // v3.40 서버 검산: 사람 쪽 멀리건은 기록대로
   while (G === myG && G.phase !== "over") {
+    if (G.cfg.seekTurn && G.turn >= G.cfg.seekTurn) { G.speed = G.cfg.seekSpeed || 1; G.cfg.seekTurn = 0; render(); }   // 2026-12-01 다시보기 라운드 고르기(js/replays.js): 그 라운드 첫 턴까지 단숨에 두고 여기서부터 보여 준다
     const bk = G.turn + ":" + G.phase;
     if (!G.cfg.headless && G.speed !== 0 && bk !== shown && G.phase !== "over") { shown = bk; const b = bannerFor(G.phase); if (b) { bannerSfx(b); await phaseBanner(b[0], b[1], b[2], 0, G.phase === "atkPrep" || G.phase === "defPrep" ? 3 : 1, b[3]); }   /* 2026-11-15 공격 준비 · 방어 준비 띠에 그림(b[3]). 길이는 그대로 3배 */ if (G !== myG) break; }
     if (G.phase === "atkPrep" || G.phase === "defPrep") {
@@ -2476,7 +2477,7 @@ function fieldRowHTML(p, isMe, ctrlAll, side) {
       <div class="deck-stack" style="--n:${layers}">${Array.from({ length: layers }, (_, i) => `<div class="deck-card" style="--i:${i}"></div>`).join("")}</div>
       <div class="zone-label">덱</div><div class="deck-n">${n}</div></div>`);
   // v1.4.1: 소각장은 왼쪽 열(상대 것은 위 끝, 내 것은 아래 끝), 오른쪽 열은 덱. 내 덱 왼쪽은 작은 게임(파친코·결정) 자리. v3.7.7: 셔플 명판은 내 덱 바로 아래
-  return `<div class="frow ${isMe ? "frow-bot" : "frow-top"}" data-p="${p.idx}">${side ? `<div class="f-flag">${side}</div>` : `<div class="f-well">${burn}</div>`}<div class="slots">${slots}</div><div class="f-piles">${isMe ? '<div class="arc-host"></div>' : ""}${deck}${isMe && ctrl ? shuffleBtnHTML(p) : ""}</div></div>`;
+  return `<div class="frow ${isMe ? "frow-bot" : "frow-top"}" data-p="${p.idx}">${side ? `<div class="f-flag">${side}</div>` : `<div class="f-well">${burn}</div>`}<div class="slots">${slots}</div><div class="f-piles${isMe && !Prefs.get("arcOpen", false) ? " arc-shut" : ""}">${isMe ? '<div class="arc-host"></div>' : ""}${deck}${isMe && ctrl ? shuffleBtnHTML(p) : ""}</div></div>`;
 }
 /* 셔플: 준비 완료 버튼 바로 아래의 작은 명판 (v1.4.1, 전에는 덱 더미 가운데).
    이번 턴에 카드를 전장에 올렸거나 소각했으면 흐려진다 */
@@ -2583,7 +2584,8 @@ function npRecHTML(p, gr) {
   const R = !p.isAI && p.rec;
   if (!R) return `<small class="np-sub">${gr ? gr.name : FACTIONS[p.faction].name}${p.isAI ? (p.ai === "hard" ? " · 컴퓨터 (어려움)" : " · 컴퓨터") : ""}</small>`;
   const n = R.w + R.l, rate = n ? Math.round(R.w / n * 100) : null, num = x => x.toLocaleString("ko-KR");
-  return `<small class="np-sub np-rec" data-tip="${esc(`전적 ${num(R.w)}승 ${num(R.l)}패 · 승률 ${rate == null ? "— (아직 대전 기록 없음)" : rate + "%"}\n이 판을 시작할 때의 기록입니다.`)}"><span class="nr-wl"><em class="nr-w">${num(R.w)}</em>승 <em class="nr-l">${num(R.l)}</em>패</span><i aria-hidden="true"></i><span class="nr-rate">승률 <em>${rate == null ? "—" : rate + "%"}</em></span></small>`;
+  /* 2026-12-01 대전 중 명판 둘째 줄 = 깃발 이름(컴퓨터 명판과 같은 꼴, 사용자 — "0승 0패 | 승률"은 판 중에 덜 중요). 전적 · 승률은 말풍선에만 */
+  return `<small class="np-sub" data-tip="${esc(`전적 ${num(R.w)}승 ${num(R.l)}패 · 승률 ${rate == null ? "— (아직 대전 기록 없음)" : rate + "%"}\n이 판을 시작할 때의 기록입니다.`)}">${gr ? gr.name : FACTIONS[p.faction].name}</small>`;
 }
 /* 명판: 아이디(온라인 대전에서 상대 아이디가 들어갈 자리) · 전적과 승률 · 역할. 에테르 왼쪽에 놓인다 */
 function nameplateHTML(p) {
@@ -2681,14 +2683,15 @@ function infoHTML(p) {
   if (p.life > 0 && p.life <= 10 && p.idx === G.viewer && FX.lifeLowG !== G) { FX.lifeLowG = G; sfx("life_low"); }   // 2026-11-15 한 판에 한 번
   const shown = lifeShown(p), life = Math.max(0, shown), pct = Math.min(100, life / RULES.lifeCap * 100);
   const stat = (k, ico, label, v, tip) => `<div class="ps ps-${k}" data-tip="${esc(tip)}">${uiIcon(ico)}<b class="${bumpCls(k + p.idx, v).trim()}">${v}</b><span>${label}</span></div>`;
-  return `<div class="pinfo pv7 ${top ? "pv-top" : "pv-bot"} fac-${p.faction}${G.fx.tgt === "life" + p.idx ? " hit" : ""}${life <= 10 ? " low" : ""}" id="pinfo${p.idx}" style="${gr ? `--gc:${gr.color}` : ""}">
+  /* 2026-12-01 내 생명 판에서 "핸드 N"은 뺐다(사용자 — 핸드가 바로 옆에 보인다). 천족은 새벽빛만 남고, 그 밖의 깃발은 생명만(no-stats: 판을 낮게) */
+  return `<div class="pinfo pv7 ${top ? "pv-top" : "pv-bot"}${!top && p.light == null ? " no-stats" : ""} fac-${p.faction}${G.fx.tgt === "life" + p.idx ? " hit" : ""}${life <= 10 ? " low" : ""}" id="pinfo${p.idx}" style="${gr ? `--gc:${gr.color}` : ""}">
       <div class="pl" data-tip="${esc(`생명 ${life} / ${RULES.lifeCap}\n심장석 속 핏빛이 남은 생명입니다. 0이어도 싸울 수 있고, 0에서 더 깎이면 패배합니다.\n카드를 뽑을 때마다 생명이 줄어듭니다 — 덱과 생명은 한 몸입니다.`)}">
         ${heartGemSVG(pct, p.idx)}
         <div class="pl-head"><span>LIFE</span></div>
         <div class="pl-val"><b class="pl-num${bumpCls("life" + p.idx, shown)}" id="life${p.idx}">${shown}</b><small>/${RULES.lifeCap}</small></div>
         <div class="pl-ticks">${Array.from({ length: 8 }, (_, i) => `<i class="${life > i * 5 ? (life >= (i + 1) * 5 ? "on" : "half") : ""}"></i>`).join("")}</div>
       </div>
-      <div class="pstats">${stat("hand", "hand", "핸드", p.hand.length, `핸드 ${p.hand.length}장`)}${p.light != null ? stat("light", "dawn", "새벽빛", lightShown(p), `새벽빛 ${lightShown(p)} / ${typeof A2_LIGHT_CAP !== "undefined" ? A2_LIGHT_CAP : 37}\n천족 깃발은 판 처음부터 모읍니다. 아군이 보호막 · 가호로 막은 피해, 전투가 시작될 때 [정화] 유닛 하나마다 1, [정화]로 씻은 것 하나마다 1, 깎인 생명의 절반만큼 모입니다.\n[새벽의 해방]이 모두 풀어(내 생명이 상대보다 적으면 그만큼 더) 공격이 높은 상대부터 체력을 깎고, 남은 빛은 생명으로 돌아옵니다.`) : ""}</div>
+      ${top || p.light != null ? `<div class="pstats">` : ""}${top ? stat("hand", "hand", "핸드", p.hand.length, `핸드 ${p.hand.length}장`) : ""}${p.light != null ? stat("light", "dawn", "새벽빛", lightShown(p), `새벽빛 ${lightShown(p)} / ${typeof A2_LIGHT_CAP !== "undefined" ? A2_LIGHT_CAP : 37}\n천족 깃발은 판 처음부터 모읍니다. 아군이 보호막 · 가호로 막은 피해, 전투가 시작될 때 [정화] 유닛 하나마다 1, [정화]로 씻은 것 하나마다 1, 깎인 생명의 절반만큼 모입니다.\n[새벽의 해방]이 모두 풀어(내 생명이 상대보다 적으면 그만큼 더) 공격이 높은 상대부터 체력을 깎고, 남은 빛은 생명으로 돌아옵니다.`) : ""}${top || p.light != null ? "</div>" : ""}
     </div>`;
 }
 /* v3.19.4 핸드 자리: 카드는 번호 자리에 붙박이로 앉는다(내 핸드 · 상대 핸드 모두).
@@ -2778,11 +2781,25 @@ function phaseText() {
   const pi = prepIdx();
   if (G.mode === "ai" && pi >= 0 && pi !== G.viewer) return { t: "상대 차례", who: `${G.players[pi].name} 준비 중`, icon: "◇", foe: true };
   if (G.online && G.phase === "atkPrep" && G.attacker !== G.viewer) return { t: "상대 공격", who: `${A.name} 준비 중`, icon: "⚔", foe: true };   // 2026-11-30 온라인: 상대가 공격하는 턴임을 가운데 띠에도(사용자)
-  /* 2026-12-01 가운데 띠의 "공격 준비" · "방어 준비" 글은 띠에 쓰지 않는다(mine — 라운드만 크게, 사용자). 공격 · 방어는 준비 완료 단추와 방향 표시가 알린다 */
+  /* 2026-12-01 내 준비 단계(mine)는 phaseNowHTML이 "내 공격 준비 · 할 일"로 크게 쓴다(사용자: 가운데 띠 빈자리에 지금 할 일 — 같은 날 앞서 "라운드만 크게"로 뺐던 글을 할 일과 함께 되살림) */
   if (G.phase === "atkPrep") return { t: "공격 준비", who: A.name, icon: "⚔", mine: true };
   if (G.phase === "defPrep") return { t: "방어 준비", who: D.name, icon: "⛨", mine: true };
   if (G.phase === "combat") return { t: "전투", who: `${A.name} → ${D.name}`, icon: "✦" };
   return { t: "경기 종료", who: G.winner != null ? G.players[G.winner].name + " 승리" : "", icon: "◆" };
+}
+/* 2026-12-01 놀이 상자 접기(사용자): 내 덱 왼쪽의 작은 게임 상자 둘(파친코 · 결정, js/minigames.js Arcade)은 기본으로 접고 "놀이 상자" 단추 하나만.
+   펴고 접은 것은 Prefs arcOpen에 남는다. 단추는 arc-host(PATCH.OPAQUE — render가 속을 건드리지 않음) 안에 한 번만 넣는다. 돌릴 수 있으면 단추에 점(css/arcade.css) */
+function arcToggleMount(board) {
+  const host = board.querySelector(".frow-bot .arc-host"); if (!host || host.querySelector(":scope > .arc-tog")) return;
+  host.insertAdjacentHTML("afterbegin", `<button type="button" class="arc-tog" data-act="arc-toggle" data-tip="놀이 상자 (문양 맞추기 · 결정 키우기)\n누르면 펴고 접습니다"><span class="at-open">놀이 상자</span><span class="at-close" aria-label="접기">✕</span></button>`);
+}
+/* 2026-12-01 가운데 띠 "지금 할 일"(사용자): 내 준비 단계에 ROUND 옆 빈자리에 방향 화살표 · 단계 · 할 일 한 줄. 예전 작은 ▲ 상자(ph-dir)를 대신한다.
+   할 일 글(pn-tip)은 좁은 PC(1600px 아래)에서 뺀다(css/midbar.css) */
+function phaseNowHTML(atkDown) {
+  const atk = G.phase === "atkPrep", hot = G.mode === "hotseat";
+  const who = hot ? G.players[prepIdx()].name + " · " : "내 ";
+  const tip = atk ? "유닛 · 공격 마법을 칸에 놓고 준비 완료" : "막을 유닛 · 방어 마법을 놓고 준비 완료";
+  return `<span class="ph-now ${atk ? "pn-atk" : "pn-def"}"><i class="pn-dir" data-tip="공격 방향: ${atkDown ? "상대 → 나" : "나 → 상대"}">${atkDown ? "▼" : "▲"}</i><b class="pn-t">${esc(who)}${atk ? "공격 준비" : "방어 준비"}</b><span class="pn-tip">${tip}</span></span>`;
 }
 const isPhone = () => document.documentElement.classList.contains("mobile");   // 폰 · 앱(js/mobile.js) — 손가락 말투 · 한 줄 패널
 /* 가운데 띠 안내 글. 2026-12-01 준비 단계의 안내 글(상대 배치를 보고 막기 · 끌어서 올리기 …)은 뺐다(사용자) — 유지비 경고 · 전투 중 줄 · 경기 끝 까닭만 */
@@ -3352,8 +3369,8 @@ function render() {
     <div class="midbar v7">
       <div class="mb-well"></div>
       <div class="mb-center">
-        <div class="phase ${ph.foe ? "ph-etc" : G.phase === "atkPrep" ? "ph-atk" : G.phase === "defPrep" ? "ph-def" : "ph-etc"}"><span class="ph-turn ph-round" data-tip="${esc(`라운드 ${roundOf(G.turn)} · 이 라운드의 ${roundStep(G.turn)}번째 턴\n라운드 = 공격 턴과 방어 턴이 한 번씩 지나가는 것\n(전체 턴 ${G.turn})`)}"><span class="rd-lbl">ROUND</span><b>${roundOf(G.turn)}</b><span class="rd-steps">${[1, 2].map(i => `<i class="${i < roundStep(G.turn) ? "done" : i === roundStep(G.turn) ? "now" : ""}"></i>`).join("")}</span></span>${ph.mine ? "" : `<span class="ph-t">${ph.t}</span><span class="ph-who">${esc(ph.who)}</span>`}
-          <span class="ph-dir ${atkDown ? "down" : "up"}" data-tip="공격 방향: ${atkDown ? "상대 → 나" : "나 → 상대"}">${atkDown ? "▼" : "▲"}</span></div>
+        <div class="phase ${ph.foe ? "ph-etc" : G.phase === "atkPrep" ? "ph-atk" : G.phase === "defPrep" ? "ph-def" : "ph-etc"}"><span class="ph-turn ph-round" data-tip="${esc(`라운드 ${roundOf(G.turn)} · 이 라운드의 ${roundStep(G.turn)}번째 턴\n라운드 = 공격 턴과 방어 턴이 한 번씩 지나가는 것\n(전체 턴 ${G.turn})`)}"><span class="rd-lbl">ROUND</span><b>${roundOf(G.turn)}</b><span class="rd-steps">${[1, 2].map(i => `<i class="${i < roundStep(G.turn) ? "done" : i === roundStep(G.turn) ? "now" : ""}"></i>`).join("")}</span></span>${ph.mine ? phaseNowHTML(atkDown) : `<span class="ph-t">${ph.t}</span><span class="ph-who">${esc(ph.who)}</span>
+          <span class="ph-dir ${atkDown ? "down" : "up"}" data-tip="공격 방향: ${atkDown ? "상대 → 나" : "나 → 상대"}">${atkDown ? "▼" : "▲"}</span>`}</div>
         <div class="actionbar">${actionBarHTML(me)}</div>
       </div>
       <div class="mb-right">
@@ -3387,7 +3404,7 @@ function render() {
   placeLog();
   /* v3.32.1 폰 · 앱: 준비 완료 단추(+모래시계)를 가운데 띠에서 내 덱 왼쪽(f-piles)으로 옮긴다. 가운데 띠를 얇게 하고 그만큼 상대 전장 카드를 키운다(css/mobile.css) */
   if (swap && document.documentElement.classList.contains("appui")) { const rw = boardEl.querySelector(".mb-right .rd-wrap"), pl = boardEl.querySelector(".frow-bot .f-piles"); if (rw && pl) { rw.classList.add("rd-pile"); pl.prepend(rw); } }
-  if (typeof Arcade !== "undefined" && !document.documentElement.classList.contains("mobile")) { Arcade.mount(boardEl); Arcade.place(boardEl); }   /* v3.20.5 폰 · 앱에서는 파친코 · 결정 상자를 두지 않는다 */
+  if (typeof Arcade !== "undefined" && !document.documentElement.classList.contains("mobile")) { Arcade.mount(boardEl); Arcade.place(boardEl); arcToggleMount(boardEl); }   /* v3.20.5 폰 · 앱에서는 파친코 · 결정 상자를 두지 않는다 */
   placeFocus(); placeCry();
   PATCH.fit();   // 2026-11-27 글 맞춤은 새로 들어온 카드만
   fitNameIds(boardEl);
@@ -4863,6 +4880,7 @@ function onBoardClick(e) {
   const ctrl = G.control === me.idx && !G.handoff;
   if (act === "handoff") { G.handoff = false; render(); return; }
   if (act === "speed") { setSpeed(+t.dataset.v); return; }
+  if (act === "arc-toggle") { Prefs.set("arcOpen", !Prefs.get("arcOpen", false)); render(); return; }   // 2026-12-01 놀이 상자(파친코 · 결정) 펴고 접기
   if (act === "speed-cycle") { const i = SPEEDS.indexOf(G.speed); setSpeed(SPEEDS[(i + 1) % SPEEDS.length]); return; }
   if (act === "settings") { showSettings(); return; }
   if (act === "snd-music" && typeof BGM !== "undefined") { BGM.toggleMusic(); return; }   // v3.7.2 소리 단추 둘은 툴바 안에
