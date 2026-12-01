@@ -380,12 +380,11 @@ function showLogin(tab, st) {
         <p class="pick-sum" id="nw-sum"></p>
         ${invP ? `<p class="nw-inv-note">「${esc(invP.from)}」님의 초대 — 등록하면 ${esc(invP.from)}님의 <b>${esc(GROUPS[invP.group].name)}</b> 덱을 ${TRIAL.days}일 동안 내 덱처럼 쓸 수 있습니다.</p>` : ""}
         ${srv ? `<div class="gate-agree"><label><input type="checkbox" id="ag-terms"><span><a href="${Net.page("terms.html")}" target="_blank" rel="noopener">이용약관</a> 동의</span></label><label><input type="checkbox" id="ag-priv"><span><a href="${Net.page("privacy.html")}" target="_blank" rel="noopener">개인정보 수집 · 이용</a> 동의</span></label><label><input type="checkbox" id="ag-age"><span>만 14세 이상입니다</span></label>
-          <small>수집: 이메일 · 모험가 이름 / 목적: 계정 만들기 · 로그인 · 꼭 필요한 알림 / 보유: 탈퇴할 때까지(2년 동안 들어오지 않으면 삭제). 동의하지 않을 수 있으며, 그러면 필멸자로만 이용할 수 있습니다.</small></div>` : ""}
+          <small>수집: 이메일 · 모험가 이름 / 목적: 계정 만들기 · 로그인 · 꼭 필요한 알림 / 보유: 탈퇴할 때까지(2년 동안 들어오지 않으면 삭제). 동의하지 않으면 모험가로 등록할 수 없습니다.</small></div>` : ""}
         <p class="err" id="nw-err"></p>
         <button class="btn primary wide" type="submit">모험가 등록</button>
       </form>
-      <div class="gate-or" aria-hidden="true"><span>또는</span></div>
-      <button class="btn wide gate-guest" id="gate-guest" type="button">로그인 없이 시작<small>등록 없이 필멸자로 · 9개 단체 덱과 모든 카드</small></button>
+      <div class="gate-end"></div>
       ${Store.ok ? "" : '<p class="err">이 브라우저에서는 저장소를 쓸 수 없어 진행 상황이 저장되지 않습니다.</p>'}
     </div>
   </section>`;
@@ -415,7 +414,7 @@ function showLogin(tab, st) {
     });
   }
   const getChosen = bindFactionPicks($("#f-new"), $("#nw-sum"), $("#nw-lore"));
-  $("#gate-guest").addEventListener("click", () => { Store.guest(); toast("필멸자로 들어왔습니다. 모든 덱을 쓸 수 있습니다."); showLobby(); });
+  /* 2026-12-01 (사용자) 외부 공개: "로그인 없이 시작"(필멸자) 단추를 뺐다 — 등록한 모험가만 들어온다 */
   $("#f-login").addEventListener("submit", e => {
     e.preventDefault();
     const err = Store.login($("#li-id").value, $("#li-pw").value);

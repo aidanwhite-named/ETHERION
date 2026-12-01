@@ -222,8 +222,7 @@ const Help = (() => {
       <p class="mn-lead">ETHERION은 세 진영 아홉 단체 가운데 <b>한 단체의 카드 ${RULES.deckSize}장</b>으로 덱을 짜서 싸우는 카드 대전입니다. 유닛을 전장 ${RULES.slots}칸에 세우고, 마법과 아이템으로 거들어 상대의 생명 ${RULES.startLife}을 먼저 0으로 만들면 이깁니다.</p>
       <h3>들어가는 길</h3>
       <table class="mn-table"><tr><th>새 모험가</th><td>이름과 암호를 정하고, 깃발(단체)을 최대 ${typeof REG_MAX_FLAGS !== "undefined" ? REG_MAX_FLAGS : 3}개까지 무료로 골라(진영마다 하나까지) 그 덱으로 시작합니다. 지갑에는 환석 조각 ${n(ECON.startGold)}.</td></tr>
-      <tr><th>로그인</th><td>등록한 이름과 암호로 들어갑니다.</td></tr>
-      <tr><th>로그인 없이 시작</th><td>등록 없이 필멸자로. 아홉 단체의 덱과 모든 카드를 씁니다.</td></tr></table>
+      <tr><th>로그인</th><td>등록한 이름과 암호로 들어갑니다.</td></tr></table>
       <p class="mn-note">기록은 이 브라우저에 저장됩니다(서버 없음). 다른 브라우저나 기기에서는 이어지지 않습니다.</p>
       <h3>처음이라면 이 순서로</h3>
       <ol class="mn-ol"><li>상단 띠의 <b>튜토리얼</b>(퀘스트 옆) — 대기실 둘러보기와 전투 배우기.</li>

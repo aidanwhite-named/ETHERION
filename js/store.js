@@ -98,7 +98,7 @@ const Store = {
       this.data.session = ADMIN_ID; this.save(); return null;
     }
     const u = this.data.users[id];
-    if (!u || u.guest) return "등록되지 않은 이름입니다. '새 모험가'로 등록하거나 '로그인 없이 시작'을 눌러 주세요.";
+    if (!u || u.guest) return "등록되지 않은 이름입니다. '새 모험가'로 등록해 주세요.";
     if (u.pw !== pw) return "암호가 맞지 않습니다.";
     this.data.session = id; this.save(); return null;
   },

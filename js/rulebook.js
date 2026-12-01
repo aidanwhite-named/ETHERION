@@ -276,10 +276,9 @@ const RULEBOOK = [
              "덱에 있던 자리는 같은 깃발 · 같은 종류의 가진 카드로 채워집니다."] }
     ] },
 
-  { id: "account", t: "계정 — 등록 · 필멸자", en: "Accounts", sum: "등록한 모험가와 로그인 없이 들어온 계정",
+  { id: "account", t: "계정 — 등록", en: "Accounts", sum: "등록한 모험가",
     parts: [
       { rows: [["등록", "이름과 암호를 정하고, 깃발을 **{acct.freeFlags}개까지** 무료로 고릅니다(진영마다 하나까지). 고른 깃발마다 기본 덱을 받고, 지갑에는 {acct.startGold} 조각."],
-               ["{acct.guest}", "로그인 없이 시작한 계정. 모든 깃발과 카드를 쓸 수 있지만 거래 · 합성은 할 수 없습니다."],
                ["레벨", "벌어들인 조각이 곧 경험치입니다(사도 줄지 않음, 판매 · 거래로 받은 조각은 빼고). 최대 Lv {level.max}."]] }
     ] }
 ].filter(s => s.id !== "pilgrim" || PILGRIM.open);   /* 2026-11-28 순례 잠시 닫음(PILGRIM.open) */

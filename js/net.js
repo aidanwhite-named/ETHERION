@@ -403,7 +403,7 @@ const Net = {
       const sl = showLogin;
       showLogin = function (...a) {
         const out = sl.apply(this, a);
-        const box = document.querySelector(".gate-guest");
+        const box = document.querySelector(".gate-end");
         if (box && !document.querySelector(".net-note")) box.insertAdjacentHTML("afterend", `<p class="net-note muted small" style="text-align:center;margin-top:10px">● 서버 연결됨 — 모험가 정보는 서버(${esc(N.base.replace(/^https?:\/\//, ""))})에 저장됩니다${N.info && N.info.legal ? ` · <a href="${Net.page("privacy.html")}" target="_blank" rel="noopener"><b>개인정보 처리방침</b></a> · <a href="${Net.page("terms.html")}" target="_blank" rel="noopener">이용약관</a>` : ""}</p>`);
         return out;
       };

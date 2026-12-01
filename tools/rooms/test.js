@@ -27,12 +27,9 @@ const AGREE = { terms: true, privacy: true, age14: true };
     const A = await reg("가람", ["B1", "G1"]), B = await reg("미라", ["A1"]), C = await reg("도윤", ["B2"]);
     const room = (t, b) => post("/api/room", b, t);
 
-    /* 필멸자 · 로그인 없이 */
+    /* 필멸자 · 로그인 없이 — 2026-12-01 (사용자) 외부 공개: 필멸자 입장을 닫았다(server.js GUEST_OPEN) */
     const g = await post("/api/guest", {});
-    ok((await room(g.token, { a: "list" })).ok, "필멸자도 방 목록을 본다 (2026-11-28)");
-    { const gr = await room(g.token, { a: "create", title: "필멸자 방", flag: "A1" });
-      ok(gr.ok && gr.room.members[0].guest === true, "필멸자도 방을 만들고 자리에 필멸자 표시");
-      ok((await room(g.token, { a: "leave" })).ok, "필멸자 방 나가기"); }
+    ok(!g.ok && !g.token, "로그인 없이 하기(필멸자)는 닫혀 있다");
     ok((await post("/api/room", { a: "list" })).status === 401, "로그인 없이는 401");
 
     /* 만들기 */

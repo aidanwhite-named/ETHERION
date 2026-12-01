@@ -209,7 +209,8 @@ function checkPw(pw, stored) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 const tokenKey = t => crypto.createHash("sha256").update(String(t)).digest("hex");
-const SESSION_DAYS = 30, GUEST_DAYS = 14, SESSIONS_PER_USER = 10;   // v3.44 로그인은 30일(필멸자 14일) 안 쓰면 끝, 한 사람 10개까지
+const SESSION_DAYS = 30, GUEST_DAYS = 14, SESSIONS_PER_USER = 10;
+const GUEST_OPEN = false;   // 2026-12-01 (사용자) 외부 공개: 로그인 없이 하기(필멸자) 닫음 — /api/guest 거절 · 남은 필멸자 로그인도 끝낸다. 다시 열려면 true   // v3.44 로그인은 30일(필멸자 14일) 안 쓰면 끝, 한 사람 10개까지
 function newSession(uid) {
   const mine = Object.keys(db.sessions).filter(k => db.sessions[k].uid === uid).sort((a, b) => db.sessions[a].seen - db.sessions[b].seen);
   for (const k of mine.slice(0, Math.max(0, mine.length - SESSIONS_PER_USER + 1))) delete db.sessions[k];
@@ -230,7 +231,7 @@ function sessionOf(req) {
   const key = m ? tokenKey(m[1]) : "";
   const s = m && Object.prototype.hasOwnProperty.call(db.sessions, key) && db.sessions[key];
   if (!s || !Object.prototype.hasOwnProperty.call(db.users, s.uid)) return null;
-  if (sessionOld(s, db.users[s.uid], Date.now())) { delete db.sessions[key]; markDirty(); return null; }
+  if (sessionOld(s, db.users[s.uid], Date.now()) || (!GUEST_OPEN && db.users[s.uid].guest)) { delete db.sessions[key]; markDirty(); return null; }   // 필멸자 입장을 닫았으면 남은 필멸자 로그인도 끝
   s.seen = Date.now();
   { const u = db.users[s.uid]; if (Date.now() - (u.seen || 0) > 86400e3) { u.seen = Date.now(); markDirty(); } }
   return { key, s, u: db.users[s.uid] };
@@ -333,7 +334,7 @@ function login(b, ip, req) {
     return Object.assign({ ok: true, token: newSession(u.id) }, snapshot(u));
   }
   const u = Object.prototype.hasOwnProperty.call(db.users, id) ? db.users[id] : null;
-  if (!u || u.guest) return fail("등록되지 않은 이름입니다. '새 모험가'로 등록하거나 '로그인 없이 시작'을 눌러 주세요.");
+  if (!u || u.guest) return fail("등록되지 않은 이름입니다. '새 모험가'로 등록해 주세요.");
   if (!u.pw) return fail(u.email ? "암호를 정하지 않은 모험가입니다. '메일 코드로 로그인'으로 들어와 주세요." : "암호가 맞지 않습니다.");
   if (!checkPw(pw, u.pw)) return fail("암호가 맞지 않습니다.");
   log("로그인", id);
@@ -341,6 +342,7 @@ function login(b, ip, req) {
 }
 /* 필멸자: 기기(브라우저)마다 하나씩. 모든 카드를 빌려 쓰는 계정이라 거래는 못 한다(게임 규칙 그대로) */
 function guest(ip) {
+  if (!GUEST_OPEN) return { ok: false, msg: "로그인 없이 하기는 닫았습니다. '새 모험가'로 등록해 주세요." };   // 2026-12-01 (사용자) 외부 공개: 필멸자 입장 닫음
   if (limited("guest", ip)) return { ok: false, msg: "필멸자 입장이 너무 잦습니다. 잠시 뒤에 다시 해 주세요." };   // v3.44
   hit("guest", ip);
   let id;
