@@ -110,5 +110,45 @@
       { "field": ["UN-G3-7", "B1-26"] },
       { "field": ["B1-02", "B1-05", "B1-08"] }
     ]
+  },
+  {
+    "id": "crafted-gb-keg-burst", "task": 11, "seed": 31, "ai": 0, "turn": 3,
+    "why": "[화약통] 지난 턴 깐 불붙은 화약통(fuse 2 < turn 3) 둘이 첫 공격 전에 터진다(uBombs → gbKegBurst) — 같은 칸 번호의 상대 유닛에 [화상 3] · 마주한 칸이 비면 맞은 유닛 없음",
+    "sides": [
+      { "field": [{ "id": "TK-U-BOMB", "keep": { "fuse": 2, "face": 3 } }, { "id": "TK-U-BOMB", "keep": { "fuse": 2, "face": 3 } }, "B1-30"] },
+      { "field": ["B1-05"] }
+    ]
+  },
+  {
+    "id": "crafted-gb-blast", "task": 11, "seed": 32, "ai": 0, "turn": 3,
+    "why": "[화약통 깔기] RB1-1이 제 칸 · 빈 칸에 화약통 셋을 깐 뒤 [화약고 폭파] SB1-08이 모두 터뜨린다 — 상대 맨 앞 3기 체력 −9 · [화상 2], 아군 전체 체력 −3",
+    "sides": [
+      { "field": ["RB1-1", "SB1-08", "B1-30"] },
+      { "field": ["B1-02", "B1-05", "B1-08"] }
+    ]
+  },
+  {
+    "id": "crafted-purify-wash", "task": 11, "seed": 33, "ai": 0, "turn": 3,
+    "why": "화상 · 불씨 · 낙인이 남은 유닛 — 마법 [정화](MG-07 mrPurge)는 이번 턴 화상(t 3 — 아직 안 터짐)과 burns까지 씻고, 유닛 [정화](A2-01 nwPurify)는 지난 턴 화상의 scorch만 0으로 두고 burns는 남긴다(gbBurnTick의 gbBurns가 비운다)",
+    "sides": [
+      { "field": ["MG-07", { "id": "B1-30", "keep": { "scorch": 2, "scorchT": 3, "burns": [{ "n": 2, "t": 3, "by": null }], "ember": 2, "brand": true } }] },
+      { "field": [{ "id": "A2-01", "keep": { "scorch": 2, "scorchT": 2, "burns": [{ "n": 2, "t": 2, "by": null }], "ember": 2, "brand": true } }, "B1-05"] }
+    ]
+  },
+  {
+    "id": "crafted-regen-scorch", "task": 11, "seed": 34, "ai": 0, "turn": 3,
+    "why": "[재생 1] EP-G2-1 — 불씨가 전투 시작에 피해 2를 주고, 이번 턴 붙은 화상(t 3 — 이 전투에서 터지지 않음)이 남아 맞붙음마다 재생 멈춤",
+    "sides": [
+      { "field": [{ "id": "EP-G2-1", "keep": { "scorch": 1, "scorchT": 3, "burns": [{ "n": 1, "t": 3, "by": null }], "ember": 2 } }, "B1-05"] },
+      { "field": ["B1-02", "B1-05", "G1-01"] }
+    ]
+  },
+  {
+    "id": "crafted-bleed-ward", "task": 11, "seed": 35, "ai": 0, "turn": 3,
+    "why": "[출혈 2](IA1-2) 유닛이 [가호 1] EP-A3-2를 쳐 출혈 — 맞붙음이 끝날 때 가호가 출혈을 1 줄인다(가호 −1)",
+    "sides": [
+      { "field": [{ "id": "B1-02", "item": "IA1-2" }] },
+      { "field": ["EP-A3-2"] }
+    ]
   }
 ]

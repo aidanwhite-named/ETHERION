@@ -106,12 +106,12 @@ namespace Etherion.Core.Tests.Parity
         }
 
         // 짠 전투: 무작위 정답 묶음에 나올 수 없는 갈래(지난 턴에서 넘어온 keep · 드문 짝) — Ported 문 없이 모든 줄을 돈다.
-        //   줄마다 그때까지 옮긴 코드만 쓰게 짰다. Task 10: 유니크 14개(specs.json의 task · why). 뒤 Task가 줄을 더하면 수를 고친다.
+        //   줄마다 그때까지 옮긴 코드만 쓰게 짰다. Task 10: 유니크 14개 · Task 11: 깃발 갈래 ① 5개(specs.json의 task · why). 뒤 Task가 줄을 더하면 수를 고친다.
         [Fact]
         public void Fights_Crafted_MatchGolden()
         {
             var r = RunAll(CraftedFights, gated: false);
-            Assert.True(r.total == 14, Why(r));
+            Assert.True(r.total == 19, Why(r));
             Assert.True(r.skipped == 0, Why(r));
             Assert.True(r.failedCount == 0, Why(r));
         }
