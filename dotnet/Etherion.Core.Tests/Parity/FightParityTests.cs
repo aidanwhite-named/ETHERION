@@ -96,6 +96,15 @@ namespace Etherion.Core.Tests.Parity
             Assert.True(r.passed >= 1, Why(r));
         }
 
+        // Task 11 깃발 갈래 ①(engine.js 1664–2230): tags가 모두 Ported이고 이 Task의 열쇠(ParityFeatures.FlagsA)가 하나라도 든 전투
+        [Fact]
+        public void Fights_FlagsA_MatchGolden()
+        {
+            var r = RunAll(GoldenReader.PathOf("fights.jsonl.gz"), tags => tags.Any(ParityFeatures.FlagsA.Contains));
+            Assert.True(r.failedCount == 0, Why(r));
+            Assert.True(r.passed >= 1, Why(r));
+        }
+
         // 짠 전투: 무작위 정답 묶음에 나올 수 없는 갈래(지난 턴에서 넘어온 keep · 드문 짝) — Ported 문 없이 모든 줄을 돈다.
         //   줄마다 그때까지 옮긴 코드만 쓰게 짰다. Task 10: 유니크 14개(specs.json의 task · why). 뒤 Task가 줄을 더하면 수를 고친다.
         [Fact]

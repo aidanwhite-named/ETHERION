@@ -14,98 +14,16 @@ namespace Etherion.Core.Combat
     {
         // ---------------- Task 9 (864–1343) ----------------
         // 임시 본체 없음 — 절 전부가 Engine.SpellOps.cs · Engine.Summon.cs에 있다
-        // (그 절의 Task 11 · 12 몫 op — paidSteal · confuse · phantom · tithe · paidHit · rebirth · d0Swap — 는 SPELL_OPS 표의 TodoOp가 던진다)
+        // (그 절의 심연 op — paidSteal · confuse · phantom · tithe · paidHit · rebirth — 는 Task 11이 옮겼다. Task 12 몫 d0Swap은 SPELL_OPS 표의 TodoOp가 던진다)
         // Task 9가 앞당겨 옮김: spDrain(2496 → Engine.SpecialItems.cs, 열쇠 "drain"이 op drain과 [뿌리 흡수]를 함께 뜻함) · a1MindEnd(2907 → Engine.V395.cs, op steal)
 
         // ---------------- Task 10 유니크 (1344–1663) ----------------
-        // 임시 본체 없음 — 절 전부가 Engine.Uniques.cs에 있다(그 절이 부르는 abRob · gbKegBurst · spOverload의 자리는 아래 Task 11 · 12 몫)
+        // 임시 본체 없음 — 절 전부가 Engine.Uniques.cs에 있다(그 절이 부르는 abRob · gbKegBurst는 Task 11이 옮겼다. spOverload의 자리는 아래 Task 12 몫)
         // Task 10이 앞당겨 옮김: gbKegNew(2098 → Engine.Goblin.cs, [시한 화약]이 쓰러진 자리 · 빈 칸에 놓는 화약통)
 
-        // ---------------- Task 11 심연 · 인어 · 레어 오라 · 고블린 (1664–2230) ----------------
-
-        // 1676–1685 abLeech(X, u, got, foeHp): [흡혈]
-        public static void AbLeech(CombatCtx X, CardInst u, int got, int foeHp)
-        {
-            if (!(got > 0) || !u.t.alive || !AbilOf(X.D, u).leech) return;
-            throw Todo(1678, "abLeech [흡혈]", 11);
-        }
-
-        // 1690–1706 abBleedOn(X, src, tgt): [출혈 N]
-        public static void AbBleedOn(CombatCtx X, CardInst src, CardInst tgt)
-        {
-            int n = AbilOf(X.D, src).bleed;
-            if (!(n > 0) || !tgt.t.alive) return;
-            throw Todo(1693, "abBleedOn [출혈]", 11);
-        }
-
-        // 1709–1724 abBleedTick(X): 맞붙음이 끝난 뒤 출혈 — 출혈 유닛이 없으면 false
-        public static bool AbBleedTick(CombatCtx X)
-        {
-            foreach (var p in X.P) foreach (var u in LiveUnits(X.D, p)) if (u.t.bleed > 0) throw Todo(1712, "abBleedTick [출혈]", 11);
-            return false;
-        }
-
-        // 1726–1734 abVeil(X, src, tgt, x): [그림자 걸음]
-        public static int AbVeil(CombatCtx X, CardInst src, CardInst tgt, int x)
-        {
-            if (!(x > 0) || !tgt.t.alive || !AbilOf(X.D, tgt).veil) return x;
-            throw Todo(1728, "abVeil [그림자 걸음]", 11);
-        }
-
-        // 1737–1745 abRob(X, o, killer, v): [강탈] — [강탈] 유닛이 쓰러뜨렸을 때만 불린다(uPreSweep)
-        public static void AbRob(CombatCtx X, Player o, CardInst killer, CardInst v) { throw Todo(1737, "abRob [강탈]", 11); }
-
-        // 1751–1755 abOfferOpen(X, caster, n, name): [제물] 증표를 연다(생명을 내는 마법마다)
-        public static void AbOfferOpen(CombatCtx X, int caster, int n, string name) { throw Todo(1751, "abOfferOpen [제물]", 11); }
-
-        // 1756–1762 abMark(X, u): [제물 증표]
-        public static void AbMark(CombatCtx X, CardInst u)
-        {
-            if (X.offerNow == null) return;
-            throw Todo(1757, "abMark [제물 증표]", 11);
-        }
-
-        // 1773–1785 abOffer(X, o, v): 증표 유닛이 쓰러지면 제물이 돌아온다
-        public static void AbOffer(CombatCtx X, Player o, CardInst v)
-        {
-            var ids = v.t.sac; if (ids == null || ids.Count == 0) return;
-            throw Todo(1775, "abOffer [제물]", 11);
-        }
-
-        // 1911–1975 rareAuraSync(X): 레어 오라 — 오라 유닛도 지난 몫(t.au)도 없으면 셀 것이 없다(JS 빠른 길)
-        public static void RareAuraSync(CombatCtx X)
-        {
-            if (X == null || X.P == null) return;
-            foreach (var p in X.P)
-                foreach (var it in p.field)
-                {
-                    if (it == null || it.t == null || !IsUnit(X.D, it)) continue;
-                    var g = C(X.D, it).gift;
-                    if ((it.t.au.HasValue && it.t.au.Value != null) || (g != null && (g.aura > 0 || g.calm > 0))) throw Todo(1916, "rareAuraSync [레어 오라]", 11);
-                }
-        }
-
-        // 1978–1983 auraFloatText(d): 보일 오라 몫이 있을 때만 불린다(rareAuraSync가 X.auraFx를 채운 뒤)
-        public static string AuraFloatText(CombatCtx X, OrderedMap<string, JsNumBool> d) { throw Todo(1978, "auraFloatText", 11); }
-
-        // 2044–2051 gbIgnite(X, u, tg): [점화 N]
-        public static void GbIgnite(CombatCtx X, CardInst u, CardInst tg)
-        {
-            int n0 = AbilOf(X.D, u).ignite;
-            if (!(n0 > 0) || tg == null || !tg.t.alive) return;
-            throw Todo(2046, "gbIgnite [점화]", 11);
-        }
-
-        // 2053–2061 gbArmor(X, Au, Du): [화염 갑주 N]
-        public static void GbArmor(CombatCtx X, CardInst Au, CardInst Du)
-        {
-            int n0 = AbilOf(X.D, Du).farmor;
-            if (!(n0 > 0) || !Au.t.alive || AbilOf(X.D, Au).ranged) return;
-            throw Todo(2055, "gbArmor [화염 갑주]", 11);
-        }
-
-        // 2103–2112 gbKegBurst(X, p, keg): 불붙은 화약통이 터진다 — 터질 화약통이 있을 때만 불린다(uBombs)
-        public static void GbKegBurst(CombatCtx X, Player p, CardInst keg) { throw Todo(2103, "gbKegBurst [화약통]", 11); }
+        // ---------------- Task 11 깃발 갈래 ① (1664–2230) ----------------
+        // 임시 본체 없음 — 절 전부가 Engine.Abyss.cs · Engine.Mermaid.cs · Engine.RareAura.cs · Engine.Elf.cs · Engine.Goblin.cs · Engine.NewAbil.cs에 있다
+        // (그 절이 부르는 a2LightAdd의 자리는 Engine.Celestial.cs, a1CurseWash의 자리는 아래 Task 12 몫)
 
         // ---------------- Task 12 (2231–3048) ----------------
 

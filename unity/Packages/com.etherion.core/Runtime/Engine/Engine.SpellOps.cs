@@ -14,7 +14,7 @@ namespace Etherion.Core.Combat
     //   stealCard(1068–1088) · SPELL_OPS_2(1089–1340, 1341에서 SPELL_OPS에 합침). 소환 규칙(870–898)은 Engine.Summon.cs.
     //   등록부에는 뒤 절이 Object.assign으로 더하는 이름까지 74개가 모두 있다: castSpellCore가 SPELL_OPS[op.op]를 먼저 보고
     //   (있으면 switch로 가지 않는다), 마법 코인을 미리 던질 때도 SPELL_OPS의 op는 건너뛰기 때문이다.
-    //   이 절의 심연 op(paidSteal · confuse · phantom · tithe · paidHit · rebirth)는 Task 11, d0Swap은 Task 12가 옮긴다 — 부르면 던진다.
+    //   이 절의 심연 op(paidSteal · confuse · phantom · tithe · paidHit · rebirth)는 Task 11이 옮겼다. d0Swap은 Task 12 몫 — 부르면 던진다.
     public static partial class Engine
     {
         public static readonly IReadOnlyDictionary<string, SpellOp> SPELL_OPS = BuildSpellOps();
@@ -24,19 +24,20 @@ namespace Etherion.Core.Combat
             var m = new Dictionary<string, SpellOp>(StringComparer.Ordinal);
             // Object.keys(SPELL_OPS) 차례: SPELL_OPS(923) → SPELL_OPS_2(1089) → 뒤 절의 Object.assign
             m["multi"] = Multi; m["chain"] = Chain; m["echo"] = Echo; m["conjure"] = Conjure; m["summon"] = Summon; m["swapPos"] = SwapPos;
-            m["guard"] = Guard; m["perAlly"] = PerAlly; m["steal"] = Steal;
-            m["paidSteal"] = TodoOp("paidSteal", 1030, 11); m["confuse"] = TodoOp("confuse", 1038, 11); m["phantom"] = TodoOp("phantom", 1052, 11);
+            m["guard"] = Guard; m["perAlly"] = PerAlly; m["steal"] = Steal; m["paidSteal"] = PaidSteal; m["confuse"] = Confuse; m["phantom"] = Phantom;
             m["mirror"] = Mirror; m["blast"] = Blast; m["sumDef"] = SumDef; m["rally"] = Rally; m["hp2a"] = Hp2a; m["duel"] = Duel; m["dsumA"] = DsumA;
             m["rot"] = Rot; m["swapSt"] = SwapSt; m["d0Swap"] = TodoOp("d0Swap", 1183, 12); m["pin"] = Pin; m["selfHit"] = SelfHit; m["xchg"] = Xchg;
             m["matchA"] = MatchA; m["move"] = Move; m["drain"] = Drain; m["levelA"] = LevelA; m["avg"] = Avg; m["mimic"] = Mimic; m["fate"] = Fate;
-            m["tithe"] = TodoOp("tithe", 1276, 11); m["paidHit"] = TodoOp("paidHit", 1296, 11); m["rebirth"] = TodoOp("rebirth", 1302, 11);
+            m["tithe"] = Tithe; m["paidHit"] = PaidHit; m["rebirth"] = Rebirth;
             m["negate"] = Negate;
-            // 뒤 절(Task 11 · 12)이 Object.assign으로 더하는 이름 · 정의 줄
+            // 뒤 절이 Object.assign으로 더하는 이름(Task 11: 1846 인어 · 1992 엘프 · 2113 고블린 — 본체는 Engine.Mermaid.cs · Engine.Elf.cs · Engine.Goblin.cs)
+            m["randSwap"] = RandSwap; m["mindCapture"] = MindCapture; m["mrPurge"] = MrPurge; m["mrVeil"] = MrVeil; m["sortFoe"] = SortFoe;
+            m["retreat"] = Retreat; m["volley"] = Volley;
+            m["scorch"] = Scorch; m["detonate"] = Detonate; m["gbKegs"] = GbKegs; m["gbBlast"] = GbBlast; m["scorchMod"] = ScorchMod;
+            // Task 12 몫 — 이름 · 정의 줄
             var later = new (string name, int line, int task)[]
             {
-                ("randSwap", 1847, 11), ("mindCapture", 1853, 11), ("mrPurge", 1867, 11), ("mrVeil", 1885, 11),
-                ("sortFoe", 1892, 11), ("retreat", 1993, 11), ("volley", 2005, 11), ("scorch", 2114, 11), ("detonate", 2119, 11), ("gbKegs", 2127, 11),
-                ("gbBlast", 2143, 11), ("scorchMod", 2155, 11), ("armorCrush", 2236, 12), ("hpGather", 2265, 12), ("hpSlam", 2280, 12), ("a2Hush", 2343, 12),
+                ("armorCrush", 2236, 12), ("hpGather", 2265, 12), ("hpSlam", 2280, 12), ("a2Hush", 2343, 12),
                 ("a2Redeem", 2352, 12), ("a2Scale", 2370, 12), ("a2Retrib", 2387, 12), ("a2Dawn", 2446, 12), ("a2Martyr", 2464, 12), ("g1Crouch", 2573, 12),
                 ("g1Victory", 2585, 12), ("g1Ram", 2590, 12), ("g2Weight", 2599, 12), ("negBuff", 2623, 12), ("g1Oath", 2676, 12), ("g1Grudge", 2683, 12),
                 ("a3Arm", 2705, 12), ("a3Volley", 2717, 12), ("a2Judge", 2745, 12), ("a2Wound", 2772, 12), ("a3Confuse", 2785, 12), ("curse", 2927, 12),
@@ -88,6 +89,13 @@ namespace Etherion.Core.Combat
         {
             if (n < 0) n = Math.Max(0, L.Count + n);
             return L.GetRange(0, Math.Min(n, L.Count));
+        }
+
+        // slice(start)
+        static List<T> Tail<T>(List<T> L, int start)
+        {
+            if (start < 0) start = Math.Max(0, L.Count + start);
+            return start >= L.Count ? new List<T>() : L.GetRange(start, L.Count - start);
         }
 
         // STAT_KO[s][0]
@@ -293,6 +301,51 @@ namespace Etherion.Core.Combat
             if (tg == null || (IsUnit(D, tg) && !(tg.t != null && tg.t.alive))) { Lg(X, "상대 " + (col + 1) + "번 칸이 비어 빼앗을 카드가 없다", "sys"); return; }
             StealCard(X, caster, it, tg);
             if (IsUnit(D, tg) && !o.field.Contains(tg)) tg.t.mind = JsBoolStr.FromString("그림자 강탈");   // a1MindEnd가 돌려보낸다(글 = 기록에 쓸 이름)
+        }
+
+        // 1030–1036 paidSteal { plus }: 그림자 손아귀 — 상대 유닛 가운데 레벨이 (이번 턴 낸 생명 + plus) 이하인 것 중 레벨이 가장 높은 1기
+        //   (같으면 공격이 높은 · 앞의 유닛)를 빼앗는다([굳건] · 이미 빼앗긴 유닛은 빼고)
+        static void PaidSteal(CombatCtx X, int caster, CardInst it, int k, OpDef op)
+        {
+            var D = X.D; var o = X.P[1 - caster];
+            int cap = (X.paid != null ? X.paid[caster] : 0) + op.plus;
+            var L = QueueOf(D, o).FindAll(u => u.t.stolen != true && !NwFirm(D, u) && C(D, u).lv <= cap);
+            if (L.Count == 0) { Lg(X, "레벨 " + cap + " 이하 상대 유닛이 없어 그림자가 허공을 쥐었다", "sys"); Fl(X, it.uid, "빼앗을 유닛 없음", "miss"); return; }
+            var tg = L[0]; foreach (var u in L) if (C(D, u).lv > C(D, tg).lv || (C(D, u).lv == C(D, tg).lv && u.t.a > tg.t.a)) tg = u;
+            StealCard(X, caster, it, tg);
+        }
+
+        // 1038–1049 confuse: 환각 — 상대 맨 앞 유닛이 바로 뒤 제 편 유닛을 제 공격으로 친다(물리, 맞는 유닛의 방어만큼 준다)
+        static void Confuse(CombatCtx X, int caster, CardInst it, int k, OpDef op)
+        {
+            var D = X.D; var Q = QueueOf(D, X.P[1 - caster]); var u = First(Q);
+            if (u == null) { Lg(X, "환각에 빠뜨릴 상대 유닛이 없다", "sys"); return; }
+            Fl(X, u.uid, "환각", "debuff");
+            var v = Q.Count > 1 ? Q[1] : null;
+            if (v == null) { Lg(X, C(D, u).name + "이(가) 환각에 빠졌지만 곁에 칠 아군이 없다", "sys"); return; }
+            Step(X, new Fx { act = u.uid, tgt = v.uid }, 380);
+            int x = Hit(u.t.a, v.t.d);
+            Lg(X, "[환각] " + C(D, u).name + "(공 " + u.t.a + ")이(가) 제 편 " + C(D, v).name + "(방 " + v.t.d + ")을(를) 쳤다", "spell");
+            if (x > 0) Hurt(X, v, x, "환각"); else Fl(X, v.uid, "막음", "miss");
+            Step(X, new Fx { act = u.uid, tgt = v.uid, hit = true }, 420);
+        }
+
+        // 1052–1065 phantom: 거울 환영 — 상대 유닛 중 공격이 가장 높은 1기와 같은 카드(카드 그대로)를 이 칸에 이번 턴 부른다(소각장에 가지 않는다)
+        static void Phantom(CombatCtx X, int caster, CardInst it, int k, OpDef op)
+        {
+            var D = X.D; var p = X.P[caster]; var src = First(PickTargets(X, caster, "foe", Area("maxA", 1), k));
+            if (src == null) { Lg(X, "비출 상대 유닛이 없다", "sys"); Fl(X, it.uid, "비출 유닛 없음", "miss"); return; }
+            int s = it.echo == true ? -1 : p.field.IndexOf(it);
+            if (s < 0) s = p.field.IndexOf(null);
+            if (s < 0) { Fizzle(X, p, src.id, it, 1, 1); return; }
+            var u = new CardInst { uid = TokUid(X), id = src.id, item = JsNullable<ItemInst>.Null, summoned = X.turn, tokTemp = true, phantom = true };
+            ResetTurn(D, u, false, X.CRULES);
+            if (it.echo != true && p.field[s] == it) X.tokFrom = it.uid;
+            p.field[s] = u; SetTok(X, u.uid, src.id);
+            Fl(X, u.uid, "환영 · 이번 턴", "buff");
+            var cs = C(D, src); var cu = C(D, u);
+            Lg(X, "[거울 환영] " + cs.name + "의 환영(" + cu.a + "/" + cu.d + "/" + cu.h + ")이 " + p.name + "의 " + (s + 1) + "번 칸에 나타났다 — 이번 턴이 끝나면 사라진다", "good");
+            Step(X, new Fx { conjure = u.uid }, 650);
         }
 
         // 1068–1088 stealCard(X, caster, it, tg): tg를 내 전장 맨 뒤로. it는 이 마법(칸에서 빠진다)
@@ -566,6 +619,64 @@ namespace Etherion.Core.Combat
         static void Fate(CombatCtx X, int caster, CardInst it, int k, OpDef op)
         {
             foreach (var u in LiveUnits(X.D, X.P[caster])) { u.t.fate = true; Fl(X, u.uid, "운명", "buff"); }
+        }
+
+        // 1276–1294 tithe { per, mul }: 피의 제물 — 아군 유닛마다 체력 −per(방어 · 보호막 무시). 깎인 체력 합 × mul만큼 상대 맨 앞 유닛부터 체력을 깎고,
+        //   쓰러뜨리고 남은 몫은 다음 유닛에게. [증폭]은 처음 맞는 유닛에 한 번(ampHit)
+        static void Tithe(CombatCtx X, int caster, CardInst it, int k, OpDef op)
+        {
+            var D = X.D; var p = X.P[caster]; int sum = 0;
+            int per = op.per != 0 ? op.per : 1;
+            foreach (var u in LiveUnits(D, p))
+            {
+                int cut = Math.Min(per, Math.Max(0, HpLeft(u))); if (cut == 0) continue;
+                u.t.dmg += cut; sum += cut; Fl(X, u.uid, "제물 ♥−" + cut, "dmg");
+                if (HpLeft(u) <= 0) { u.t.alive = false; LgDeath(X, u); }
+            }
+            int x = sum * (op.mul != 0 ? op.mul : 2), amp = sum != 0 && AmpKind(C(D, it)) ? Amplify(D, p) : 0;
+            Lg(X, "[피의 제물] 아군이 체력 " + sum + "을 바쳤다 → 피해 " + x + (amp != 0 ? " +증폭 " + amp : ""), "spell");
+            if (sum != 0) Step(X, new Fx(), 300);
+            foreach (var u in QueueOf(D, X.P[1 - caster]))
+            {
+                if (amp != 0) { x += AmpHit(X, u, amp); amp = 0; }
+                if (x <= 0) break;
+                int need = HpLeft(u) + (u.t.ward != 0 && !u.t.wardUsed ? u.t.ward : 0) + (ShieldOn(u.t.shield) ? JsMath.ToInt32(Math.Ceiling(x / 2.0)) : 0);
+                Hurt(X, u, x, "제물");
+                if (u.t.alive) break;
+                x -= need; Step(X, new Fx(), 240);
+            }
+        }
+
+        // 1296–1300 paidHit { area, mul, plus }: 피의 공명 — 대상에게 피해(이번 턴 낸 생명 × mul + plus)
+        static void PaidHit(CombatCtx X, int caster, CardInst it, int k, OpDef op)
+        {
+            var D = X.D;
+            int paid = X.paid != null ? X.paid[caster] : 0, x = paid * (op.mul != 0 ? op.mul : 1) + op.plus, amp = AmpKind(C(D, it)) ? Amplify(D, X.P[caster]) : 0;
+            Lg(X, "이번 턴 바친 제물 " + paid + " → 피해 " + x + (amp != 0 ? " +증폭 " + amp : ""), "sys");
+            if (x > 0 || amp > 0) foreach (var u in PickTargets(X, caster, "foe", op.area ?? Area("maxA", 1), k)) Hurt(X, u, SpellDmg(X, u, x, amp, false), "공명");
+        }
+
+        // 1302–1319 rebirth: 심연의 부름 — 내 소각장의 유닛 가운데 레벨이 이번 턴 낸 생명 이하인 것 중 레벨이 가장 높은 1장을 이 칸에 되살린다(남음)
+        static void Rebirth(CombatCtx X, int caster, CardInst it, int k, OpDef op)
+        {
+            var D = X.D; var p = X.P[caster]; int cap = X.paid != null ? X.paid[caster] : 0;
+            Func<string, CardDef> card = cid => { CardDef c; return D.CARDS.TryGetValue(cid, out c) ? c : null; };
+            var pool = (p.burn ?? new List<string>()).FindAll(cid => card(cid) != null && card(cid).type == "unit" && !card(cid).tok && card(cid).lv <= cap);
+            if (pool.Count == 0) { Lg(X, "소각장에 레벨 " + cap + " 이하 유닛이 없어 아무도 일어서지 않았다", "sys"); Fl(X, it.uid, "되살릴 유닛 없음", "miss"); return; }
+            var id = pool[0]; foreach (var x in pool) if (card(x).lv > card(id).lv) id = x;
+            int s = it.echo == true ? -1 : p.field.IndexOf(it);
+            if (s < 0) s = p.field.IndexOf(null);
+            if (s < 0) { Fizzle(X, p, id, it, 1, 1); return; }
+            p.burn.RemoveAt(p.burn.LastIndexOf(id)); UFellDrop(p, id);
+            DiedDrop(X, p.idx, id);
+            var u = new CardInst { uid = TokUid(X), id = id, item = JsNullable<ItemInst>.Null, summoned = X.turn };
+            ResetTurn(D, u, false, X.CRULES);
+            if (it.echo != true && p.field[s] == it) X.tokFrom = it.uid;
+            p.field[s] = u; SetTok(X, u.uid, id);
+            Fl(X, u.uid, "심연의 부름", "buff");
+            var cu = C(D, u);
+            Lg(X, "[심연의 부름] " + cu.name + "(" + cu.a + "/" + cu.d + "/" + cu.h + ")이(가) 소각장에서 일어섰다 — " + p.name + "의 " + (s + 1) + "번 칸", "good");
+            Step(X, new Fx { conjure = u.uid, pyre = p.idx }, 800);
         }
 
         // 1324–1339 negate { n }: [무효] — 상대 전장에서 아직 발동하지 않은 마법 중 맨 앞 n장이 발동하지 않고 부서진다(원래 주인의 소각장으로).

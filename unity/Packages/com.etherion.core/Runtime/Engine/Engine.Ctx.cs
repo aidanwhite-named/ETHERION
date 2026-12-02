@@ -79,14 +79,14 @@ namespace Etherion.Core.Combat
             if (!now) return;
             X.auraFx = new List<AuraNote>();
             if (show.Count == 0) return;
-            foreach (var n in show) Fl(X, n.uid, AuraFloatText(X, n.d), "aura");
+            foreach (var n in show) Fl(X, n.uid, AuraFloatText(n.d), "aura");
             var parts = new List<string>();
             foreach (var n in show)
             {
                 var names = new List<string>();
                 foreach (var b in n.by) { var x = "[" + b.nm + "]"; if (!names.Contains(x)) names.Add(x); }
                 var by = string.Join(" ", names);
-                var ft = AuraFloatText(X, n.d);
+                var ft = AuraFloatText(n.d);
                 if (ft.StartsWith("오라 ", StringComparison.Ordinal)) ft = ft.Substring(3); else if (ft.StartsWith("오라", StringComparison.Ordinal)) ft = ft.Substring(2);
                 parts.Add("◎ " + (by.Length > 0 ? by : "오라") + " → " + n.name + " " + ft);
             }
