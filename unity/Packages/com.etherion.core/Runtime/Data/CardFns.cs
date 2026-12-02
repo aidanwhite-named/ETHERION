@@ -4,13 +4,17 @@ using Etherion.Core.Js;
 
 namespace Etherion.Core.Data
 {
-    // 엔진이 부르는 cards.js 함수(기준 커밋 b7deed93): pinModesOf 156-164 · pinAbilities 166-175 · sgnNum 177 · itemAbilities 209-257 ·
-    // abilSlotsOf 264-278 · unitAbilSlots 280-284 · isPinAb 316. 능력 묶음(gift · 아이템 · 이번 턴 grant)은 AbSrc로 열쇠 → JS 값을 읽는다.
+    // 엔진 · 판 진행이 부르는 cards.js 함수(기준 커밋 b7deed93): cardCost 143 · pinModesOf 156-164 · pinAbilities 166-175 · sgnNum 177 ·
+    // itemAbilities 209-257 · abilSlotsOf 264-278 · unitAbilSlots 280-284 · isPinAb 316 · itemClasses 679 · isAllClass 680 · classFits 681 ·
+    // canEquip 682 · classTagText 684-688. 능력 묶음(gift · 아이템 · 이번 턴 grant)은 AbSrc로 열쇠 → JS 값을 읽는다.
     //   - ABIL_SLOT_CACHE(WeakMap)는 옮기지 않는다: 데이터가 판 동안 바뀌지 않아 결과가 같다(정적 가변 상태 금지).
     //   - ON_EQUIP_KW(/^\[생명 \+/)는 글 앞머리 비교로(데이터 KW.ON_EQUIP_KW와 같은지 시험이 본다).
     public static class CardFns
     {
         public const string OnEquipPrefix = "[생명 +";
+
+        // 143 cardCost(c): 비용 = 레벨
+        public static int CardCost(CardDef c) { return c.lv; }
 
         // pinModesOf(src, isItem) — 유닛 카드(lock · pin) · 아이템(set · lock · pin)의 표시
         public static PinModes PinModesOf(CardDef c)
@@ -173,6 +177,36 @@ namespace Etherion.Core.Data
             var r = new UnitSlots { own = own, keep = new List<AbSlot>(), cut = new List<AbSlot>() };
             for (int i = 0; i < all.Count; i++) (i < room ? r.keep : r.cut).Add(all[i]);
             return r;
+        }
+
+        // 679 itemClasses(itemCard): 아이템이 맞는 클래스(없으면 [공용])
+        public static List<string> ItemClasses(CardDef itemCard)
+        {
+            return itemCard != null && itemCard.cls != null ? itemCard.cls : new List<string> { "공용" };
+        }
+
+        // 680 isAllClass(itemCard)
+        public static bool IsAllClass(GameData D, CardDef itemCard)
+        {
+            var cs = ItemClasses(itemCard);
+            return cs.Contains("공용") || D.T.CLASS_NAMES.TrueForAll(cs.Contains);
+        }
+
+        // 681 classFits(itemCard, unitCard): 강화 카드(anyItem)는 어떤 아이템이든
+        public static bool ClassFits(GameData D, CardDef itemCard, CardDef unitCard)
+        {
+            return itemCard != null && unitCard != null && (unitCard.anyItem || IsAllClass(D, itemCard) || ItemClasses(itemCard).Contains(unitCard.cl));
+        }
+
+        // 682 canEquip(itemCard, unitCard)
+        public static bool CanEquip(GameData D, CardDef itemCard, CardDef unitCard) { return ClassFits(D, itemCard, unitCard); }
+
+        // 684-688 classTagText(c): 유닛 [무도] · 아이템 [무장 전용] / [무장, 기도 전용] / [공용]
+        public static string ClassTagText(GameData D, CardDef c)
+        {
+            if (c.type == "unit") return !string.IsNullOrEmpty(c.cl) ? "[" + c.cl + "]" : "";
+            if (c.type == "item") return IsAllClass(D, c) ? "[공용]" : "[" + string.Join(", ", ItemClasses(c)) + " 전용]";
+            return "";
         }
     }
 
