@@ -60,5 +60,6 @@ dotnet/**/bin/
 dotnet/**/obj/
 tools/oracle/golden/*
 !tools/oracle/golden/smoke/
+!tools/oracle/golden/crafted/
 !tools/oracle/golden/fields.json
 !tools/oracle/golden/coverage.json

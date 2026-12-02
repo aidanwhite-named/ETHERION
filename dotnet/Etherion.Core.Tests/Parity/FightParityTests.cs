@@ -50,11 +50,14 @@ namespace Etherion.Core.Tests.Parity
 
         static string SmokeFights { get { return Path.Combine(RepoPaths.Root, "tools", "oracle", "golden", "smoke", "fights.jsonl.gz"); } }
 
-        Report RunAll(string file, Func<IReadOnlyList<string>, bool> pick = null)
+        // 짠 전투(tools/oracle/crafted.js가 golden/crafted/specs.json을 기준 JS로 기록) — ETHERION_GOLDEN과 상관없이 늘 이 파일
+        static string CraftedFights { get { return Path.Combine(RepoPaths.Root, "tools", "oracle", "golden", "crafted", "fights.jsonl.gz"); } }
+
+        Report RunAll(string file, Func<IReadOnlyList<string>, bool> pick = null, bool gated = true)
         {
             var D = TestData.Load();
             var sw = Stopwatch.StartNew();
-            var r = ParityRun.FightsWithAfter(file, line => FightCase.RunWithAfter(D, line), null, pick);
+            var r = ParityRun.FightsWithAfter(file, line => FightCase.RunWithAfter(D, line), null, pick, gated);
             sw.Stop();
             _out.WriteLine(r + "\nruntime " + sw.Elapsed.TotalSeconds.ToString("0.0") + " s");
             return r;
@@ -91,6 +94,17 @@ namespace Etherion.Core.Tests.Parity
             var r = RunAll(GoldenReader.PathOf("fights.jsonl.gz"), tags => tags.Any(ParityFeatures.Uniques.Contains));
             Assert.True(r.failedCount == 0, Why(r));
             Assert.True(r.passed >= 1, Why(r));
+        }
+
+        // 짠 전투: 무작위 정답 묶음에 나올 수 없는 갈래(지난 턴에서 넘어온 keep · 드문 짝) — Ported 문 없이 모든 줄을 돈다.
+        //   줄마다 그때까지 옮긴 코드만 쓰게 짰다. Task 10: 유니크 13개(specs.json의 task · why). 뒤 Task가 줄을 더하면 수를 고친다.
+        [Fact]
+        public void Fights_Crafted_MatchGolden()
+        {
+            var r = RunAll(CraftedFights, gated: false);
+            Assert.True(r.total == 13, Why(r));
+            Assert.True(r.skipped == 0, Why(r));
+            Assert.True(r.failedCount == 0, Why(r));
         }
 
         // 커밋된 smoke 묶음(언제나 있음) — 큰 묶음이 없는 곳에서도 바탕이 돈다

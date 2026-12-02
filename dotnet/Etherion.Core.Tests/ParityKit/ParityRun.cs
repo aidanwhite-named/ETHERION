@@ -41,7 +41,7 @@ namespace Etherion.Core.Tests.ParityKit
 
     // fights 정답 줄마다 C# run을 돌려 걸음을 견준다.
     //   - run은 답 열쇠(steps · after — AnswerKeys)를 뺀 줄을 받는다. 답을 베껴서는 통과할 수 없다.
-    //   - tags가 모두 옮긴 기능(ported)에 든 줄만 돈다. 아니면 skipped.
+    //   - tags가 모두 옮긴 기능(ported)에 든 줄만 돈다. 아니면 skipped(FightsWithAfter의 gated: false면 ported를 보지 않는다 — 짠 전투).
     //   - run이 던지거나 null을 돌려주면 그 줄의 실패(예외 형 · 글 · 맨 위 틀) — 전체를 멈추지 않는다.
     //   - 정답 줄 자체가 canon이 아니면(정답 묶음이 망가짐) 던진다.
     public static class ParityRun
@@ -53,7 +53,7 @@ namespace Etherion.Core.Tests.ParityKit
 
         public static Report Fights(string file, Func<string, IReadOnlyList<Step>> run, ISet<string> ported)
         {
-            return Go(file, ported, null, (line, want, root) =>
+            return Go(file, ported, true, null, (line, want, root) =>
             {
                 var got = run(line);
                 if (got == null) throw new InvalidOperationException("run returned null");
@@ -64,9 +64,10 @@ namespace Etherion.Core.Tests.ParityKit
         // 걸음이 모두 같으면 전투 뒤 플레이어(줄의 after — 핸드 · 덱으로 돌아갈 카드 · 아이템까지)도 견준다.
         // 갈라진 자리의 step은 걸음 수(마지막 걸음 뒤), path는 after[i]….
         // pick: tags가 모두 ported인 줄 가운데 이것이 참인 줄만 돈다(나머지는 skipped) — Task마다 제 열쇠의 전투만 보는 시험
-        public static Report FightsWithAfter(string file, Func<string, FightOut> run, ISet<string> ported = null, Func<IReadOnlyList<string>, bool> pick = null)
+        // gated: false면 ported를 보지 않고 모든 줄(pick이 있으면 그것만)을 돈다 — 짠 전투(golden/crafted)는 줄마다 지금까지 옮긴 코드만 쓰게 짰다
+        public static Report FightsWithAfter(string file, Func<string, FightOut> run, ISet<string> ported = null, Func<IReadOnlyList<string>, bool> pick = null, bool gated = true)
         {
-            return Go(file, ported ?? ParityFeatures.Ported, pick, (line, want, root) =>
+            return Go(file, ported ?? ParityFeatures.Ported, gated, pick, (line, want, root) =>
             {
                 var got = run(line);
                 if (got == null || got.steps == null || got.after == null) throw new InvalidOperationException("run returned null (or null steps / after)");
@@ -112,13 +113,15 @@ namespace Etherion.Core.Tests.ParityKit
             return Canon.WriteValue(q);
         }
 
-        static Report Go(string file, ISet<string> ported, Func<IReadOnlyList<string>, bool> pick, Func<string, List<string>, OrderedMap<string, object>, Divergence> compare)
+        static Report Go(string file, ISet<string> ported, bool gated, Func<IReadOnlyList<string>, bool> pick, Func<string, List<string>, OrderedMap<string, object>, Divergence> compare)
         {
-            var r = new Report { file = file, golden = GoldenReader.Dir + " (" + GoldenReader.Source + ")" };
+            // 문 없는 시험(짠 전투)은 제 파일의 폴더만 적는다 — GoldenReader.Dir(ETHERION_GOLDEN)에 기대지 않게
+            var golden = gated ? GoldenReader.Dir + " (" + GoldenReader.Source + ")" : Path.GetDirectoryName(Path.GetFullPath(file)) + " (no Ported gate)";
+            var r = new Report { file = file, golden = golden };
             foreach (var g in GoldenReader.Fights(file))
             {
                 r.total++;
-                if (!ParityFeatures.Covers(g.tags, ported) || (pick != null && !pick(g.tags))) { r.skipped++; continue; }
+                if ((gated && !ParityFeatures.Covers(g.tags, ported)) || (pick != null && !pick(g.tags))) { r.skipped++; continue; }
                 List<string> want; OrderedMap<string, object> root; string question;
                 try { root = ParseCanon(g.json); want = ExpectedSteps(root); question = Question(root); }
                 catch (Exception e) { throw new InvalidDataException(g + ": " + e.Message, e); }

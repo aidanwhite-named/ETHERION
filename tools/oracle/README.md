@@ -13,6 +13,7 @@ node tools/oracle/test.js export             # 시험 → "export: all ok"
 node tools/oracle/record.js <rng|fights|matches|aideck|online|all> [--smoke] [--out <폴더>] [--jobs n] [--limit n]
 node tools/oracle/fields.js [--smoke] [--dir <폴더>]
 node tools/oracle/test.js record             # 시험 → "record: all ok" (smoke를 네 번 새로 기록 · 다시 두기 — 2분쯤)
+node tools/oracle/crafted.js                 # 짠 전투: golden/crafted/specs.json(사람이 짠 전투 · 무작위 묶음에 없는 갈래) → golden/crafted/fights.jsonl.gz(커밋 · C# Fights_Crafted_MatchGolden이 Ported 문 없이 모두 돈다)
 ```
 
 - 기준 커밋은 `load.js`의 `BASELINE`(`b7deed93`) 하나뿐이다. `export.js`는 작업 폴더의 `js/` · `index.html`이 기준 커밋과 다르면(`git diff --quiet b7deed93 -- js index.html`) 돌지 않는다. `record.js`도 같고, `server/` · `tools/balance/harness.js`까지 본다.

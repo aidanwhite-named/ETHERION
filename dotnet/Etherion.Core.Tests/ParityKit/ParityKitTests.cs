@@ -841,6 +841,11 @@ namespace Etherion.Core.Tests.ParityKit
             Assert.Equal(100, r.skipped); Assert.Equal(0, r.passed);
             // pick 없음 = 모두
             Assert.Equal(100, ParityRun.FightsWithAfter(SmokeFights, echo, tags).passed);
+            // gated: false = ported를 보지 않는다(짠 전투) — 빈 ported여도 모두 돌고, pick은 그대로 고른다
+            r = ParityRun.FightsWithAfter(SmokeFights, echo, new HashSet<string>(), null, gated: false);
+            Assert.Equal(100, r.passed); Assert.Equal(0, r.skipped);
+            r = ParityRun.FightsWithAfter(SmokeFights, echo, new HashSet<string>(), t => t.Contains("vanilla"), gated: false);
+            Assert.Equal(vanilla, r.passed); Assert.Equal(100 - vanilla, r.skipped);
         }
 
         [Fact]
