@@ -480,19 +480,19 @@ tools/oracle/
 **Interfaces:**
 - Consumes: Task 4~12.
 - Produces:
-  - `static Match MatchFlow.Start(GameData D, MatchConfig cfg)` — `MatchConfig { int seed; bool verify; bool keepLog; SideConfig p0, p1; RulesDef rules; }`, `SideConfig { string name, group; OrderedMap<string,int> cards; bool isAI; string ai; }`
+  - `static Match MatchFlow.Start(GameData D, MatchCfg cfg)` — `MatchCfg` · `SideCfg`는 Task 6이 `Runtime/State/Match.cs`에 만든 것을 그대로 쓴다(`seed` · `verify` · `keepLog` · `p0` · `p1` · `rules` 등 — 새 설정 클래스를 만들지 않는다).
   - 행동: `bool MatchFlow.ActPlace(Match m, Player p, int uid, int? slot)` 등 7개(이름 · 매개변수는 JS 순서) — 둘 수 없으면 false, 상태는 그대로.
   - `void MatchFlow.Mulligan(Match m, Player p, IReadOnlyList<int> uids)`, `void MatchFlow.Reorder(Match m, Player p, IReadOnlyList<int> handUids)`(**모든 판에서 `vlog`에 `order`를 남긴다** — JS는 온라인만. `QUIRKS.md`에 "의도한 차이"로 적는다), `void MatchFlow.Ready(Match m, Player p)`
   - `CombatResult MatchFlow.RunCombat(Match m, IMoveSource s0, IMoveSource s1)` — `CombatResult { List<Step> steps; int seed; }`. 코인 다시 굴리기를 물을 때 그 코인 주인의 `IMoveSource.Reflip`을 부른다.
   - `interface IMoveSource { void Mulligan(Match m, Player p); void Prep(Match m, Player p); bool Reflip(Match m, Player p, CoinAsk ask); }` — `CoinAsk { int turn, n, uid, idx; }`(JS `coin` 기록과 같은 열쇠)
-  - `static Match Headless.Play(GameData D, MatchConfig cfg, IMoveSource s0, IMoveSource s1)` — JS `loop(g)`와 같은 차례를 동기식으로.
+  - `static Match Headless.Play(GameData D, MatchCfg cfg, IMoveSource s0, IMoveSource s1)` — JS `loop(g)`와 같은 차례를 동기식으로.
   - 시험용 `GoldenMoves : IMoveSource`(정답 `timeline`의 사람 쪽 수를 그대로 둠)
 - 각 `Ev` 뒤의 `state`를 그 자리에서 견준다(`StepDiff`).
 
 - [ ] **Step 1: 실패하는 시험 쓰기**
   - `Matches_BotVsBot_MatchGolden`: `set == "botbot"`인 판 모두 — 사건마다 `state` 같음, 전투마다 `steps` 같음, `result` 같음.
   - `Matches_WithReflip_MatchGolden`: 위 판 중 `coin` 사건이 있는 판만 따로 세어 1 이상이고 모두 같음.
-  - `Deck_BuiltInConfigOrder`: `MatchFlow.BuildDeck(SideConfig s) -> List<string>`(섞기 전 덱, `mkPlayer`의 앞부분)이 `cards` `[["B1-36",4],["B1-02",2]]`이면 `B1-36`×4 다음 `B1-02`×2, 거꾸로 주면 거꾸로 쌓는다. 그리고 `cards` 순서가 알파벳 순이 아닌 정답 판 하나의 `start` state 덱이 C#과 같다.
+  - `Deck_BuiltInConfigOrder`: `MatchFlow.BuildDeck(SideCfg s) -> List<string>`(섞기 전 덱, `mkPlayer`의 앞부분)이 `cards` `[["B1-36",4],["B1-02",2]]`이면 `B1-36`×4 다음 `B1-02`×2, 거꾸로 주면 거꾸로 쌓는다. 그리고 `cards` 순서가 알파벳 순이 아닌 정답 판 하나의 `start` state 덱이 C#과 같다.
   - `Replay_WithHandReorder_SameResult`: 핸드 순서를 바꾼 botbot 판을 `vlog`만으로 다시 두면 `Canon.Write`(마지막 state)가 같다.
   - `AiWantsReflip_Cases`: 위에 적은 다섯 경우 각각의 기대값(코드에서 읽은 대로, 시험 주석에 game.js 줄 번호).
 - [ ] **Step 2 ~ 4**: 실패 확인 → 옮기기 → smoke · 큰 묶음 통과.
@@ -536,7 +536,7 @@ tools/oracle/
 
 **Interfaces:**
 - Produces:
-  - `sealed class ServerMatch { static ServerMatch Replay(GameData D, byte[] key, SideConfig p0, SideConfig p1, IReadOnlyList<ServerMove> log); object ViewFor(int who); MatchResult Result; }`
+  - `sealed class ServerMatch { static ServerMatch Replay(GameData D, byte[] key, SideCfg p0, SideCfg p1, IReadOnlyList<ServerMove> log); object ViewFor(int who); MatchResult Result; }`
   - `ServerMove`는 `matchwork.js`가 받는 수 모양 그대로(`a` · `p` · 그 밖 열쇠).
   - 서버 계획(5단계)이 이것을 그대로 쓴다.
 
