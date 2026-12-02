@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace Etherion.Core.Js
 {
@@ -37,5 +38,60 @@ namespace Etherion.Core.Js
         public static double Trunc(double x) { return Math.Truncate(x); }
         public static int FloorInt(double x) { return ToInt32(Math.Floor(x)); }
         public static int RoundInt(double x) { return ToInt32(Round(x)); }
+
+        // JS String(x) (ECMAScript Number::toString, 기수 10). 런타임의 "R" · 기본 짧은 꼴에 기대지 않는다(Mono · IL2CPP가 .NET과 다르다):
+        // 정밀도 p = 1..17 차례로 "E{p-1}" 글을 만들어 다시 읽으면 x와 같은 가장 작은 p를 찾고, 그 숫자를 ECMAScript 꼴로 늘어놓는다.
+        public static string NumberToString(double x)
+        {
+            if (double.IsNaN(x)) return "NaN";
+            if (x == 0) return "0";   // -0도
+            if (double.IsInfinity(x)) return x > 0 ? "Infinity" : "-Infinity";
+            if (x < 0) return "-" + NumberToString(-x);
+            // 2^53 아래 정수는 숫자 그대로가 가장 짧은 꼴이다(정확한 long 글)
+            if (x < 9007199254740992.0 && Math.Floor(x) == x) return ((long)x).ToString(CultureInfo.InvariantCulture);   // js-ok: 정수값을 확인함
+
+            string s; int n;
+            ShortestDigits(x, out s, out n);
+            int k = s.Length;
+            if (k <= n && n <= 21) return s + new string('0', n - k);
+            if (0 < n && n <= 21) return s.Substring(0, n) + "." + s.Substring(n);
+            if (-6 < n && n <= 0) return "0." + new string('0', -n) + s;
+            int e = n - 1;
+            string es = (e < 0 ? "-" : "+") + Math.Abs(e).ToString(CultureInfo.InvariantCulture);
+            return k == 1 ? s + "e" + es : s.Substring(0, 1) + "." + s.Substring(1) + "e" + es;
+        }
+
+        // x(> 0, 유한) = s × 10^(n − k), k = s의 자릿수가 가장 작게. 같은 k에서 되돌아오는 후보가 여럿이면 x에 가장 가까운 것.
+        static void ShortestDigits(double x, out string digits, out int n)
+        {
+            for (int p = 1; p <= 17; p++)
+            {
+                string f = x.ToString("E" + (p - 1).ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);   // d.ddd…E+xxx
+                int ei = f.IndexOf('E');
+                long m = long.Parse(f.Substring(0, ei).Replace(".", ""), NumberStyles.None, CultureInfo.InvariantCulture);   // p자리
+                int q = int.Parse(f.Substring(ei + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture) - (p - 1);   // x ≈ m × 10^q
+                // E 글은 p자리 가운데 x에 가장 가까운 수다. 2의 거듭제곱 바로 위처럼 아래쪽 간격이 좁은 곳에서는 그것이 되돌아오지 않고
+                // 바로 옆(m ± 1)이 되돌아올 수 있다 — 그러면 그것이 이 자릿수의 답이다(볼록한 구간이라 둘 다일 수는 없다)
+                if (RoundTrips(m, q, x)) { Normalize(m, q, out digits, out n); return; }
+                if (RoundTrips(m + 1, q, x)) { Normalize(m + 1, q, out digits, out n); return; }
+                if (m > 1 && RoundTrips(m - 1, q, x)) { Normalize(m - 1, q, out digits, out n); return; }
+            }
+            throw new InvalidOperationException("NumberToString: no round-trip precision for " + x.ToString("E16", CultureInfo.InvariantCulture));
+        }
+
+        static bool RoundTrips(long m, int q, double x)
+        {
+            double y;
+            return double.TryParse(m.ToString(CultureInfo.InvariantCulture) + "E" + q.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out y) && y == x;
+        }
+
+        static void Normalize(long m, int q, out string digits, out int n)
+        {
+            string s = m.ToString(CultureInfo.InvariantCulture);
+            int end = s.Length;
+            while (end > 1 && s[end - 1] == '0') { end--; q++; }
+            digits = s.Substring(0, end);
+            n = digits.Length + q;
+        }
     }
 }
