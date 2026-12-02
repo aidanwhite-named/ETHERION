@@ -105,6 +105,27 @@ namespace Etherion.Core.Tests.Parity
             Assert.True(r.passed >= 1, Why(r));
         }
 
+        // Task 12 깃발 갈래 ②(engine.js 2231–3048 + d0Swap): tags가 모두 Ported이고 이 Task의 열쇠(ParityFeatures.FlagsB)가 하나라도 든 전투
+        [Fact]
+        public void Fights_FlagsB_MatchGolden()
+        {
+            var r = RunAll(GoldenReader.PathOf("fights.jsonl.gz"), tags => tags.Any(ParityFeatures.FlagsB.Contains));
+            Assert.True(r.failedCount == 0, Why(r));
+            Assert.True(r.passed >= 1, Why(r));
+        }
+
+        // Task 12 끝: 정답 묶음(GoldenReader.Dir)의 모든 전투 — vanilla · card · mixed 모두. tags가 모두 Ported여야 돌므로
+        //   건너뜀 0 = Ported가 정답 묶음에 나온 열쇠 전부를 덮는다는 뜻이다.
+        [Fact]
+        public void Fights_All_MatchGolden()
+        {
+            var r = RunAll(GoldenReader.PathOf("fights.jsonl.gz"));
+            Assert.True(r.total >= 1, Why(r));
+            Assert.True(r.skipped == 0, Why(r));
+            Assert.True(r.failedCount == 0, Why(r));
+            Assert.True(r.passed == r.total, Why(r));
+        }
+
         // 짠 전투: 무작위 정답 묶음에 나올 수 없는 갈래(지난 턴에서 넘어온 keep · 드문 짝) — Ported 문 없이 모든 줄을 돈다.
         //   줄마다 그때까지 옮긴 코드만 쓰게 짰다. Task 10: 유니크 14개 · Task 11: 깃발 갈래 ① 5개(specs.json의 task · why). 뒤 Task가 줄을 더하면 수를 고친다.
         [Fact]
@@ -114,6 +135,17 @@ namespace Etherion.Core.Tests.Parity
             Assert.True(r.total == 19, Why(r));
             Assert.True(r.skipped == 0, Why(r));
             Assert.True(r.failedCount == 0, Why(r));
+        }
+
+        // Task 12 끝: 커밋된 smoke 묶음의 모든 전투 — 큰 묶음이 없는 곳에서도 건너뜀 0 · 어긋남 0
+        [Fact]
+        public void Fights_All_MatchSmoke()
+        {
+            var r = RunAll(SmokeFights);
+            Assert.True(r.total >= 1, Why(r));
+            Assert.True(r.skipped == 0, Why(r));
+            Assert.True(r.failedCount == 0, Why(r));
+            Assert.True(r.passed == r.total, Why(r));
         }
 
         // 커밋된 smoke 묶음(언제나 있음) — 큰 묶음이 없는 곳에서도 바탕이 돈다

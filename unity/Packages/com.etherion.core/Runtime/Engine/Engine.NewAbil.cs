@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Etherion.Core.Data;
 using Etherion.Core.Js;
 using Etherion.Core.State;
@@ -9,7 +8,7 @@ namespace Etherion.Core.Combat
 {
     // engine.js 2164–2230 (기준 커밋 b7deed93): v3.74 새 능력 — nwFirm · nwFirmVs([굳건]) · nwFirmArrange · nwHpMark · nwRegenHold ·
     //   nwRegenTick([재생 N]) · nwPurify([정화]). [방패 반격](bash)은 attackOne, [수호](taunt)는 resetTurn에 있다.
-    //   nwPurify가 부르는 a2LightAdd([새벽빛]) · a1CurseWash([저주])는 Task 12 몫 — 일할 것이 있으면 그쪽 자리가 던진다.
+    //   nwPurify가 부르는 a2LightAdd([새벽빛])는 Engine.Celestial.cs, a1CurseWash([저주])는 Engine.V395.cs.
     public static partial class Engine
     {
         // 2175 nwFirm(u)
@@ -94,7 +93,7 @@ namespace Etherion.Core.Combat
                 int pi = Array.IndexOf(X.P, p);
                 {
                     int got = 0; foreach (var u in hit) got += A2LightAdd(X, pi, 1, "정화 유닛", u.uid);
-                    if (got != 0) Lg(X, "[새벽빛] [정화] 유닛 " + hit.Count + "기 — 새벽빛 +" + got + " (" + (p.light.HasValue ? p.light.Value.ToString(CultureInfo.InvariantCulture) : "null") + ")", "good");
+                    if (got != 0) Lg(X, "[새벽빛] [정화] 유닛 " + hit.Count + "기 — 새벽빛 +" + got + " (" + JsV.Str(p.light) + ")", "good");
                 }
                 foreach (var v in hit)
                 {

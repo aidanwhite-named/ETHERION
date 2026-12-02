@@ -118,10 +118,11 @@ namespace Etherion.Core.Data
 
     // 마법 op 하나. op마다 쓰는 열쇠가 달라 모든 열쇠의 합집합이다(어느 열쇠가 있었는지는 KeyOrder / Has).
     // id · tok · stay · free · v는 지금 데이터에는 없고 엔진만 읽는 열쇠다(echo · conjure의 id, summon의 tok · stay · free, pin의 v — engine.js 941–1204).
+    // min · sapMul도 그렇다(armorCrush의 가장 작은 피해, hpSlam 예전 꼴의 몰아 받은 몫 배수 — engine.js 2243 · 2294).
     public sealed class OpDef : JsObj
     {
         public string op;
-        public int a, @base, bonus, d, dir, div, h, k, lv, more, mul, n, need, per, plus, skip, splash, step, v, ward;
+        public int a, @base, bonus, d, dir, div, h, k, lv, min, more, mul, n, need, per, plus, sapMul, skip, splash, step, v, ward;
         public string by, cs, @from, id, @into, kind, m, pool, side, tag, to, tok, which, y;
         public bool asc, free, front, gt, half, ifNeg, ifPrev, phys, stay, taunt, zero;
         public List<int> coin, xs;
@@ -164,6 +165,7 @@ namespace Etherion.Core.Data
                     case "kind": r.kind = R.Str(v, a); break;
                     case "lv": r.lv = R.Int(v, a); break;
                     case "m": r.m = R.Str(v, a); break;
+                    case "min": r.min = R.Int(v, a); break;
                     case "mine": r.mine = AreaDef.Read(v, a); break;
                     case "more": r.more = R.Int(v, a); break;
                     case "mul": r.mul = R.Int(v, a); break;
@@ -174,6 +176,7 @@ namespace Etherion.Core.Data
                     case "phys": r.phys = R.Bool(v, a); break;
                     case "plus": r.plus = R.Int(v, a); break;
                     case "pool": r.pool = R.Str(v, a); break;
+                    case "sapMul": r.sapMul = R.Int(v, a); break;
                     case "side": r.side = R.Str(v, a); break;
                     case "skip": r.skip = R.Int(v, a); break;
                     case "splash": r.splash = R.Int(v, a); break;

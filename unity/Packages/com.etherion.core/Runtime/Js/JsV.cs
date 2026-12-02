@@ -58,6 +58,7 @@ namespace Etherion.Core.Js
             if (v == null) return "undefined";
             if (v is bool b) return b ? "true" : "false";
             if (v is double d) return JsMath.NumberToString(d);
+            if (v is int i) return JsMath.NumberToString(i);   // 상태 칸의 정수(int · int?) — 문화권과 상관없이 JS 글자 그대로
             if (v is string s) return s;
             return v.ToString();
         }

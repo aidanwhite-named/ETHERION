@@ -123,10 +123,11 @@ namespace Etherion.Core.Combat
             return o;
         }
 
-        // 391–395 coinX(op, faces): op.x + 앞면마다 op.coin[1]. faces가 없으면 여기서 던진다
+        // 391–395 coinX(op, faces): op.x + 앞면마다 op.coin[1]. faces가 없으면 여기서 던진다.
+        //   글 op.x는 카드 데이터에 없는 꼴이다(JS는 글을 이어 붙인다) — 데이터가 바뀌어 들어오면 조용히 다르게 셈하지 않고 던진다
         public static int CoinX(CombatCtx X, OpDef op, List<bool> faces)
         {
-            if (op.Has("x") && op.x.IsString) throw new NotImplementedException("engine.js:392 coinX — string op.x (" + op.op + ")");
+            if (op.Has("x") && op.x.IsString) throw new InvalidOperationException("engine.js:392 coinX — string op.x (" + op.op + "): data shape not in card data");
             double x = op.Has("x") ? op.x.Number : 0; if (double.IsNaN(x)) x = 0;
             if (op.coin != null) for (int i = 0; i < (op.coin.Count > 0 ? op.coin[0] : 0); i++) if (faces != null ? (i < faces.Count && faces[i]) : Flip(X)) x += op.coin[1];
             return JsV.Int(x, "coinX");

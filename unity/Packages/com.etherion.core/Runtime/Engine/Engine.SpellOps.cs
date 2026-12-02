@@ -14,7 +14,7 @@ namespace Etherion.Core.Combat
     //   stealCard(1068–1088) · SPELL_OPS_2(1089–1340, 1341에서 SPELL_OPS에 합침). 소환 규칙(870–898)은 Engine.Summon.cs.
     //   등록부에는 뒤 절이 Object.assign으로 더하는 이름까지 74개가 모두 있다: castSpellCore가 SPELL_OPS[op.op]를 먼저 보고
     //   (있으면 switch로 가지 않는다), 마법 코인을 미리 던질 때도 SPELL_OPS의 op는 건너뛰기 때문이다.
-    //   이 절의 심연 op(paidSteal · confuse · phantom · tithe · paidHit · rebirth)는 Task 11이 옮겼다. d0Swap은 Task 12 몫 — 부르면 던진다.
+    //   이 절의 심연 op(paidSteal · confuse · phantom · tithe · paidHit · rebirth)는 Task 11이, d0Swap은 Task 12가 옮겼다.
     public static partial class Engine
     {
         public static readonly IReadOnlyDictionary<string, SpellOp> SPELL_OPS = BuildSpellOps();
@@ -26,7 +26,7 @@ namespace Etherion.Core.Combat
             m["multi"] = Multi; m["chain"] = Chain; m["echo"] = Echo; m["conjure"] = Conjure; m["summon"] = Summon; m["swapPos"] = SwapPos;
             m["guard"] = Guard; m["perAlly"] = PerAlly; m["steal"] = Steal; m["paidSteal"] = PaidSteal; m["confuse"] = Confuse; m["phantom"] = Phantom;
             m["mirror"] = Mirror; m["blast"] = Blast; m["sumDef"] = SumDef; m["rally"] = Rally; m["hp2a"] = Hp2a; m["duel"] = Duel; m["dsumA"] = DsumA;
-            m["rot"] = Rot; m["swapSt"] = SwapSt; m["d0Swap"] = TodoOp("d0Swap", 1183, 12); m["pin"] = Pin; m["selfHit"] = SelfHit; m["xchg"] = Xchg;
+            m["rot"] = Rot; m["swapSt"] = SwapSt; m["d0Swap"] = D0Swap; m["pin"] = Pin; m["selfHit"] = SelfHit; m["xchg"] = Xchg;
             m["matchA"] = MatchA; m["move"] = Move; m["drain"] = Drain; m["levelA"] = LevelA; m["avg"] = Avg; m["mimic"] = Mimic; m["fate"] = Fate;
             m["tithe"] = Tithe; m["paidHit"] = PaidHit; m["rebirth"] = Rebirth;
             m["negate"] = Negate;
@@ -34,22 +34,15 @@ namespace Etherion.Core.Combat
             m["randSwap"] = RandSwap; m["mindCapture"] = MindCapture; m["mrPurge"] = MrPurge; m["mrVeil"] = MrVeil; m["sortFoe"] = SortFoe;
             m["retreat"] = Retreat; m["volley"] = Volley;
             m["scorch"] = Scorch; m["detonate"] = Detonate; m["gbKegs"] = GbKegs; m["gbBlast"] = GbBlast; m["scorchMod"] = ScorchMod;
-            // Task 12 몫 — 이름 · 정의 줄
-            var later = new (string name, int line, int task)[]
-            {
-                ("armorCrush", 2236, 12), ("hpGather", 2265, 12), ("hpSlam", 2280, 12), ("a2Hush", 2343, 12),
-                ("a2Redeem", 2352, 12), ("a2Scale", 2370, 12), ("a2Retrib", 2387, 12), ("a2Dawn", 2446, 12), ("a2Martyr", 2464, 12), ("g1Crouch", 2573, 12),
-                ("g1Victory", 2585, 12), ("g1Ram", 2590, 12), ("g2Weight", 2599, 12), ("negBuff", 2623, 12), ("g1Oath", 2676, 12), ("g1Grudge", 2683, 12),
-                ("a3Arm", 2705, 12), ("a3Volley", 2717, 12), ("a2Judge", 2745, 12), ("a2Wound", 2772, 12), ("a3Confuse", 2785, 12), ("curse", 2927, 12),
-                ("a1Hellfire", 2932, 12), ("a1Possess", 2944, 12), ("a1Dominate", 2958, 12), ("mrTideNow", 3041, 12),
-            };
-            foreach (var t in later) m[t.name] = TodoOp(t.name, t.line, t.task);
+            // Task 12: 2235 · 2264 트롤(Engine.Troll.cs) · 2342 · 2445 천족(Engine.Celestial.cs) · 2570 · 2622 발톱 · 뿔(Engine.Claws.cs) ·
+            //   2675 오크 맹세(Engine.OrcOath.cs) · 2704 엘프 활(Engine.ElfBow.cs) · 2744 · 2784 · 2926 v3.95(Engine.V395.cs) · 3040 인어 너울(Engine.MermaidSwell.cs)
+            m["armorCrush"] = ArmorCrush; m["hpGather"] = HpGather; m["hpSlam"] = HpSlam;
+            m["a2Hush"] = A2Hush; m["a2Redeem"] = A2Redeem; m["a2Scale"] = A2Scale; m["a2Retrib"] = A2Retrib; m["a2Dawn"] = A2Dawn; m["a2Martyr"] = A2Martyr;
+            m["g1Crouch"] = G1Crouch; m["g1Victory"] = G1Victory; m["g1Ram"] = G1Ram; m["g2Weight"] = G2Weight; m["negBuff"] = NegBuff;
+            m["g1Oath"] = G1Oath; m["g1Grudge"] = G1Grudge; m["a3Arm"] = A3Arm; m["a3Volley"] = A3Volley;
+            m["a2Judge"] = A2Judge; m["a2Wound"] = A2Wound; m["a3Confuse"] = A3Confuse;
+            m["curse"] = Curse; m["a1Hellfire"] = A1Hellfire; m["a1Possess"] = A1Possess; m["a1Dominate"] = A1Dominate; m["mrTideNow"] = MrTideNow;
             return m;
-        }
-
-        static SpellOp TodoOp(string name, int line, int task)
-        {
-            return (X, caster, it, k, op) => throw Todo(line, "SPELL_OPS." + name, task);
         }
 
         // ---------- op 열쇠를 읽는 도우미(JS 함수가 아님) ----------
@@ -61,18 +54,19 @@ namespace Etherion.Core.Combat
         static AreaDef Area(string t) { var a = new AreaDef { t = t }; a.Seen("t"); return a; }
         static AreaDef Area(string t, int n) { var a = new AreaDef { t = t, n = n }; a.Seen("t"); a.Seen("n"); return a; }
 
-        // 수로 쓰는 op.x — 없으면 NaN(JS undefined가 셈에 들어간 값). 글이면 JS가 글로 셈하므로 던진다(line: op.x를 읽는 JS 줄)
+        // 수로 쓰는 op.x — 없으면 NaN(JS undefined가 셈에 들어간 값). 글이면 JS가 글로 셈하므로 던진다(line: op.x를 읽는 JS 줄).
+        //   아래 셋이 던지는 꼴은 모두 카드 데이터에 없는 꼴이다 — 데이터가 바뀌어 들어오면 조용히 다르게 셈하지 않고 드러낸다
         static double OpXNum(OpDef op, int line, string name)
         {
             if (!op.Has("x")) return double.NaN;
-            if (op.x.IsString) throw new NotImplementedException("engine.js:" + line + " SPELL_OPS." + name + " — string op.x");
+            if (op.x.IsString) throw new InvalidOperationException("engine.js:" + line + " SPELL_OPS." + name + " — string op.x: data shape not in card data");
             return op.x.Number;
         }
 
         // 스탯 열쇠로 쓰는 op.x("a" · "d" · "h")
         static string OpXKey(OpDef op, int line, string name)
         {
-            if (!op.Has("x") || !op.x.IsString) throw new NotImplementedException("engine.js:" + line + " SPELL_OPS." + name + " — op.x is not a stat key");
+            if (!op.Has("x") || !op.x.IsString) throw new InvalidOperationException("engine.js:" + line + " SPELL_OPS." + name + " — op.x is not a stat key: data shape not in card data");
             return op.x.Str;
         }
 
@@ -80,7 +74,7 @@ namespace Etherion.Core.Combat
         static string StKey(OpDef op, string d, int line, string name)
         {
             if (op.st == null) return d;
-            if (op.st.IsList) throw new NotImplementedException("engine.js:" + line + " SPELL_OPS." + name + " — op.st is a list");
+            if (op.st.IsList) throw new InvalidOperationException("engine.js:" + line + " SPELL_OPS." + name + " — op.st is a list: data shape not in card data");
             return Or(op.st.Str, d);
         }
 
@@ -492,6 +486,14 @@ namespace Etherion.Core.Combat
             }
         }
 
+        // 1183–1187 d0Swap { n }: 뼈 부수기 — 방어가 0 이하인 상대 유닛 가운데 공격이 가장 높은 n기의 방어와 남은 체력을 맞바꾼다(체력이 0이 되어 쓰러진다)
+        static void D0Swap(CombatCtx X, int caster, CardInst it, int k, OpDef op)
+        {
+            var L = Head(PickTargets(X, caster, "foe", Area("maxA", 99), k).FindAll(u => u.t.d <= 0), op.n != 0 ? op.n : 1);
+            if (L.Count == 0) { Lg(X, "방어가 0인 상대 유닛이 없어 효과가 없다", "sys"); return; }
+            foreach (var u in L) SetStats(X, u, new StatNv { d = HpLeft(u), h = Math.Max(0, u.t.d) }, "방체 교환");
+        }
+
         // 1190–1204 pin { st: ["a"], m: "L"|"U"|"D", v }: 이번 턴 표시를 건다 — v가 있으면 그 값으로 바꾼 뒤(카드 · 아이템 표시가 막으면 거기까지) 지금 값에 건다.
         //   카드 · 아이템 표시와 겹치면 두 경계를 함께 지킨다(카드의 고정은 그대로 고정). 체력의 고정은 버팀으로
         static void Pin(CombatCtx X, int caster, CardInst it, int k, OpDef op)
@@ -640,7 +642,7 @@ namespace Etherion.Core.Combat
             {
                 if (amp != 0) { x += AmpHit(X, u, amp); amp = 0; }
                 if (x <= 0) break;
-                int need = HpLeft(u) + (u.t.ward != 0 && !u.t.wardUsed ? u.t.ward : 0) + (ShieldOn(u.t.shield) ? JsMath.ToInt32(Math.Ceiling(x / 2.0)) : 0);
+                int need = HpLeft(u) + (u.t.ward != 0 && !u.t.wardUsed ? u.t.ward : 0) + (ShieldOn(u.t.shield) ? JsV.Int(Math.Ceiling(x / 2.0), "tithe shield half") : 0);
                 Hurt(X, u, x, "제물");
                 if (u.t.alive) break;
                 x -= need; Step(X, new Fx(), 240);

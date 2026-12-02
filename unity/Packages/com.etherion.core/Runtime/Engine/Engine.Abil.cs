@@ -73,16 +73,27 @@ namespace Etherion.Core.Combat
 
         // 26 STRIP_DEF
         public static readonly IReadOnlyList<string> STRIP_DEF = new[] { "보호막", "가시", "저주 면역", "수호" };
-        // 27–31 ABIL_KEY: 능력 이름 → abilOf 열쇠
-        public static readonly IReadOnlyDictionary<string, string> ABIL_KEY = new Dictionary<string, string>
+        // 27–31 ABIL_KEY: 능력 이름 → abilOf 열쇠. JS 객체 글자의 차례 그대로 — Object.keys(ABIL_KEY)(천족 A2_ALL_ABS)와
+        //   Object.values(ABIL_KEY)(a2HasAbil · a2Scale — "arcane"이 두 번 나온다)가 이 차례를 따른다
+        static readonly (string name, string key)[] ABIL_KEY_LIST =
         {
-            { "보호막", "shield" }, { "가시", "thorns" }, { "가호", "ward" }, { "관통", "shred" }, { "치명", "crit" }, { "연쇄", "chain" }, { "원거리", "ranged" },
-            { "방어무시", "magic" }, { "방어 이용", "arcane" }, { "마력 공격", "arcane" }, { "치유", "heal" }, { "바다의 보호", "calm" }, { "사격", "snipe" }, { "증폭", "amp" },
-            { "강탈", "rob" }, { "흡혈", "leech" }, { "그림자 걸음", "veil" }, { "피의 계약", "pact" }, { "출혈", "bleed" }, { "점화", "ignite" }, { "화염 갑주", "farmor" },
-            { "재생", "regen" }, { "방패 반격", "bash" }, { "수호", "taunt" }, { "정화", "purify" }, { "굳건", "firm" }, { "매혹", "mesmer" }, { "전도", "conduct" }, { "감전", "shock" },
-            { "불꽃 사냥", "huntfire" }, { "되받기", "riposte" }, { "과부하", "overload" }, { "포식", "devour" }, { "뿌리 흡수", "drain" }, { "밀물", "flow" }, { "심판", "judge" },
-            { "경계의 화살", "sentry" }, { "표식", "mark" }, { "너울", "swell" }, { "물때", "tidal" },
+            ("보호막", "shield"), ("가시", "thorns"), ("가호", "ward"), ("관통", "shred"), ("치명", "crit"), ("연쇄", "chain"), ("원거리", "ranged"),
+            ("방어무시", "magic"), ("방어 이용", "arcane"), ("마력 공격", "arcane"), ("치유", "heal"), ("바다의 보호", "calm"), ("사격", "snipe"), ("증폭", "amp"),
+            ("강탈", "rob"), ("흡혈", "leech"), ("그림자 걸음", "veil"), ("피의 계약", "pact"), ("출혈", "bleed"), ("점화", "ignite"), ("화염 갑주", "farmor"),
+            ("재생", "regen"), ("방패 반격", "bash"), ("수호", "taunt"), ("정화", "purify"), ("굳건", "firm"), ("매혹", "mesmer"), ("전도", "conduct"), ("감전", "shock"),
+            ("불꽃 사냥", "huntfire"), ("되받기", "riposte"), ("과부하", "overload"), ("포식", "devour"), ("뿌리 흡수", "drain"), ("밀물", "flow"), ("심판", "judge"),
+            ("경계의 화살", "sentry"), ("표식", "mark"), ("너울", "swell"), ("물때", "tidal"),
         };
+        public static readonly IReadOnlyDictionary<string, string> ABIL_KEY = AbilKeyMap();
+        public static readonly IReadOnlyList<string> ABIL_KEY_NAMES = Array.ConvertAll(ABIL_KEY_LIST, e => e.name);    // Object.keys(ABIL_KEY)
+        public static readonly IReadOnlyList<string> ABIL_KEY_VALUES = Array.ConvertAll(ABIL_KEY_LIST, e => e.key);    // Object.values(ABIL_KEY)
+
+        static IReadOnlyDictionary<string, string> AbilKeyMap()
+        {
+            var m = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var e in ABIL_KEY_LIST) m.Add(e.name, e.key);
+            return m;
+        }
 
         // 32–36 abilOf(it): abilRaw에서 꺼진 능력(t.off)을 0 · false로
         public static Abil AbilOf(GameData D, CardInst it)
@@ -153,12 +164,16 @@ namespace Etherion.Core.Combat
             return v;
         }
 
-        // 56–69 itemKept(it): 장착 아이템에서 잘린 능력 열쇠를 뺀 모습. IM_KEPT(맥락마다의 캐시, 열쇠 it.id|item.id)는 옮기지 않는다 —
-        // 카드 데이터가 바뀌지 않아 같은 값이다(t.look으로 C(it)가 바뀐 때만 다를 수 있다 — QUIRKS)
+        // 56–69 itemKept(it): 장착 아이템에서 잘린 능력 열쇠를 뺀 모습.
+        //   JS는 IM_KEPT(모듈 전역 Map — JS 문맥이 사는 동안 비우지 않는다, 열쇠 it.id + "|" + it.item.id)에 처음 셈한 값을 두고 그 뒤로는 그것을 쓴다.
+        //   셈은 C(it)(t.look을 따름)로 하지만, 열쇠마다 처음 셈하는 때는 늘 t.look이 없을 때다 — 아이템이 붙은 유닛은 resetTurn(look을 지우고 abilOf를 부름)을
+        //   먼저 거치고(판 시작 · 턴마다 · 장착 · 기록기의 전투 앞), t.look을 거는 것은 전투 중 a2Redeem뿐이며 전투 중에 아이템을 새로 받는 [전리품]은
+        //   look이 걸린 유닛(성상 — gift 없음)이 쓸 수 없다. 그래서 캐시 값 = 유닛 자기 카드 CARDS[it.id]로 셈한 값이고, 캐시가 얼마나 살든 같다.
+        //   C#은 캐시를 두지 않고 그 값을 바로 셈한다(docs/unity/QUIRKS.md IM_KEPT 행 — 구원받은 유닛의 아이템 [투척]이 성상이 아니라 제 카드의 능력 칸을 따른다).
         public static AbSrc ItemKept(GameData D, CardInst it)
         {
             var im = ItemOf(D, it); if (im == null) return null;
-            var cut = CardFns.UnitAbilSlots(D, C(D, it), im).cut;
+            var cut = CardFns.UnitAbilSlots(D, D.CARDS[it.id], im).cut;
             if (cut.Count == 0) return AbSrc.Of(im);
             var gone = new HashSet<string>(StringComparer.Ordinal);
             foreach (var sl in cut)
@@ -387,6 +402,21 @@ namespace Etherion.Core.Combat
                 case "amp": amp = 0; break; case "pact": pact = 0; break; case "bleed": bleed = 0; break;
                 default: throw new ArgumentException("abil key " + k);
             }
+        }
+
+        // ab[k] === true || ab[k] > 0 — ABIL_KEY 열쇠 하나가 켜져 있나(천족 a2HasAbil · a2Scale)
+        public bool On(string k)
+        {
+            switch (k)
+            {
+                case "shield": return shield; case "shred": return shred; case "crit": return crit; case "chain": return chain;
+                case "ranged": return ranged; case "magic": return magic; case "swell": return swell; case "conduct": return conduct;
+                case "bash": return bash; case "taunt": return taunt; case "purify": return purify; case "firm": return firm;
+                case "mesmer": return mesmer; case "huntfire": return huntfire; case "riposte": return riposte; case "overload": return overload;
+                case "devour": return devour; case "drain": return drain; case "flow": return flow; case "judge": return judge;
+                case "sentry": return sentry; case "mark": return mark; case "rob": return rob; case "leech": return leech; case "veil": return veil;
+            }
+            return Num(k) > 0;
         }
 
         // 수치 능력 하나(abilPieces의 abilOf(it)[k])
