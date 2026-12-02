@@ -372,7 +372,9 @@ tools/oracle/
   - `static void Engine.Step(CombatCtx X, Fx fx, int dur)` — 기록이 없어도(`rec == null`) `RareAuraSync`를 부른다.
   - `static Player[] Engine.CloneSide(...)`, `static double Engine.EvalScore(...)`, `static ... Engine.Simulate(...)` — 매개변수는 JS와 같은 순서.
   - 시험 도우미 `FightCase.Run(GameData D, string json) -> List<Step>`: 정답의 `sides`로 플레이어를 만들고 유닛마다 `ResetTurn` → `Ctx(seed)` → `RunCombatCore` (= `tools/goblin/test.js`의 `fight()`).
-- `ParityFeatures.Ported`에 더할 열쇠(시작 배정): `vanilla ranged throw every crit chain shred magic thorns shield ward lock pin`
+- `ParityFeatures.Ported`에 더할 열쇠(시작 배정): `vanilla ranged throw every crit chain shred magic thorns shield ward lock pin amp`
+  - `pin`은 세 가지를 함께 뜻한다(기록기 README): 마법 op `pin`, 아이템 열쇠 `pin`, PN-* 카드의 스탯 표시. 이 Task에서 `pinModesOf` · `floorOf`까지 옮긴다.
+  - `amp`는 `gift.evName`이 `/^증폭/`인 유닛([증폭 N], engine.js:42 · 51)이다 — `abilOf` · `amplify` · `AMP_KINDS` · `ampKind`를 이 Task에서 옮긴다.
   - 시작 배정은 짐작이다. 어떤 열쇠의 규칙 코드가 실제로는 다른 절에 있으면 그 열쇠를 그 절의 Task로 옮기고, 이 계획의 해당 Task 줄도 고친다.
 
 - [ ] **Step 1: 실패하는 시험 쓰기** — `Fights_Core_MatchGolden`: `ParityRun.Fights(fights, json => FightCase.Run(D, json))` 보고서에서 `failed`가 0이고 `passed >= 1`. 실패하면 처음 어긋난 `id` · `path`를 메시지로 낸다.
@@ -460,7 +462,9 @@ tools/oracle/
   - `Runtime/Flow/MatchFlow.Start.cs`: `mkInst` · `mkPlayer` · `shuffleG` · `startMatch` · 멀리건
   - `MatchFlow.Prep.cs`: `REPLAY_ACTS` 7개 `actPlace` · `actEquip` · `actCrystal` · `actBurnHand` · `actBurnField` · `actMove` · `actShuffle` + `canPlay` · `crysLeft` · `upkeepOf` · `upkeepDue` · `etherTotal` · `settleUpkeep` · `prepAura`
   - `MatchFlow.Combat.cs`: `runCombat`의 규칙 부분 — 전투 시드 · `cloneForCombat` · `applySnap` · 핸드 얻기 · `compactFields` · `checkEnd` · `turn++` · 공격 바꿈 · `beginTurn`
-  - `MatchFlow.Coins.cs`: `coinSwap` · `coinNeg` · `coinBad` · `canReflip` · `coinClash` 안의 컴퓨터 다시 굴리기 판단 · `reflipRand` · 다시 굴리면 덮어쓰기 표로 전투를 처음부터 다시
+  - `MatchFlow.Coins.cs`: `coinSwap` · `coinNeg` · `coinBad` · `canReflip` · `reflipRand` · 기록된 코인 다시 굴리기(`replayCoins`)를 덮어쓰기 표로 전투를 처음부터 다시 · 그리고 `coinClash`(game.js ~1960-2020) 안의 **컴퓨터 다시 굴리기 판단**을 순수 함수 `MatchFlow.AiWantsReflip(Match m, Player p, CoinAsk ask) -> bool`로.
+    - JS 헤드리스 판은 `coinClash`를 부르지 않아 컴퓨터가 다시 굴리지 않는다(정답 묶음에도 없음). 그러니 `Headless.Play`도 컴퓨터 쪽 다시 굴리기는 기록(`coin` 사건)으로만 둔다. `AiWantsReflip`은 실제로 대전하는 화면(Unity 계획)에서만 부른다.
+    - 정답 묶음이 이것을 덮지 못하므로, `AiWantsReflip`은 game.js 코드를 읽고 뽑은 경우들로 따로 시험한다: 손해인 면 · 확률 0 또는 1 · `canReflip` 거짓 · 에테르 모자람 · 이미 봉인(`kept`).
   - `MatchFlow.Misc.cs`: `spellHidden` · `handReorder` · `surrender`
   - `Runtime/Flow/IMoveSource.cs`, `Runtime/Flow/Headless.cs`
 - Test: `Parity/MatchParityTests.cs`
@@ -482,6 +486,7 @@ tools/oracle/
   - `Matches_WithReflip_MatchGolden`: 위 판 중 `coin` 사건이 있는 판만 따로 세어 1 이상이고 모두 같음.
   - `Deck_BuiltInConfigOrder`: `MatchFlow.BuildDeck(SideConfig s) -> List<string>`(섞기 전 덱, `mkPlayer`의 앞부분)이 `cards` `[["B1-36",4],["B1-02",2]]`이면 `B1-36`×4 다음 `B1-02`×2, 거꾸로 주면 거꾸로 쌓는다. 그리고 `cards` 순서가 알파벳 순이 아닌 정답 판 하나의 `start` state 덱이 C#과 같다.
   - `Replay_WithHandReorder_SameResult`: 핸드 순서를 바꾼 botbot 판을 `vlog`만으로 다시 두면 `Canon.Write`(마지막 state)가 같다.
+  - `AiWantsReflip_Cases`: 위에 적은 다섯 경우 각각의 기대값(코드에서 읽은 대로, 시험 주석에 game.js 줄 번호).
 - [ ] **Step 2 ~ 4**: 실패 확인 → 옮기기 → smoke · 큰 묶음 통과.
 - [ ] **Step 5: 커밋** — `Core: 판 진행 규칙 · 헤드리스 — botbot 정답 같음`
 
