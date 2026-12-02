@@ -102,6 +102,19 @@ async function testExport() {
     same(c.active, true, "B1-03 active");
   });
 
+  /* R17: C# CARD_LIST는 파일 차례(깃발 파일들 → _misc)로 만든다. JS의 전역 끼워 넣기 차례는 되살리지 않으므로, 쓰이는 모양
+     (깃발별로 거른 CARD_LIST)이 파일의 active 차례와 같은지만 지킨다 */
+  await step("CARD_LIST 깃발별 차례", () => {
+    const { loadRules } = require("./load");
+    const ctx = loadRules();
+    for (const g of GROUP_IDS.concat("_misc")) {
+      const test = g === "_misc" ? `!${JSON.stringify(GROUP_IDS)}.includes(c.group)` : `c.group === ${JSON.stringify(g)}`;
+      const live = JSON.parse(ctx.ev(`JSON.stringify(CARD_LIST.filter(c => ${test}).map(c => c.id))`));
+      const o = readJson(DATA, "cards/" + g + ".json");
+      same(live, Object.keys(o).filter(id => o[id].active === true), `CARD_LIST(${g}) 차례 = cards/${g}.json의 active 차례`);
+    }
+  });
+
   await step("rules.json", () => same(readJson(DATA, "rules.json"), RULES, "rules.json"));
 
   await step("decks.json", () => {
