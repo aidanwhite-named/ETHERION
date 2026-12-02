@@ -10,6 +10,15 @@ namespace Etherion.Core.Tests.ParityKit
     {
         public static readonly HashSet<string> Ported = new HashSet<string>(StringComparer.Ordinal)
         {
+            // Task 8 바탕(engine.js 1–863)
+            "vanilla", "ranged", "throw", "every", "crit", "chain", "shred", "magic", "thorns", "shield", "ward", "lock", "pin", "amp",
+            "evName", "evText", "ev",
+            // Task 8이 더함: 코드가 모두 1–863 안에 있는 열쇠(castSpellCore 효과 switch · attackOne [방패 반격] · 아이템 to · abOrder · gift [수호]).
+            //   d2a는 addStat(899)를 부른다 — Engine.SpellOps.cs에 전부 옮겼다.
+            //   mod · dmg · destroy · grant는 아직 못 더한다: 그 열쇠의 전투에 열쇠 없는 뒤 절 코드가 섞인다
+            //   (마법 cost.life → [제물] abOfferOpen 1751 · op "pin"이 표시 열쇠 "pin"과 같은 이름 → SPELL_OPS.pin 1190 ·
+            //    grant가 걸어 주는 heal · regen · farmor → mrHeal · nwRegenTick · gbArmor). task-8-report 참고.
+            "strip", "atk0", "clean", "swap", "rest", "def0", "rage", "d2a", "endure", "taunt", "to", "abOrder", "bash",
         };
 
         public static bool Covers(IEnumerable<string> tags, ISet<string> ported)

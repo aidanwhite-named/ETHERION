@@ -8,12 +8,13 @@ namespace Etherion.Core.Tests.Basics
     {
         public static string DataDir { get { return Path.Combine(RepoPaths.Root, "unity", "Packages", "com.etherion.core", "Data"); } }
 
-        static GameData _shared;
+        // 시험 클래스들이 나란히 돌므로 한 번만 읽게 잠근다(?? 대입은 둘이 함께 읽어 다른 인스턴스를 낼 수 있었다 — StateTests.ReadMatchState_RebuildsReg가 가끔 깨짐)
+        static readonly Lazy<GameData> _shared = new Lazy<GameData>(() => GameData.Load(DataDir));
 
         // 읽기 전용으로만 쓴다(정의는 고치지 않는다) — 시험끼리 나눠 쓴다
         public static GameData Load()
         {
-            return _shared ?? (_shared = GameData.Load(DataDir));
+            return _shared.Value;
         }
 
         public static string Read(string rel) { return File.ReadAllText(Path.Combine(DataDir, rel)); }

@@ -1,0 +1,367 @@
+using System;
+using System.Collections.Generic;
+using Etherion.Core.Js;
+
+namespace Etherion.Core.Data
+{
+    // 엔진이 부르는 cards.js 함수(기준 커밋 b7deed93): pinModesOf 156-164 · pinAbilities 166-175 · sgnNum 177 · itemAbilities 209-257 ·
+    // abilSlotsOf 264-278 · unitAbilSlots 280-284 · isPinAb 316. 능력 묶음(gift · 아이템 · 이번 턴 grant)은 AbSrc로 열쇠 → JS 값을 읽는다.
+    //   - ABIL_SLOT_CACHE(WeakMap)는 옮기지 않는다: 데이터가 판 동안 바뀌지 않아 결과가 같다(정적 가변 상태 금지).
+    //   - ON_EQUIP_KW(/^\[생명 \+/)는 글 앞머리 비교로(데이터 KW.ON_EQUIP_KW와 같은지 시험이 본다).
+    public static class CardFns
+    {
+        public const string OnEquipPrefix = "[생명 +";
+
+        // pinModesOf(src, isItem) — 유닛 카드(lock · pin) · 아이템(set · lock · pin)의 표시
+        public static PinModes PinModesOf(CardDef c)
+        {
+            return c == null ? new PinModes() : PinModesOf(null, c.@lock, c.pin, false);
+        }
+
+        public static PinModes PinModesOf(ItemDef im)
+        {
+            return im == null ? new PinModes() : PinModesOf(im.set, im.@lock, im.pin, true);
+        }
+
+        public static PinModes PinModesOf(AbSrc src, bool isItem)
+        {
+            if (src == null) return new PinModes();
+            return PinModesOf(src["set"] as StatSet, src["lock"] as StatSet, src["pin"] as PinDef, isItem);
+        }
+
+        static PinModes PinModesOf(StatSet set, StatSet @lock, PinDef pin, bool isItem)
+        {
+            var o = new PinModes();
+            if (isItem && set != null) foreach (var k in new[] { "a", "d", "h" }) o.Set(k, "U");
+            if (@lock != null) foreach (var k in @lock.KeyOrder) if (StatOf(@lock, k) != 0) o.Set(k, "U");
+            if (pin != null) foreach (var k in pin.KeyOrder) { var m = PinOf(pin, k); if (!string.IsNullOrEmpty(m)) o.Set(k, m); }
+            if (o.h == "L") o.h = "U";
+            return o;
+        }
+
+        public static int StatOf(StatSet s, string k)
+        {
+            switch (k) { case "a": return s.a; case "d": return s.d; case "h": return s.h; }
+            throw new ArgumentException("stat " + k);
+        }
+
+        static string PinOf(PinDef p, string k)
+        {
+            switch (k) { case "a": return p.a; case "d": return p.d; case "h": return p.h; }
+            throw new ArgumentException("pin stat " + k);
+        }
+
+        // pinAbilities(src, isItem): "[고정: 공격]" · "[버팀: 방어·체력]" · 아이템 to는 "[고정: 공격 7]"
+        public static List<string> PinAbilities(GameData D, AbSrc src, bool isItem)
+        {
+            var out_ = new List<string>();
+            if (isItem && JsV.Truthy(src["set"])) return out_;
+            var pm = PinModesOf(src, isItem);
+            var to = src["to"] as StatSet;
+            foreach (var m in new[] { "L", "U", "D" })
+            {
+                var ks = new List<string>();
+                foreach (var k in new[] { "a", "d", "h" }) if (pm.Get(k) == m) ks.Add(k);
+                if (ks.Count == 0) continue;
+                var parts = new List<string>();
+                foreach (var k in ks) parts.Add(D.T.STAT_KO[k] + (to != null && to.Has(k) ? " " + StatOf(to, k) : ""));
+                out_.Add("[" + D.T.PIN_KO[m] + ": " + string.Join("·", parts) + "]");
+            }
+            return out_;
+        }
+
+        // sgnNum(v): 음수는 U+2212(−)
+        public static string SgnNum(double v)
+        {
+            return v > 0 ? "+" + JsMath.NumberToString(v) : v < 0 ? "−" + JsMath.NumberToString(Math.Abs(v)) : "0";
+        }
+
+        // isPinAb(raw): "[고정: …]" · "[버팀: …]" · "[눌림: …]"
+        public static bool IsPinAb(GameData D, string raw)
+        {
+            foreach (var k in D.T.PIN_KO_KEYS) if (raw.StartsWith("[" + k + ":", StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        // itemAbilities(it): 능력 글 목록(카드에 보이는 차례 — abOrder가 있으면 그 차례를 앞에)
+        public static List<string> ItemAbilities(GameData D, AbSrc it)
+        {
+            var o = new List<string>();
+            var u = it["u"];
+            if (JsV.Truthy(u) && u is string us && D.KW.UNIQUE_ABIL != null && D.KW.UNIQUE_ABIL.ContainsKey(us)) o.Add("[" + D.KW.UNIQUE_ABIL[us].n + "]");
+            if (JsV.Truthy(it["rob"])) o.Add("[강탈]");
+            if (JsV.Truthy(it["leech"])) o.Add("[흡혈]");
+            if (JsV.Truthy(it["veil"])) o.Add("[그림자 걸음]");
+            if (JsV.Truthy(it["pact"])) o.Add("[피의 계약 " + JsV.Str(it["pact"]) + "]");
+            if (JsV.Truthy(it["bleed"])) o.Add("[출혈 " + JsV.Str(it["bleed"]) + "]");
+            if (JsV.Truthy(it["shred"])) o.Add("[관통]");
+            if (JsV.Truthy(it["magic"])) o.Add("[방어무시]");
+            if (JsV.Truthy(it["arcane"])) o.Add("[방어 이용 " + JsV.Str(it["arcane"]) + "]");
+            if (JsV.Truthy(it["crit"])) o.Add("[치명]");
+            if (JsV.Truthy(it["chain"])) o.Add("[연쇄]");
+            if (JsV.Truthy(it["throw"])) o.Add(JsV.Truthy(it["every"]) ? "[사격 " + JsV.Str(it["throw"]) + "]" : "[투척 " + JsV.Str(it["throw"]) + "]");
+            if (JsV.Truthy(it["ignite"])) o.Add("[점화 " + JsV.Str(it["ignite"]) + "]");
+            if (JsV.Truthy(it["farmor"])) o.Add("[화염 갑주 " + JsV.Str(it["farmor"]) + "]");
+            if (JsV.Truthy(it["shock"])) o.Add("[감전 " + JsV.Str(it["shock"]) + "]");
+            if (JsV.Truthy(it["ranged"])) o.Add("[원거리]");
+            if (JsV.Truthy(it["ward"])) o.Add("[가호 " + JsV.Str(it["ward"]) + "]");
+            if (JsV.Truthy(it["heal"])) o.Add("[치유 " + JsV.Str(it["heal"]) + "]");
+            if (JsV.Truthy(it["calm"])) o.Add("[바다의 보호 " + JsV.Str(it["calm"]) + "]");
+            if (JsV.Truthy(it["swell"])) o.Add("[너울]");
+            if (JsV.Truthy(it["tidal"])) o.Add("[물때 " + JsV.Str(it["tidal"]) + "]");
+            var ag = it["auraG"];
+            if (JsV.Truthy(it["aura"]) && JsV.Truthy(ag) && ag is string ags && D.KW.RARE_AURA != null && D.KW.RARE_AURA.ContainsKey(ags))
+                o.Add("[" + D.KW.RARE_AURA[ags].n + " " + JsV.Str(it["aura"]) + "]");
+            if (JsV.Truthy(it["shield"])) o.Add("[보호막 코인]");
+            if (JsV.Truthy(it["thorns"])) o.Add("[가시 " + JsV.Str(it["thorns"]) + "]");
+            if (JsV.Truthy(it["regen"])) o.Add("[재생 " + JsV.Str(it["regen"]) + "]");
+            if (JsV.Truthy(it["bash"])) o.Add("[방패 반격]");
+            if (JsV.Truthy(it["taunt"])) o.Add("[수호]");
+            if (JsV.Truthy(it["purify"])) o.Add("[정화]");
+            if (JsV.Truthy(it["firm"])) o.Add("[굳건]");
+            if (JsV.Truthy(it["conduct"])) o.Add("[전도]");
+            if (JsV.Truthy(it["mesmer"])) o.Add("[매혹]");
+            foreach (var kn in D.T.SP_ABIL_NAMES) if (JsV.Truthy(it[kn[0]])) o.Add("[" + kn[1] + "]");
+            o.AddRange(PinAbilities(D, it, true));
+            if (JsV.Truthy(it["evName"])) o.Add("[" + JsV.Str(it["evName"]) + "]");
+            if (it["abOrder"] is List<string> abOrder)
+            {
+                var first = new List<string>();
+                foreach (var k in abOrder)
+                {
+                    var one = new OrderedMap<string, object>();
+                    if (k == "evName") one["evName"] = it["evName"];
+                    else { one[k] = it[k]; one["every"] = it["every"]; }
+                    foreach (var x in ItemAbilities(D, AbSrc.Of(one))) if (o.Contains(x) && !first.Contains(x)) first.Add(x);
+                }
+                var r = new List<string>(first);
+                foreach (var x in o) if (!first.Contains(x)) r.Add(x);
+                return r;
+            }
+            return o;
+        }
+
+        // abilSlotsOf(src): 능력 칸 [{ k, v, raw }] (카드에 보이는 차례)
+        public static List<AbSlot> AbilSlotsOf(GameData D, AbSrc src)
+        {
+            var out_ = new List<AbSlot>();
+            if (src == null) return out_;
+            var order = ItemAbilities(D, src);
+            foreach (var k in D.T.ABIL_SLOT_KEYS)
+            {
+                var v = src[k];
+                if (!JsV.Truthy(v)) continue;
+                var one = new OrderedMap<string, object>();
+                if (k == "throw") { one["throw"] = src["throw"]; one["every"] = src["every"]; }
+                else if (k == "aura") { one["aura"] = src["aura"]; one["auraG"] = src["auraG"]; }
+                else one[k] = v;
+                string raw = null;
+                foreach (var r in ItemAbilities(D, AbSrc.Of(one))) if (!IsPinAb(D, r)) { raw = r; break; }
+                if (raw == null || raw.StartsWith(OnEquipPrefix, StringComparison.Ordinal)) continue;
+                out_.Add(new AbSlot { k = k, v = v, raw = raw });
+            }
+            JsSort.Stable(out_, (a, b) => order.IndexOf(a.raw) - order.IndexOf(b.raw));
+            return out_;
+        }
+
+        // unitAbilSlots(c, im): own = 유닛 칸, keep = 붙는 아이템 칸, cut = 잘린 아이템 칸
+        public static UnitSlots UnitAbilSlots(GameData D, CardDef c, ItemDef im)
+        {
+            var own = c != null && c.type == "unit" ? AbilSlotsOf(D, AbSrc.Of(c.gift)) : new List<AbSlot>();
+            var all = im != null ? AbilSlotsOf(D, AbSrc.Of(im)) : new List<AbSlot>();
+            int room = Math.Max(0, D.T.ABIL_CAP - own.Count);
+            var r = new UnitSlots { own = own, keep = new List<AbSlot>(), cut = new List<AbSlot>() };
+            for (int i = 0; i < all.Count; i++) (i < room ? r.keep : r.cut).Add(all[i]);
+            return r;
+        }
+    }
+
+    // 능력 칸 하나 { k: 데이터 열쇠, v: 값, raw: "[가시 1]" }
+    public sealed class AbSlot
+    {
+        public string k;
+        public object v;
+        public string raw;
+    }
+
+    public sealed class UnitSlots
+    {
+        public List<AbSlot> own, keep, cut;
+    }
+
+    // pinModes 결과 { a?, d?, h? } — "L" · "U" · "D", 없으면 null
+    public sealed class PinModes
+    {
+        public string a, d, h;
+
+        public string Get(string k)
+        {
+            switch (k) { case "a": return a; case "d": return d; case "h": return h; }
+            return null;
+        }
+
+        public void Set(string k, string m)
+        {
+            switch (k)
+            {
+                case "a": a = m; break;
+                case "d": d = m; break;
+                case "h": h = m; break;
+                default: throw new ArgumentException("pin stat " + k);
+            }
+        }
+
+        public bool Any { get { return a != null || d != null || h != null; } }
+
+        // Object.assign(this, o)
+        public PinModes Assign(PinModes o)
+        {
+            var r = new PinModes { a = a, d = d, h = h };
+            if (o.a != null) r.a = o.a;
+            if (o.d != null) r.d = o.d;
+            if (o.h != null) r.h = o.h;
+            return r;
+        }
+    }
+
+    // 능력 묶음 하나를 열쇠로 읽는다(JS의 gift · 아이템 객체 · t.gx · 임시 객체 { [k]: v }). 없는 열쇠는 null(= undefined).
+    //   - 아이템은 잘린 능력 열쇠(itemKept — engine.js 57-69)를 뺀 모습으로도 본다(Cut).
+    public sealed class AbSrc
+    {
+        readonly Gift _g;
+        readonly ItemDef _im;
+        readonly HashSet<string> _cut;
+        readonly OrderedMap<string, object> _m;
+        readonly OrderedMap<string, JsNumBool> _gx;
+
+        AbSrc(Gift g, ItemDef im, HashSet<string> cut, OrderedMap<string, object> m, OrderedMap<string, JsNumBool> gx)
+        {
+            _g = g; _im = im; _cut = cut; _m = m; _gx = gx;
+        }
+
+        public static AbSrc Of(Gift g) { return g == null ? null : new AbSrc(g, null, null, null, null); }
+        public static AbSrc Of(ItemDef im) { return im == null ? null : new AbSrc(null, im, null, null, null); }
+        public static AbSrc Of(ItemDef im, HashSet<string> cut) { return im == null ? null : new AbSrc(null, im, cut, null, null); }
+        public static AbSrc Of(OrderedMap<string, object> m) { return m == null ? null : new AbSrc(null, null, null, m, null); }
+        public static AbSrc OfGx(OrderedMap<string, JsNumBool> gx) { return gx == null ? null : new AbSrc(null, null, null, null, gx); }
+
+        public object this[string k]
+        {
+            get
+            {
+                if (_g != null) return GiftGet(_g, k);
+                if (_im != null) return _cut != null && _cut.Contains(k) ? null : ItemGet(_im, k);
+                if (_gx != null) { JsNumBool v; return _gx.TryGetValue(k, out v) ? JsV.Box(v) : null; }
+                object o; return _m.TryGetValue(k, out o) ? o : null;
+            }
+        }
+
+        static object GiftGet(Gift g, string k)
+        {
+            if (!g.Has(k)) return null;
+            switch (k)
+            {
+                case "arcane": return (double)g.arcane;
+                case "aura": return (double)g.aura;
+                case "bleed": return (double)g.bleed;
+                case "calm": return (double)g.calm;
+                case "chain": return (double)g.chain;
+                case "every": return (double)g.every;
+                case "farmor": return (double)g.farmor;
+                case "heal": return (double)g.heal;
+                case "ignite": return (double)g.ignite;
+                case "pact": return (double)g.pact;
+                case "regen": return (double)g.regen;
+                case "shield": return (double)g.shield;
+                case "thorns": return (double)g.thorns;
+                case "throw": return (double)g.@throw;
+                case "tidal": return (double)g.tidal;
+                case "ward": return (double)g.ward;
+                case "bash": return g.bash;
+                case "conduct": return g.conduct;
+                case "firm": return g.firm;
+                case "leech": return g.leech;
+                case "purify": return g.purify;
+                case "rob": return g.rob;
+                case "swell": return g.swell;
+                case "taunt": return g.taunt;
+                case "veil": return g.veil;
+                case "crit": return JsV.Box(g.crit);
+                case "magic": return JsV.Box(g.magic);
+                case "ranged": return JsV.Box(g.ranged);
+                case "shred": return JsV.Box(g.shred);
+                case "auraG": return g.auraG;
+                case "evName": return g.evName;
+                case "evText": return g.evText;
+                case "u": return g.u;
+            }
+            throw new InvalidOperationException("gift key " + k + " has no reader");
+        }
+
+        static object ItemGet(ItemDef m, string k)
+        {
+            if (!m.Has(k)) return null;
+            switch (k)
+            {
+                case "a": return (double)m.a;
+                case "arcane": return (double)m.arcane;
+                case "bleed": return (double)m.bleed;
+                case "chain": return (double)m.chain;
+                case "d": return (double)m.d;
+                case "every": return (double)m.every;
+                case "h": return (double)m.h;
+                case "heal": return (double)m.heal;
+                case "ignite": return (double)m.ignite;
+                case "limit": return (double)m.limit;
+                case "lv": return (double)m.lv;
+                case "pact": return (double)m.pact;
+                case "regen": return (double)m.regen;
+                case "shield": return (double)m.shield;
+                case "shock": return (double)m.shock;
+                case "thorns": return (double)m.thorns;
+                case "throw": return (double)m.@throw;
+                case "ward": return (double)m.ward;
+                case "bash": return m.bash;
+                case "conduct": return m.conduct;
+                case "devour": return m.devour;
+                case "drain": return m.drain;
+                case "firm": return m.firm;
+                case "flow": return m.flow;
+                case "huntfire": return m.huntfire;
+                case "judge": return m.judge;
+                case "leech": return m.leech;
+                case "mark": return m.mark;
+                case "mesmer": return m.mesmer;
+                case "overload": return m.overload;
+                case "riposte": return m.riposte;
+                case "sentry": return m.sentry;
+                case "special": return m.special;
+                case "taunt": return m.taunt;
+                case "veil": return m.veil;
+                case "crit": return JsV.Box(m.crit);
+                case "magic": return JsV.Box(m.magic);
+                case "ranged": return JsV.Box(m.ranged);
+                case "shred": return JsV.Box(m.shred);
+                case "ev": return m.ev;
+                case "ev9": return m.ev9;
+                case "cat": return m.cat;
+                case "desc": return m.desc;
+                case "evName": return m.evName;
+                case "evText": return m.evText;
+                case "g": return m.g;
+                case "icon": return m.icon;
+                case "id": return m.id;
+                case "n": return m.n;
+                case "abOrder": return m.abOrder;
+                case "cls": return m.cls;
+                case "co": return m.co;
+                case "lock": return m.@lock;
+                case "set": return m.set;
+                case "to": return m.to;
+                case "pin": return m.pin;
+                case "prev": return m.prev;
+            }
+            throw new InvalidOperationException("item key " + k + " has no reader");
+        }
+    }
+}

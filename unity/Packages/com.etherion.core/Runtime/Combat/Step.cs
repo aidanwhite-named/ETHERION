@@ -167,6 +167,16 @@ namespace Etherion.Core.Combat
             return R.List(af.Value, at.Key("after"), Player.Read);
         }
 
+        // fights 한 줄의 sides(전투 앞 두 편 — 기록기 fight()의 입력)
+        public static List<Player> ReadSides(string fightLineJson)
+        {
+            JObject o; At at;
+            Root(fightLineJson, out o, out at);
+            var sd = o.Property("sides");
+            if (sd == null) throw at.Fail("missing key 'sides'");
+            return R.List(sd.Value, at.Key("sides"), Player.Read);
+        }
+
         // 걸음 하나
         public static Step ReadStep(string stepJson)
         {

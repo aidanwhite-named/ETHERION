@@ -13,6 +13,8 @@ namespace Etherion.Core.Combat
         // ---------- JS 전역 → 인스턴스 ----------
         public GameData D;                    // CARDS · RULES …(읽기 전용)
         public Func<double> RNG;              // ctx: opts.seed != null ? mulberry32(opts.seed) : RNG_GAME(판 난수 GRand)
+        public Func<double> RNG_GAME;         // JS RNG_GAME(= GRand) — resetRng가 RNG를 이것으로 되돌린다(CtxOpts.gameRand)
+        public MatchRules CRULES;             // JS 전역 CRULES(setCombatRules — 판 규칙 G.rules, 없으면 {}): baseStats · applyCoins가 읽는다(CtxOpts.crules)
 
         // ---------- ctx(P, ai, turn, rec, opts)가 만드는 칸 ----------
         public Player[] P;                    // 두 플레이어(전투 복제본 — fields.json "combatPlayer")

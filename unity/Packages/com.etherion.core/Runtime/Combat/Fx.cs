@@ -31,6 +31,9 @@ namespace Etherion.Core.Combat
         public List<int> aura, auraSrc;   // 오라를 받은 유닛 · 준 레어 uid
         public FxSwell swell;             // [너울]로 밀려남
 
+        // recPush의 Object.assign({}, fx) — 얕은 복사
+        public Fx Copy() { return (Fx)MemberwiseClone(); }
+
         public void WriteCanon(CanonWriter w)
         {
             w.BeginObject();
@@ -127,6 +130,9 @@ namespace Etherion.Core.Combat
         public double p;
         public bool clean, fate, jam;
         public bool? kept;
+
+        // Object.assign({}, k) — 얕은 복사(값 칸뿐)
+        public ClashCoin Copy() { return (ClashCoin)MemberwiseClone(); }
 
         public void WriteCanon(CanonWriter w)
         {

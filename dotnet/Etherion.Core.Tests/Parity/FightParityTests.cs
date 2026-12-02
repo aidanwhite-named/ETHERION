@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Etherion.Core.Combat;
+using Etherion.Core.Data;
+using Etherion.Core.Js;
+using Etherion.Core.State;
+using Etherion.Core.Tests.Basics;
+using Etherion.Core.Tests.ParityKit;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Etherion.Core.Tests.Parity
+{
+    // 기록기 fight()(tools/oracle/record.js 251-259 · tools/goblin/test.js)와 같은 순서로 전투 하나를 돈다:
+    //   정답의 sides를 복사 → 전장 유닛마다 resetTurn(atk 없음) → ctx(P, ai, turn, [], { seed }) → runCombatCore → resetRng.
+    //   기록기는 전투마다 새 JS 맥락이라 CRULES = {}(setCombatRules를 부르지 않음) · IM_KEPT도 비어 있다.
+    public static class FightCase
+    {
+        public static List<Step> Run(GameData D, string json) { return (List<Step>)RunWithAfter(D, json).steps; }
+
+        public static FightOut RunWithAfter(GameData D, string json)
+        {
+            var root = (OrderedMap<string, object>)TestJson.Parse(json);
+            var P = StepJson.ReadSides(json).ToArray();
+            int ai = Num(root, "ai"), turn = Num(root, "turn");
+            double seed = (double)root["seed"];
+            var crules = new MatchRules();
+            foreach (var p in P) foreach (var it in p.field) if (it != null && Engine.IsUnit(D, it)) Engine.ResetTurn(D, it, false, crules);
+            var X = Engine.Ctx(D, P, ai, turn, new List<Step>(), new CtxOpts { seed = seed, crules = crules });
+            Engine.RunCombatCore(X);
+            Engine.ResetRng(X);
+            return new FightOut { steps = X.rec, after = X.P };
+        }
+
+        static int Num(OrderedMap<string, object> o, string k)
+        {
+            var v = (double)o[k];
+            if (v != Math.Floor(v)) throw new InvalidDataException(k + " is not an integer");
+            return JsMath.ToInt32(v);
+        }
+    }
+
+    public class FightParityTests
+    {
+        readonly ITestOutputHelper _out;
+        public FightParityTests(ITestOutputHelper output) { _out = output; }
+
+        static string SmokeFights { get { return Path.Combine(RepoPaths.Root, "tools", "oracle", "golden", "smoke", "fights.jsonl.gz"); } }
+
+        Report RunAll(string file)
+        {
+            var D = TestData.Load();
+            var sw = Stopwatch.StartNew();
+            var r = ParityRun.FightsWithAfter(file, line => FightCase.RunWithAfter(D, line));
+            sw.Stop();
+            _out.WriteLine(r + "\nruntime " + sw.Elapsed.TotalSeconds.ToString("0.0") + " s");
+            return r;
+        }
+
+        static string Why(Report r)
+        {
+            var head = r.failed.Count > 0 ? "first divergence: " + r.failed[0].id + " @ " + r.failed[0].d.path + "\n" : "";
+            return head + r;
+        }
+
+        // Task 8 바탕: 정답 묶음(GoldenReader.Dir — 큰 묶음이 있으면 그것, 없으면 smoke)에서 tags가 모두 Ported인 전투
+        [Fact]
+        public void Fights_Core_MatchGolden()
+        {
+            var r = RunAll(GoldenReader.PathOf("fights.jsonl.gz"));
+            Assert.True(r.failedCount == 0, Why(r));
+            Assert.True(r.passed >= 1, Why(r));
+        }
+
+        // 커밋된 smoke 묶음(언제나 있음) — 큰 묶음이 없는 곳에서도 바탕이 돈다
+        [Fact]
+        public void Fights_Core_MatchSmoke()
+        {
+            var r = RunAll(SmokeFights);
+            Assert.True(r.failedCount == 0, Why(r));
+            Assert.True(r.passed >= 1, Why(r));
+        }
+
+        // CardFns가 글 앞머리로 보는 ON_EQUIP_KW가 데이터의 정규식과 같다
+        [Fact]
+        public void CardFns_OnEquipMatchesData()
+        {
+            var D = TestData.Load();
+            Assert.Equal("^\\[생명 \\+", D.KW.ON_EQUIP_KW.Source);
+            Assert.Equal("", D.KW.ON_EQUIP_KW.Flags);
+            Assert.Equal("[생명 +", CardFns.OnEquipPrefix);
+        }
+    }
+}

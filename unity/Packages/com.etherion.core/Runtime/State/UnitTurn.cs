@@ -36,6 +36,10 @@ namespace Etherion.Core.State
         public Cursed cursed;                                     // 이번 턴 발동한 저주
         public string killVia, redeemed, tide;
         public List<int> sac;
+        // 엔진이 쓰지만 기준 정답 묶음에는 보이지 않는 열쇠(R24) — 없으면 canon에서 빠진다
+        public int? soul;                                         // 영혼 거둠: 거둔 플레이어 idx(uPreSweep)
+        public int? sacTo;                                        // [제물] 갚을 플레이어 idx(abOffer)
+        public bool? bombAt, rootNow, a2Mar, bloodGone, pierce;   // 폭탄 터짐 · 뿌리 되살림 · 순교 · 피 거둠 · 꿰뚫기(op pierce)
 
         public UnitTurn Clone()
         {
@@ -60,14 +64,15 @@ namespace Etherion.Core.State
         public void WriteCanon(CanonWriter w)
         {
             w.BeginObject();
-            w.Prop("a", a); w.Prop("alive", alive); w.Prop("au", au); w.Prop("bledOut", bledOut); w.Prop("bleed", bleed);
-            w.Prop("bleedBy", bleedBy); w.Prop("blood", blood); w.Prop("calmT", calmT); w.Prop("cb", cb); w.Prop("coinDeath", coinDeath);
+            w.Prop("a", a); w.Prop("a2Mar", a2Mar); w.Prop("alive", alive); w.Prop("au", au); w.Prop("bledOut", bledOut); w.Prop("bleed", bleed);
+            w.Prop("bleedBy", bleedBy); w.Prop("blood", blood); w.Prop("bloodGone", bloodGone); w.Prop("bombAt", bombAt); w.Prop("calmT", calmT); w.Prop("cb", cb); w.Prop("coinDeath", coinDeath);
             w.Prop("coins", coins); w.Prop("cursed", cursed); w.Prop("d", d); w.Prop("dmg", dmg); w.Prop("endure", endure);
             w.Prop("fate", fate); w.Prop("floor", floor); w.Prop("gx", gx); w.Prop("h", h); w.Prop("jam", jam);
             w.Prop("keep", keep); w.Prop("killCtr", killCtr); w.Prop("killVia", killVia); w.Prop("killer", killer); w.Prop("lock", @lock);
             w.Prop("look", look); w.Prop("marked", marked); w.Prop("mind", mind); w.Prop("noBleed", noBleed); w.Prop("noCoin", noCoin);
-            w.Prop("off", off); w.Prop("ovl", ovl); w.Prop("rb", rb); w.Prop("redeemed", redeemed); w.Prop("regenHold", regenHold);
-            w.Prop("rest", rest); w.Prop("sac", sac); w.Prop("sap", sap); w.Prop("shield", shield); w.Prop("sroll", sroll);
+            w.Prop("off", off); w.Prop("ovl", ovl); w.Prop("pierce", pierce); w.Prop("rb", rb); w.Prop("redeemed", redeemed); w.Prop("regenHold", regenHold);
+            w.Prop("rest", rest); w.Prop("rootNow", rootNow); w.Prop("sac", sac); w.Prop("sacTo", sacTo); w.Prop("sap", sap); w.Prop("shield", shield);
+            w.Prop("soul", soul); w.Prop("sroll", sroll);
             w.Prop("stolen", stolen); w.Prop("taunt", taunt); w.Prop("thorns", thorns); w.Prop("thornsP", thornsP); w.Prop("thrown", thrown);
             w.Prop("tide", tide); w.Prop("uDone", uDone); w.Prop("ward", ward); w.Prop("wardP", wardP); w.Prop("wardUsed", wardUsed);
             w.Prop("zap", zap);
@@ -87,12 +92,15 @@ namespace Etherion.Core.State
                 switch (k)
                 {
                     case "a": r.a = R.Int(v, x); break;
+                    case "a2Mar": r.a2Mar = R.Bool(v, x); break;
                     case "alive": r.alive = R.Bool(v, x); break;
                     case "au": r.au = SR.Opt(v, x, Aura.Read); break;
                     case "bledOut": r.bledOut = R.Bool(v, x); break;
                     case "bleed": r.bleed = R.Int(v, x); break;
                     case "bleedBy": r.bleedBy = R.Int(v, x); break;
                     case "blood": r.blood = R.List(v, x, Blood.Read); break;
+                    case "bloodGone": r.bloodGone = R.Bool(v, x); break;
+                    case "bombAt": r.bombAt = R.Bool(v, x); break;
                     case "calmT": r.calmT = R.Int(v, x); break;
                     case "cb": r.cb = Stats.Read(v, x); break;
                     case "coinDeath": r.coinDeath = R.Bool(v, x); break;
@@ -118,13 +126,17 @@ namespace Etherion.Core.State
                     case "noCoin": r.noCoin = R.Bool(v, x); break;
                     case "off": r.off = SR.Opt(v, x, R.StrList); break;
                     case "ovl": r.ovl = R.Int(v, x); break;
+                    case "pierce": r.pierce = R.Bool(v, x); break;
                     case "rb": r.rb = Stats.Read(v, x); break;
                     case "redeemed": r.redeemed = R.Str(v, x); break;
                     case "regenHold": r.regenHold = R.Bool(v, x); break;
                     case "rest": r.rest = R.Bool(v, x); break;
+                    case "rootNow": r.rootNow = R.Bool(v, x); break;
                     case "sac": r.sac = R.IntList(v, x); break;
+                    case "sacTo": r.sacTo = R.Int(v, x); break;
                     case "sap": r.sap = R.Int(v, x); break;
                     case "shield": r.shield = SR.BoolStr(v, x); break;
+                    case "soul": r.soul = R.Int(v, x); break;
                     case "sroll": r.sroll = SR.Opt(v, x, SRoll.Read); break;
                     case "stolen": r.stolen = R.Bool(v, x); break;
                     case "taunt": r.taunt = R.Bool(v, x); break;

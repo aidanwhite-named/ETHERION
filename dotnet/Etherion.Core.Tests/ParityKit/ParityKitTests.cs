@@ -668,6 +668,48 @@ namespace Etherion.Core.Tests.ParityKit
             Assert.DoesNotContain(typeof(CombatCtx).GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic), f => !f.IsInitOnly && !f.IsLiteral);
         }
 
+        // R24: engine.js가 유닛 턴 상태(it.t)에 쓰는 열쇠는 모두 UnitTurn 필드여야 한다(아니면 기록 snap.units가 어긋난다).
+        //   - `<무엇>.t.<열쇠> =` · `+=` · `-=` · `||=` · `++` · `--` 쓰기
+        //   - `t.<열쇠> =` (앞에 . 이나 이름 글자가 없는 t): 줄 319의 `const t = units[uid]`(유닛 t) 쓰기와 주석 속 설명
+        //     (181 t.shield · 1747 t.sac · 2637 t.blood · 2802 t.cursed · 2906 t.mind) — 모두 t 열쇠라 허용 목록이 필요 없다
+        //   - resetTurn의 `it.t = { … }` 열쇠
+        //   - `t[k]` 쓰기(동적 열쇠 — 900 · 1196 · 1509 · 1944 · 1947 · 3004 · 319)는 a · d · h · ward · thorns 뿐이라 여기서 보지 않는다
+        // 허용 목록(t 필드가 아닌데 위 꼴에 걸리는 열쇠): 없음(2026-12-03 기준 커밋).
+        static readonly string[] TWriteAllow = { };
+
+        [Fact]
+        public void UnitTurn_HasEveryEngineTKey()
+        {
+            var src = File.ReadAllText(Path.Combine(RepoPaths.Root, "js", "engine.js"));
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (System.Text.RegularExpressions.Match m in Regex.Matches(src, @"\.t\.([A-Za-z_]\w*)\s*(?:=(?!=)|\+=|-=|\*=|/=|\|\|=|&&=|\?\?=|\+\+|--)")) keys.Add(m.Groups[1].Value);
+            int dotted = keys.Count;
+            foreach (System.Text.RegularExpressions.Match m in Regex.Matches(src, @"(?<![.\w$])t\.([A-Za-z_]\w*)\s*(?:=(?!=)|\+=|-=|\|\|=|\+\+|--)")) keys.Add(m.Groups[1].Value);
+            var lit = Regex.Match(src, @"\bit\.t = \{(.*?)\};", RegexOptions.Singleline);
+            Assert.True(lit.Success, "resetTurn it.t = { … } not found");
+            // 주석 · 괄호(함수 인자) · 안쪽 { } 를 지우고 쉼표로 가른다
+            var body = Regex.Replace(lit.Groups[1].Value, @"//[^\n]*", "");
+            body = Regex.Replace(body, @"\([^()]*\)", "");
+            body = Regex.Replace(body, @"\{[^{}]*\}", "0");
+            var litKeys = body.Split(',').Select(p => p.Split(':')[0].Trim()).ToList();
+            Assert.Equal(22, litKeys.Count);
+            Assert.All(litKeys, k => Assert.Matches("^[A-Za-z_][A-Za-z0-9_]*$", k));
+            foreach (var k in litKeys) keys.Add(k);
+            Assert.True(dotted >= 50, ".t.<key> writes " + dotted);
+            // R24 열쇠가 정말 잡히는가
+            foreach (var k in new[] { "soul", "bombAt", "rootNow", "sacTo", "a2Mar", "bloodGone", "pierce", "keep" }) Assert.Contains(k, keys);
+            var missing = keys.Where(k => Array.IndexOf(TWriteAllow, k) < 0 && typeof(UnitTurn).GetField(k, BindingFlags.Public | BindingFlags.Instance) == null).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            Assert.True(missing.Count == 0, "UnitTurn lacks: " + string.Join(", ", missing));
+            // 새 열쇠는 없을 때 canon에서 빠지고, 있으면 쓰이고, 다시 읽힌다
+            var t = new UnitTurn { coins = new List<CoinState>(), keep = new Keep(), rb = new Stats(), cb = new Stats(), floor = new Floor(), thornsP = new List<int>(), wardP = new List<int>(), sroll = JsNullable<SRoll>.Null };
+            var bare = Canon.Write(t);
+            foreach (var k in new[] { "soul", "bombAt", "rootNow", "sacTo", "a2Mar", "bloodGone", "pierce" }) Assert.DoesNotContain("\"" + k + "\"", bare);
+            t.soul = 1; t.sacTo = 0; t.bombAt = true; t.rootNow = true; t.a2Mar = true; t.bloodGone = true; t.pierce = true;
+            var full = Canon.Write(t);
+            foreach (var k in new[] { "soul", "bombAt", "rootNow", "sacTo", "a2Mar", "bloodGone", "pierce" }) Assert.Contains("\"" + k + "\":", full);
+            Assert.Equal(full, Canon.Write(t.Clone()));
+        }
+
         // ---------- ParityRun ----------
 
         // run은 답(steps · after)을 뺀 줄을 받는다(R26) — 시험의 run은 id로 원래 줄을 찾아 답을 돌려준다
