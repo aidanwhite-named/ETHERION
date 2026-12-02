@@ -1,0 +1,10 @@
+{
+  "baseline": "b7deed93",
+  "activeCount": 689,
+  "totalCount": 924,
+  "groups": ["B1", "B2", "B3", "G1", "G2", "G3", "A1", "A2", "A3"],
+  "functions": ["goneIds", "AMP_TEXT", "GNOME_AMP", "GNOME_AMP_TEXT", "LIFE", "declassSpell", "foeBackText", "maxUpkeep", "cardCost", "pinModesOf", "pinAbilities", "sgnNum", "isUniqueCard", "uniqueKinds", "uniqueBlock", "maxCopiesOf", "coinList", "coinText", "coinMarks", "coinMarkText", "itemAbilities", "abilSlotsOf", "unitAbilSlots", "itemGrants", "itemSetText", "itemSummary", "itemAbilityText", "itemText", "isPinAb", "itemTextPinned", "burnSpreadText", "itemKwDesc", "josaEunNeun", "itemKwGeneric", "itemKwGenList", "abilWhen", "numJosa", "josaIGa", "itemKwCard", "cardKwList", "itemKwList", "giftSummary", "pinKwGenList", "giftText", "cardRules", "spellCostText", "spellKwDesc", "kwHTML", "coinNotePlain", "coinNoteHTML", "spellCoinNoteHTML", "cardKwShort", "cardSubtitle", "deckable", "cardsOfGroup", "groupOf", "countMap", "itemClasses", "isAllClass", "classFits", "canEquip", "classTagText", "buildStarter", "WORDING.units", "WORDING.hp", "WORDING.brief", "WORDING.backN", "WORDING.nounEnd", "gradeOf", "gradeBadgeHTML", "cardScore", "deckScore"],
+  "skipped": {
+    "ABIL_SLOT_CACHE": "WeakMap — js/cards.js abilSlotsOf의 메모(실행 중 상태, 데이터 아님)"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "deckSize": 50,
+  "maxCopies": 4,
+  "startLife": 50,
+  "lifeCap": 50,
+  "handSize": 6,
+  "slots": 5,
+  "essence": 0,
+  "maxCrystals": 13,
+  "crystalsPerTurn": 1,
+  "coinP": 0.5
+}

@@ -1,0 +1,41 @@
+# 기록기 (oracle)
+
+Unity 이전의 **정답지**를 만드는 도구. 기준 커밋 `b7deed93`의 JS(`js/`)를 Node에서 화면 없이 그대로 돌려,
+C# `Etherion.Core`가 읽을 카드 데이터 JSON을 뽑는다(다음 단계에서 정답 묶음 기록도 여기에 더한다).
+`js/` · `server/`는 읽기만 한다.
+
+## 명령
+
+```
+node tools/oracle/export.js [--out <폴더>]   # 카드 데이터 내보내기 (기본 unity/Packages/com.etherion.core/Data/)
+node tools/oracle/test.js export             # 시험 → "export: all ok"
+```
+
+`js/`의 데이터가 바뀌면 `export.js`를 다시 돌리고 `Data/`를 함께 커밋한다(시험이 `Data/`가 지금 JS와 같은지 본다).
+
+## 파일
+
+- `load.js` — `loadRules({ wording = true } = {})` → vm 문맥(`ev(src)` · `seed(n)` · `playHeadless(cfg)` · `getG()`).
+  DOM 대역 · `Math.random` 시드 교체 · `game.js`를 "화면" 절 앞에서 자르기는 `tools/balance/harness.js`와 같다.
+  - `wording: true`(기본) — 브라우저 그대로: `index.html`의 `js/data.js` ~ `js/grades.js` 차례, 그다음 `engine.js` · `game.js` · `aihard.js` · `aideck.js`.
+  - `wording: false` — 서버 검산 규칙 그대로: `harness.js`의 파일 목록(briefs · wording · lore · grades · aideck 없음). 시험이 harness.js가 실제로 읽는 목록과 견준다.
+  - `STATGUIDE_OFF`는 보지 않는다(statguide.js는 늘 읽는다).
+  - `trackGlobals: true`면 데이터 파일마다 새로 생긴 전역 이름을 적어 둔다(`dataGlobals(ctx)`, V8 inspector로 `const` 전역까지 센다).
+- `export.js` — 브라우저 차례로 다 읽은 마지막 결과를 쓴다.
+- `test.js` — `node tools/oracle/test.js <이름>`. 묶음은 파일 끝 `SUITES`에 더한다.
+
+## Data/ (사람이 고치는 원본이 된다)
+
+| 파일 | 내용 |
+|---|---|
+| `manifest.json` | `baseline` · `activeCount`(CARD_LIST) · `totalCount`(CARDS) · `groups` · `functions`(데이터 파일이 만든 함수 = 옮길 코드 목록) · `skipped`(데이터가 아니어서 쓰지 않은 전역과 까닭) |
+| `rules.json` | `RULES` |
+| `cards/<깃발>.json` · `cards/_misc.json` | 카드 id → 카드, `CARDS` 차례. `_misc`는 토큰(`tok`)과 깃발 없는 카드. 카드마다 `active`(CARD_LIST 안이면 true) |
+| `decks.json` | `{STARTER_DECKS, HARD_DECKS}`, 덱은 `[[id, n], …]`(JS 열쇠 차례) |
+| `keywords.json` | `ITEM_KW` · `ITEM_KW_SHORT` · `SPELL_KW` · `SPELL_BRIEF` · `UNIQUE_ABIL` · `RARE_AURA` · `ABIL_WHEN` · `ON_EQUIP_KW` |
+| `tables.json` | 데이터 파일이 만든 전역 중 함수가 아니고 위에 들지 않은 것 전부(파일 · 선언 차례) |
+
+- JSON은 2칸 들여쓰기, 열쇠는 JS 차례 그대로(정렬하지 않음), 원시값만 든 배열은 한 줄.
+- 정규식은 `{"$regex": source, "flags": flags}`.
+- 값이 `undefined`인 속성은 JSON처럼 빠진다(지금은 마법 카드의 `e` · `eA` · `eB`).
+- 그 밖에 JSON으로 옮길 수 없는 값(함수 · Map · Set · 순환 · NaN …)을 만나면 내보내기가 멈춘다. 이름으로 정해 둔 예외만 `export.js`의 `SPLIT`(함수 칸은 `functions`에 `이름.칸`으로 · 나머지는 tables) · `SKIP`(→ `manifest.skipped`)에 있다.
