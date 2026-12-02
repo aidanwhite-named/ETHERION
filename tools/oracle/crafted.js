@@ -6,8 +6,10 @@
    specs.json = [{ id, task, why, seed, ai, turn, sides: [편 0, 편 1] }]. task · why는 사람이 읽는 것(줄에는 들지 않는다).
      편: { field: [유닛 …] } + 바꿀 Side 값(life · group · burn · fell · crystals · reload · bonus · light …).
          기본은 scenarios.js mkSide와 같게 { idx, name: "P"+idx, life: 30, crystals: [], burn: [], reload: 0, bonus: 0, group: "B1" }, 칸은 RULES.slots까지 null.
-     유닛: "카드 id" | { id, item?: "아이템 id", keep?: { … } }. uid는 7000001부터 편 0 → 편 1 차례(mkSide와 같음), 아이템은 { id, coins: [] }.
+     유닛: "카드 id" | { id, item?: "아이템 id", keep?: { … }, summoned?: 턴, hc?: { fear|plague: n } }. uid는 7000001부터 편 0 → 편 1 차례(mkSide와 같음), 아이템은 { id, coins: [] }.
          keep이 있으면 기준 JS resetTurn으로 t를 만든 뒤 t.keep을 넣는다(기록기 fight()가 다시 resetTurn해도 keep은 남는다 — 지난 턴에서 넘어온 값).
+         summoned가 있으면 it.summoned(전장에 오른 턴 — 이번 턴이면 [경계의 화살]이 본다, Task 12).
+         hc가 있으면 it.hc(핸드에서 걸린 [저주] — 기록기 fight()의 resetTurn이 a1HandCurseIn으로 keep.curse에 옮긴다, Task 12).
    줄 꼴은 record.js fights와 같다(set "crafted") — 줄마다 replayFight(새 vm 문맥). */
 "use strict";
 const fs = require("fs");
@@ -19,7 +21,7 @@ const R = require("./record");
 const DIR = path.join(__dirname, "golden", "crafted");
 const SIDE_UID0 = 7e6;
 const SIDE_KEYS = new Set(["field", "life", "group", "burn", "fell", "crystals", "reload", "bonus", "light"]);
-const UNIT_KEYS = new Set(["id", "item", "keep"]);
+const UNIT_KEYS = new Set(["id", "item", "keep", "summoned", "hc"]);
 
 function sidesOf(V, spec) {
   if (!Array.isArray(spec.sides) || spec.sides.length !== 2) throw new Error(`${spec.id}: sides는 둘`);
@@ -34,6 +36,8 @@ function sidesOf(V, spec) {
       for (const k in u) if (!UNIT_KEYS.has(k)) throw new Error(`${spec.id}: ${u.id}의 모르는 열쇠 ${k}`);
       if (!V.api.CARDS[u.id] || (u.item && !V.api.CARDS[u.item])) throw new Error(`${spec.id}: 모르는 카드 ${u.id} / ${u.item}`);
       const it = { uid: ++tu.n, id: u.id, item: u.item ? { id: u.item, coins: [] } : null };
+      if (u.summoned != null) it.summoned = u.summoned;
+      if (u.hc) it.hc = u.hc;
       if (u.keep) { V.resetTurn(it); it.t.keep = JSON.parse(JSON.stringify(u.keep)); }
       s.field.push(it);
     }

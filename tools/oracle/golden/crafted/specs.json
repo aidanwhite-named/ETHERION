@@ -150,5 +150,115 @@
       { "field": [{ "id": "B1-02", "item": "IA1-2" }] },
       { "field": ["EP-A3-2"] }
     ]
+  },
+  {
+    "id": "crafted-a2-redeem-throw", "task": 12, "seed": 41, "ai": 0, "turn": 3,
+    "why": "IM_KEPT — [구원의 빛](NA2-1)으로 성상(능력 칸 0)이 된 EP-G3-2(제 능력 3칸 → 아이템 [투척 2] IB1-2가 잘림)가 공격해도 [투척]이 나가지 않는다: itemKept 캐시는 전투 앞 resetTurn(look 없음)에서 제 카드로 셌다(C(it)로 다시 세면 성상이라 붙는다)",
+    "sides": [
+      { "field": [{ "id": "EP-G3-2", "item": "IB1-2" }] },
+      { "field": ["NA2-1", "B2-29", "B1-29"] }
+    ]
+  },
+  {
+    "id": "crafted-tide-now", "task": 12, "seed": 42, "ai": 0, "turn": 3,
+    "why": "[물때의 노래](SG3-08 mrTideNow — 정답 묶음에 없는 op) 양쪽 — 공격 쪽은 아군 공격 +1([물때] G3-04는 +2), 방어 쪽은 아군 방어 +1([물때] G3-10은 +2)",
+    "sides": [
+      { "field": ["SG3-08", "G3-04", "B1-02"] },
+      { "field": ["SG3-08", "G3-10", "B1-05"] }
+    ]
+  },
+  {
+    "id": "crafted-curse-tick", "task": 12, "seed": 43, "ai": 0, "turn": 3,
+    "why": "지난 턴 걸린 [저주](keep.curse) — [정화] A2-01은 제 [공포 2]를 씻고(a1CurseWash), a1CurseTick: 드워프 B2-29 [공포 3](방어 −2) · B1-02 [역병 2](능력 끔, 대기열 양옆에 [역병 1]이 옮음 — 이번 턴 [공포 1]은 남고 빈 plague 열쇠도 남음) → [정신 지배](RS-A1-3)가 저주 든 유닛을 데려온다",
+    "sides": [
+      { "field": ["RS-A1-3", "B1-30", "B1-26"] },
+      { "field": [
+        { "id": "B2-29", "keep": { "curse": { "fear": [{ "n": 3, "t": 2, "by": 0 }] } } },
+        { "id": "B1-02", "keep": { "curse": { "plague": [{ "n": 2, "t": 2, "by": 0 }], "fear": [{ "n": 1, "t": 3, "by": 0 }] } } },
+        { "id": "A2-01", "keep": { "curse": { "fear": [{ "n": 2, "t": 2, "by": 0 }] } } },
+        "B1-05"
+      ] }
+    ]
+  },
+  {
+    "id": "crafted-curse-lock", "task": 12, "seed": 44, "ai": 0, "turn": 3,
+    "why": "[저주 면역] — 대공방(SB2-09 lock)이 이번 턴 걸린 [공포 2](t 3 — 아직 안 발동)를 씻고, 상대 [공포의 칼날](MA-01 curse)의 [공포 3]이 걸리지 않는다(a1CurseOn — 건 쪽이 상대)",
+    "sides": [
+      { "field": ["SB2-09", { "id": "B1-30", "keep": { "curse": { "fear": [{ "n": 2, "t": 3, "by": 1 }] } } }, "B1-26"] },
+      { "field": ["MA-01", "B1-02", "B1-05"] }
+    ]
+  },
+  {
+    "id": "crafted-oath-blood", "task": 12, "seed": 45, "ai": 0, "turn": 3,
+    "why": "[피의 맹세] 지난 턴 머금은 피(B1-30 keep.blood turn 3 — resetTurn이 공격 +2, g1BloodSum) · 살아남은 그 유닛의 피를 전투가 끝날 때 g1OathEnd가 지운다 · 같은 전투 둘째 피의 맹세(RS-G1-2)는 결속할 아군이 없다 · 쓰러진 결속 유닛의 피가 뒤로 옮겨 가다 흩어진다",
+    "sides": [
+      { "field": [{ "id": "B1-30", "keep": { "blood": { "turn": 3, "v": [{ "a": 2, "n": "결투장의 어린 들소" }] } } }, "B1-36", "B1-26"] },
+      { "field": ["RS-G1-2", "RS-G1-2", "G1-01", "B2-29"] }
+    ]
+  },
+  {
+    "id": "crafted-retrib-kill", "task": 12, "seed": 46, "ai": 0, "turn": 3,
+    "why": "[응보의 빛](RS-A2-2) — EP-A2-1이 보호막 · 가호로 막은 피해를 전투가 끝날 때 체력이 가장 높은 상대(반격을 버틴 B1-36)에게 되돌려 쓰러뜨린다(a2RetribEnd → lgDeath · sweep)",
+    "sides": [
+      { "field": ["B1-36"] },
+      { "field": ["RS-A2-2", "EP-A2-1"] }
+    ]
+  },
+  {
+    "id": "crafted-hush-pure", "task": 12, "seed": 47, "ai": 0, "turn": 3,
+    "why": "[침묵의 기도](SA2-03 a2Hush) — 아군에 [정화] 유닛(A2-01)이 살아 있으면 맨 앞 2기가 아니라 상대 전체가 침묵한다",
+    "sides": [
+      { "field": ["EP-G3-2", "EP-A2-1", "B1-36"] },
+      { "field": ["SA2-03", "A2-01", "B2-29"] }
+    ]
+  },
+  {
+    "id": "crafted-sentry-hunt", "task": 12, "seed": 48, "ai": 0, "turn": 3,
+    "why": "[경계의 화살](SR-A2) 이번 턴 놓인 상대 유닛(summoned 3)마다 체력 −3(쓰러뜨리면 killer) · [불꽃 사냥](SR-B1) 이번 턴 붙은 [화상 2](t 3 — 아직 안 터짐)가 있는 상대와 맞붙으면 피해 +2(spHunt)",
+    "sides": [
+      { "field": [{ "id": "B1-30", "item": "SR-B1" }, { "id": "B1-26", "item": "SR-A2" }] },
+      { "field": [
+        { "id": "B2-29", "keep": { "scorch": 2, "scorchT": 3, "burns": [{ "n": 2, "t": 3, "by": null }] } },
+        { "id": "B1-02", "summoned": 3 },
+        { "id": "B1-05", "summoned": 3 }
+      ] }
+    ]
+  },
+  {
+    "id": "crafted-bow-keep", "task": 12, "seed": 49, "ai": 0, "turn": 3,
+    "why": "[활] 지난 턴 궁사회 무기고로 받은 활(keep.bow — 판 내내)을 든 B1-30 · 활 아이템 SR-A2를 든 B1-26 → [별빛 연사](NA3-3) 활 2기 × 2 = 피해 4(a3HasBow의 keep.bow · item icon bow)",
+    "sides": [
+      { "field": ["NA3-3", { "id": "B1-30", "keep": { "bow": true } }, { "id": "B1-26", "item": "SR-A2" }, "B1-02"] },
+      { "field": ["B2-29", "B1-05", "G1-01"] }
+    ]
+  },
+  {
+    "id": "crafted-flow-heal", "task": 12, "seed": 50, "ai": 0, "turn": 3,
+    "why": "[밀물](SR-G3 flow) — spCombatStart는 편 0 → 편 1 차례라 편 0의 [경계의 화살](SR-A2)이 새로 놓인 B1-36(summoned 3)을 −3 깎은 뒤 편 1의 [밀물]이 가장 많이 깎인 아군 체력 +2(최대 깎인 만큼). 전투가 시작될 때 체력이 깎여 있는 길은 이것뿐이다(마법은 그 뒤)",
+    "sides": [
+      { "field": [{ "id": "B1-30", "item": "SR-A2" }, "B1-26"] },
+      { "field": [{ "id": "B2-29", "item": "SR-G3" }, { "id": "B1-36", "summoned": 3 }, "G1-01"] }
+    ]
+  },
+  {
+    "id": "crafted-hand-curse", "task": 12, "seed": 51, "ai": 0, "turn": 3,
+    "why": "핸드에서 걸린 [저주](it.hc — game.js 손끝 저주) — resetTurn → a1HandCurseIn이 keep.curse(t −1)로 옮기고 hcIn을 남긴다 → 첫 전투가 시작될 때 a1CurseTick: [공포 2] · [역병 2](양옆에 [역병 1]) · 둘 다 든 유닛",
+    "sides": [
+      { "field": ["B1-30", "B1-26", "B1-36"] },
+      { "field": [
+        { "id": "B2-29", "hc": { "fear": 2 } },
+        { "id": "B1-02", "hc": { "plague": 2 } },
+        "B1-05",
+        { "id": "G1-01", "hc": { "plague": 1, "fear": 1 } }
+      ] }
+    ]
+  },
+  {
+    "id": "crafted-shock-keep", "task": 12, "seed": 52, "ai": 0, "turn": 3,
+    "why": "[감전] 지난 턴 걸린 keep.shock(turn 3 — resetTurn이 공격 −2)을 전투가 끝날 때 kzShockEnd가 지운다 · 이번 턴 [감전](PI-B3)을 친 공격자의 새 keep.shock(turn 4)은 남는다",
+    "sides": [
+      { "field": ["B1-30", "B1-26"] },
+      { "field": [{ "id": "B2-29", "item": "PI-B3" }, { "id": "EP-A2-1", "keep": { "shock": { "turn": 3, "n": 2 } } }] }
+    ]
   }
 ]
