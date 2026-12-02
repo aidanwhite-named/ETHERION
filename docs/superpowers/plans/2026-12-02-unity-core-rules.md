@@ -211,10 +211,12 @@ tools/oracle/
   - `--smoke`: 전투 100(vanilla 30 · card 50 · mixed 20), 판 20(botbot 8 · botnormal 6 · normal 4 · hard 2), aideck 20, online 5.
   - `all`:
     - 전투: vanilla 400 + card(활성 카드마다 4 — 공격 / 방어 × 시드 2, 같은 편은 vanilla 유닛 2기, 상대는 vanilla 유닛 3기) + mixed 2,000
-    - 판: 깃발 81쌍 × (botbot 30 · botnormal 40 · normal 40 · hard 8)
+    - 판: 깃발 81쌍 × (botbot 40 · botnormal 40 · normal 42 · hard 2) = 10,044판
     - aideck 500, online 500
     - 덮개 채우기: 판이 1만을 넘고, `coverage`에서 활성 카드 689장 · op 74개가 모두 1 이상이 될 때까지 그 카드를 넣은 판을 더 돌린다.
-  - **hard는 JS로 오래 걸린다**(판당 몇 분). `all`은 밤새 돌리는 명령으로 README에 적는다.
+  - **hard는 JS로 오래 걸린다**(판당 몇 분). `all`은 몇 시간 걸리는 명령으로 README에 적는다.
+  - `--jobs <n>`: 일을 n개의 자식 프로세스로 나눠 돌리고, 결과는 정해진 순서(묶음 · id 순)로 합친다 — `--jobs 1`과 `--jobs 4`의 출력 바이트가 같아야 한다.
+  - `--limit <n>`: 묶음마다 앞에서부터 n개만(명령이 도는지 빨리 확인하는 용도).
 
 - [ ] **Step 1: 실패하는 시험 쓰기** — `tools/oracle/test.js record`
   - `canon_cases.json`의 모든 경우가 기대 문자열과 같다. 최소 경우: `{"b":1,"a":[1,0.25,-0]}` → `{"a":[1,0.25,0],"b":1}`, `{"x":undefined,"y":null}` → `{"y":null}`, `"불꽃"` → `"불꽃"`, `1/3` → `0.3333333333333333`.
@@ -226,7 +228,7 @@ tools/oracle/
 - [ ] **Step 3: `canon.js` · `scenarios.js` · `bot.js` · `record.js` · `fields.js` 구현**
   - `fields.js`: 정답 묶음의 `state` · `steps[].snap` · `after`를 훑어 플레이어 · 카드 인스턴스 · `t` · `t.keep` · `fx`의 모든 열쇠와 값 종류를 `golden/fields.json`(smoke면 `golden/smoke/fields.json`)에 쓴다.
 - [ ] **Step 4: 돌려 통과 확인** — `node tools/oracle/record.js all --smoke && node tools/oracle/fields.js --smoke && node tools/oracle/test.js record` → `record: all ok`.
-- [ ] **Step 5: 큰 묶음 만들기(커밋 안 함)** — `node tools/oracle/record.js all && node tools/oracle/fields.js` → `golden/coverage.json`에서 카드 689 · op 74가 모두 1 이상인지 본다.
+- [ ] **Step 5: 큰 묶음 명령 확인(커밋 안 함)** — `node tools/oracle/record.js all --limit 3 --jobs 2 --out <임시 폴더>`가 끝까지 돌고 모든 파일을 만드는지, `--jobs 1`과 바이트가 같은지 본다. **전체 `record.js all`은 이 Task가 돌리지 않는다** — Task 3 검토가 끝난 뒤 컨트롤러가 뒤에서 `node tools/oracle/record.js all --jobs 6 && node tools/oracle/fields.js`로 돌리고, `golden/coverage.json`에서 카드 689 · op 74가 모두 1 이상인지 본다. 그동안 Task 4~는 smoke로 진행한다.
 - [ ] **Step 6: 커밋** — `golden/smoke/`와 기록기 코드. 메시지 `Unity 이전: JS 정답 기록기 · smoke 묶음`
 
 ### Task 4: JS 셈 · 정렬 · 난수
@@ -337,7 +339,8 @@ tools/oracle/
 
 **Interfaces:**
 - Produces:
-  - `Step { Fx fx; int dur; List<(string target,string text,string cls)> floats; List<(string text,string cls)> logs; Snap snap; }` — `ICanon`, JS `recPush` 모양 그대로.
+  - `Step { Fx fx; int dur; List<(string target,string text,string cls)> floats; List<(string text,string cls)> logs; Snap snap; }` — `ICanon`, JS `recPush`(engine.js 316-325) 모양 그대로.
+  - `Snap { List<SnapPlayer> players; OrderedMap<string,UnitTurn> units; OrderedMap<string,string> toks; }`, `SnapPlayer { List<int?> field; int life; List<string> crystals, burn, fell; int reload, bonus; int? light; }` — `recPush`가 남기는 열쇠 그대로(`fields.json`과 맞춘다). `Step.cs`에 함께 둔다.
   - `Fx`: `act tgt hit thr sn chain pierce dg counter coin coinRes spellCoin reveal spell shown shatter conjure pyre fizzle aura auraSrc swell` + `fields.json`에 나온 `fx` 열쇠 전부(nullable).
   - `GoldenReader.Fights(string file)`, `GoldenReader.Matches(string file)` → 줄마다 원문 JSON + 읽은 머리(`id` · `tags` · `set`).
   - `StepDiff.First(IReadOnlyList<string> expectedCanon, IReadOnlyList<string> actualCanon) -> Divergence?` — `Divergence { int step; string path; string expected; string actual; }`, 경로 예 `steps[12].snap.units.7000003.dmg`.
@@ -365,7 +368,7 @@ tools/oracle/
 - Produces:
   - `static CombatCtx Engine.Ctx(GameData D, Player[] P, int ai, int turn, List<Step> rec, CtxOpts opts)` — `CtxOpts { int? seed; Dictionary<string,int> over; RulesDef rules; }`
   - `static void Engine.RunCombatCore(CombatCtx X)`
-  - `static void Engine.ResetTurn(CombatCtx X, CardInst it, bool atk)`
+  - `static void Engine.ResetTurn(GameData D, CardInst it, bool atk)` — 전투 컨텍스트를 만들기 **전에** 불린다(시험 도구 `prep()` · 판 진행). JS `resetTurn`이 다른 전역(`G` 등)을 읽으면 그 값만 매개변수로 더하고 보고서에 적는다.
   - `static void Engine.Step(CombatCtx X, Fx fx, int dur)` — 기록이 없어도(`rec == null`) `RareAuraSync`를 부른다.
   - `static Player[] Engine.CloneSide(...)`, `static double Engine.EvalScore(...)`, `static ... Engine.Simulate(...)` — 매개변수는 JS와 같은 순서.
   - 시험 도우미 `FightCase.Run(GameData D, string json) -> List<Step>`: 정답의 `sides`로 플레이어를 만들고 유닛마다 `ResetTurn` → `Ctx(seed)` → `RunCombatCore` (= `tools/goblin/test.js`의 `fight()`).
@@ -477,7 +480,7 @@ tools/oracle/
 - [ ] **Step 1: 실패하는 시험 쓰기**
   - `Matches_BotVsBot_MatchGolden`: `set == "botbot"`인 판 모두 — 사건마다 `state` 같음, 전투마다 `steps` 같음, `result` 같음.
   - `Matches_WithReflip_MatchGolden`: 위 판 중 `coin` 사건이 있는 판만 따로 세어 1 이상이고 모두 같음.
-  - `Deck_BuiltInConfigOrder`: `cards`가 `[["B1-36",4],["B1-02",2]]`인 설정과 `[["B1-02",2],["B1-36",4]]`인 설정의 섞기 전 덱이 각각 그 순서로 쌓이고, 같은 시드에서 섞은 결과가 서로 다르다(JS도 다름 — 정답 판 하나로 확인).
+  - `Deck_BuiltInConfigOrder`: `MatchFlow.BuildDeck(SideConfig s) -> List<string>`(섞기 전 덱, `mkPlayer`의 앞부분)이 `cards` `[["B1-36",4],["B1-02",2]]`이면 `B1-36`×4 다음 `B1-02`×2, 거꾸로 주면 거꾸로 쌓는다. 그리고 `cards` 순서가 알파벳 순이 아닌 정답 판 하나의 `start` state 덱이 C#과 같다.
   - `Replay_WithHandReorder_SameResult`: 핸드 순서를 바꾼 botbot 판을 `vlog`만으로 다시 두면 `Canon.Write`(마지막 state)가 같다.
 - [ ] **Step 2 ~ 4**: 실패 확인 → 옮기기 → smoke · 큰 묶음 통과.
 - [ ] **Step 5: 커밋** — `Core: 판 진행 규칙 · 헤드리스 — botbot 정답 같음`
@@ -526,7 +529,7 @@ tools/oracle/
 
 - [ ] **Step 1**:
   - `ServerMatches_MatchGolden`: `online.jsonl.gz`의 모든 판 — `views` 모두 같음, `result` 같음.
-  - `TwoMatchesInParallel_EachMatchesGolden`: 서로 다른 `GameData` 두 개(하나는 `Data/`, 하나는 같은 내용을 따로 읽은 것)로 smoke 판 두 개를 두 스레드에서 50번씩 번갈아 돌려도 모두 정답과 같다.
+  - `TwoMatchesInParallel_EachMatchesGolden`: `GameData`를 두 번 따로 읽어 두 개를 만들고, 스레드 A는 smoke `online` 판 하나를 `ServerMatch.Replay`로, 스레드 B는 smoke `botbot` 판 하나를 `Headless.Play`로 각각 50번 되풀이한다. 두 스레드를 동시에 돌려도 매번 정답과 같다.
 - [ ] **Step 2 ~ 4**: 실패 확인 → 옮기기 → 통과.
 - [ ] **Step 5: 커밋** — `Core: 서버 대전 규칙(matchwork) — 정답 같음`
 
