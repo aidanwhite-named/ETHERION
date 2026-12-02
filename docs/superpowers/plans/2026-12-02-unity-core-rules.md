@@ -437,7 +437,8 @@ tools/oracle/
 ### Task 12: 깃발 갈래 ② (engine.js 2231–3048)
 
 **Files:**
-- Create: `Runtime/Engine/Engine.Troll.cs`(2231–2302), `Engine.SpecialItems.cs`(2471–2552), `Engine.Claws.cs`(2553–2635, CS-G2 포함), `Engine.ElfBow.cs`(2693–2731), `Engine.V395.cs`(2732–2970: 천족 심판 · 엘프 혼란 · 마족 저주), `Engine.MermaidSwell.cs`(2995–3048)
+- Create: `Runtime/Engine/Engine.Troll.cs`(2231–2302), `Engine.Claws.cs`(2553–2635, CS-G2 포함), `Engine.ElfBow.cs`(2693–2731), `Engine.MermaidSwell.cs`(2995–3048)
+- Modify: `Engine.SpecialItems.cs`(2471–2552, Task 9가 `spDrain`을 옮겨 만듦), `Engine.V395.cs`(2732–2970: 천족 심판 · 엘프 혼란 · 마족 저주, Task 9가 `a1MindEnd`를 옮겨 만듦)
 - Modify: `Engine.Celestial.cs`(2303–2470), `Engine.OrcOath.cs`(2636–2692), `Engine.Keraun.cs`(2971–2994) — Task 8이 일부를 옮겨 만들었다.
 - Delete: `Engine.Stubs.cs`
 - Modify: `ParityFeatures.cs` — 이 Task 끝에 `Ported`는 정답 묶음에 나온 열쇠 **전부**다.
@@ -449,7 +450,7 @@ tools/oracle/
 - 더할 열쇠:
   - 트롤: `armorCrush hpGather hpSlam`
   - 천족: `a2Hush a2Redeem a2Scale a2Retrib a2Dawn a2Martyr a2Judge a2Wound flag:A2`
-  - 특별 아이템: `judge sentry mark huntfire riposte overload devour drain flow special` (`abOrder`는 Task 8에서 이미 Ported)
+  - 특별 아이템: `judge sentry mark huntfire riposte overload devour flow special` (`abOrder`는 Task 8, `drain`은 Task 9에서 이미 Ported — 태그 `drain`은 op `drain`과 [뿌리 흡수]를 함께 뜻한다)
   - 발톱 · 뿔 마법: `g1Crouch g1Victory g1Ram g2Weight negBuff d0Swap`
   - 오크 맹세: `g1Oath g1Grudge`
   - 엘프 활: `a3Arm a3Volley a3Confuse`
