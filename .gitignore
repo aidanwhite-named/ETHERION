@@ -54,3 +54,9 @@ audio/inbox/
 
 # Gemini 원본(워터마크 있음) 보관 폴더 — 커밋하지 않음
 tools/art/pending_*/
+
+# Unity 이전: dotnet 빌드 산출물 · 기준 JS 정답지(스모크만 커밋)
+dotnet/**/bin/
+dotnet/**/obj/
+tools/oracle/golden/*
+!tools/oracle/golden/smoke/

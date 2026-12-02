@@ -1,0 +1,10 @@
+{
+  "name": "com.etherion.core",
+  "version": "0.1.0",
+  "displayName": "ETHERION Core",
+  "description": "ETHERION 대전 규칙 Core (Unity 클라이언트와 ASP.NET 서버가 함께 쓴다)",
+  "unity": "6000.0",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  }
+}
