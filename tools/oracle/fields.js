@@ -7,11 +7,13 @@
            그 밖의 안쪽 객체는 "<종류>.<열쇠>"(배열 안의 객체는 "<종류>.<열쇠>[]")
      값 종류: null · bool · int · num(정수 아닌 수) · str · arr · obj. 배열은 원소 종류를 elems에.
      열쇠가 모두 숫자인 객체(uid로 찾는 표 — snap.units · snap.toks …)는 열쇠 대신 "#" 하나로 적는다.
-   열쇠마다 { types: [...], elems?: [...], n: 나온 수 }. */
+   열쇠마다 { types: [...], elems?: [...], n: 나온 수 }.
+   파일은 한 줄씩 스트림으로 읽는다(큰 묶음의 matches는 풀면 수 GB). matches · fights 중 하나라도 없으면 멈춘다. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
+const readline = require("readline");
 const { canon } = require("./canon");
 
 const kindOf = v => (v === null ? "null" : Array.isArray(v) ? "arr" : typeof v === "object" ? "obj" : typeof v === "boolean" ? "bool"
@@ -49,23 +51,27 @@ function collector() {
   return { out, state, step, combatPlayer };
 }
 
-function lines(file) {
-  if (!fs.existsSync(file)) return [];
-  let b = fs.readFileSync(file);
-  if (file.endsWith(".gz")) b = zlib.gunzipSync(b);
-  return b.toString("utf8").split("\n").filter(Boolean).map(l => JSON.parse(l));
+/* 정답 파일을 한 줄씩(풀면 수 GB인 큰 묶음도 — 파일 하나를 글 하나로 읽으면 Node 글 길이 상한 ~512MB에 걸린다). 파일이 없으면 던진다 */
+async function eachLine(file, fn) {
+  if (!fs.existsSync(file)) throw new Error(`fields.js: ${file}이 없다 — record.js를 먼저 돌린다(matches · fights 둘 다 있어야 한다)`);
+  let src = fs.createReadStream(file);
+  if (file.endsWith(".gz")) { const gz = zlib.createGunzip(); src.on("error", e => gz.destroy(e)); src = src.pipe(gz); }
+  const rl = readline.createInterface({ input: src, crlfDelay: Infinity });
+  let n = 0;
+  for await (const l of rl) if (l) { fn(JSON.parse(l)); n++; }
+  return n;
 }
 
-function fields(dir) {
+async function fields(dir) {
   const C = collector();
-  for (const m of lines(path.join(dir, "matches.jsonl.gz"))) for (const e of m.timeline) {
+  await eachLine(path.join(dir, "matches.jsonl.gz"), m => { for (const e of m.timeline) {
     if (e.state) C.state(e.state);
     for (const s of e.steps || []) C.step(s);
-  }
-  for (const f of lines(path.join(dir, "fights.jsonl.gz"))) {
+  } });
+  await eachLine(path.join(dir, "fights.jsonl.gz"), f => {
     for (const p of f.sides.concat(f.after)) C.combatPlayer(p);
     for (const s of f.steps) C.step(s);
-  }
+  });
   const res = {};
   for (const cat of Object.keys(C.out).sort()) {
     res[cat] = {};
@@ -86,9 +92,9 @@ if (require.main === module) {
     else if (argv[i] === "--dir") dir = path.resolve(argv[++i]);
     else { console.error("쓰는 법: node tools/oracle/fields.js [--smoke] [--dir <폴더>]"); process.exit(1); }
   }
-  if (!fs.existsSync(path.join(dir, "matches.jsonl.gz")) && !fs.existsSync(path.join(dir, "fights.jsonl.gz"))) { console.error(`fields.js: ${dir}에 matches · fights 정답이 없다 — record.js를 먼저 돌린다`); process.exit(1); }
-  const r = fields(dir);
-  fs.writeFileSync(path.join(dir, "fields.json"), canon(r) + "\n");
-  console.log(`fields.json: 종류 ${Object.keys(r).length}개 · 열쇠 ${Object.values(r).reduce((s, o) => s + Object.keys(o).length, 0)}개 → ${path.join(dir, "fields.json")}`);
+  fields(dir).then(r => {
+    fs.writeFileSync(path.join(dir, "fields.json"), canon(r) + "\n");
+    console.log(`fields.json: 종류 ${Object.keys(r).length}개 · 열쇠 ${Object.values(r).reduce((s, o) => s + Object.keys(o).length, 0)}개 → ${path.join(dir, "fields.json")}`);
+  }, e => { console.error(e && e.message || e); process.exit(1); });
 }
 module.exports = { fields };

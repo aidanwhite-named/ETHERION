@@ -237,8 +237,12 @@ const RECORDED = ["rng.jsonl", "fights.jsonl.gz", "matches.jsonl.gz", "aideck.js
 const REPLAY_FNS = ["actPlace", "actEquip", "actCrystal", "actBurnHand", "actBurnField", "actMove", "actShuffle"];
 const EV_KEYS = { start: ["state", "t"], mull: ["state", "t", "u", "who"], act: ["a", "fn", "state", "t", "who"], order: ["hand", "state", "t", "who"],
   ai: ["state", "t", "who"], ready: ["t", "who"], coin: ["idx", "n", "p", "t", "turn", "uid"], combat: ["seed", "state", "steps", "t", "turn"], end: ["state", "t"] };
-/* 정답 파일의 줄(.gz는 풀어서, 줄 끝 CRLF는 LF로) */
+/* 정답 파일의 줄(.gz는 풀어서, 줄 끝 CRLF는 LF로). 파일 하나를 글 하나로 읽으므로 smoke 크기만 — 이 시험은 golden/smoke/와
+   시험이 --smoke로 새로 기록한 임시 폴더만 읽는다. 큰 묶음(풀면 수 GB, Node 글 상한 ~512MB)을 가리키면 바로 멈춘다 */
+const SMOKE_MAX = 8 << 20;   // 압축된 smoke 파일은 0.4MB 안팎
 function goldenText(file) {
+  const size = fs.statSync(file).size;
+  if (size > SMOKE_MAX) throw new Error(`test.js는 smoke 묶음만 읽는다 — ${file}(${size} B)는 큰 묶음이다. 큰 묶음은 fields.js처럼 한 줄씩 읽는다`);
   let b = fs.readFileSync(file);
   if (file.endsWith(".gz")) b = zlib.gunzipSync(b);
   return b.toString("utf8").replace(/\r\n/g, "\n");
@@ -358,6 +362,19 @@ async function testRecord() {
     check(F.some(x => x.set === "card" && x.tags.some(t => t.startsWith("flag:"))), "card 묶음에 flag: 열쇠가 하나도 없음");
   });
 
+  /* R14: 규칙 코드가 evName 글에서 읽는 능력도 tags에 — [증폭 N](engine.js abilRaw) · 장착할 때 [생명 +N](game.js actEquip).
+     B3-05는 gift가 { evName, evText }뿐인 유닛, IB3-1은 [증폭]만 있는 아이템, IG3-2는 [생명 +N] 아이템 */
+  await step("tags: evName 능력(amp · lifeEquip) — evName만 가진 카드도 vanilla가 아니다", async () => {
+    const S = require("./scenarios"), rec = require("./record");
+    const D = S.dataOf(rec.context()), want = { "B3-05": "amp", "IB3-1": "amp", "IG3-2": "lifeEquip" };
+    const cs = S.cases(D, { set: "fights" }).filter(x => x.set === "card" && Object.keys(want).some(id => x.id.startsWith(`card-${id}-`)));
+    same(cs.length, 12, "B3-05 · IB3-1 · IG3-2의 card 전투 수");
+    for (const spec of cs) {
+      const x = JSON.parse((await rec.runCase(spec, {})).lines[0]), tag = want[spec.id.replace(/^card-|-\d$/g, "")];
+      check(x.tags.includes(tag) && !x.tags.includes("vanilla"), `${spec.id} tags ${JSON.stringify(x.tags)}에 ${tag}가 없거나 vanilla가 있다`);
+    }
+  });
+
   await step("matches 모양", () => {
     const M = L("matches.jsonl.gz"), n = {};
     for (const x of M) n[x.set] = (n[x.set] || 0) + 1;
@@ -419,6 +436,14 @@ async function testRecord() {
     for (const k of ["player", "inst", "item", "t", "keep", "fx", "snap"]) check(fl[k] && Object.keys(fl[k]).length, `fields.json ${k}`);
     for (const k of ["deck", "hand", "field", "burn", "fell", "crystals", "life"]) check(fl.player && fl.player[k], `fields.json player.${k}`);
     for (const k of ["a", "d", "h", "dmg", "keep", "rb"]) check(fl.t && fl.t[k], `fields.json t.${k}`);
+    /* fields.js: matches · fights 중 하나라도 없으면 멈춘다(빈 목록으로 넘어가지 않는다) */
+    const half = fs.mkdtempSync(path.join(os.tmpdir(), "oracle-fields-"));
+    try {
+      fs.copyFileSync(path.join(SMOKE, "matches.jsonl.gz"), path.join(half, "matches.jsonl.gz"));
+      let threw = false;
+      try { execFileSync(process.execPath, [path.join(__dirname, "fields.js"), "--dir", half], { stdio: "pipe" }); } catch (e) { threw = /fights\.jsonl\.gz/.test(String(e.stderr)); }
+      check(threw && !fs.existsSync(path.join(half, "fields.json")), "fields.js가 fights.jsonl.gz 없이도 fields.json을 썼다");
+    } finally { fs.rmSync(half, { recursive: true, force: true }); }
   });
 
   /* ---- 정답만으로 다시 둘 수 있는가 ---- */

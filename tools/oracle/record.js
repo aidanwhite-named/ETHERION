@@ -258,7 +258,20 @@ function fight(V, sides, ai, turn, seed) {
   return X;
 }
 const A2_RE = /(^|-)A2(-|$)/, G3_RE = /(^|-)G3(-|$)/;
-/* 기능 열쇠: 전투에 나온 카드(시작 전장 · 아이템 · 전투가 부른 토큰 · 끝 전장)의 gift 열쇠 · 아이템 능력 열쇠 · op 이름 · u:<유니크> · aura · pin · flag:<깃발> */
+/* R14: 규칙 코드가 evName 글에서 읽는 능력 — 기준 커밋에서 evName/evText를 정규식으로 읽는 규칙 자리는 이 둘뿐이다
+   (engine.js · game.js 규칙 절 · aihard.js · aideck.js · 옮길 데이터 함수. cards.js abilSlotsOf의 "evName" 칸은 이 능력 자체의 칸이다).
+     amp       [증폭 N]: engine.js 42 abilRaw — gift · 아이템 evName이 /^증폭/
+     lifeEquip 장착할 때 [생명 +N]: game.js 189 actEquip — 아이템 evName이 /^생명 \+/
+   그 밖의 evName이 나오면 열쇠를 정하지 못하므로 멈춘다(조용히 vanilla로 두지 않는다) */
+const EV_TAGS = { gift: [[/^증폭/, "amp"]], item: [[/^증폭/, "amp"], [/^생명 \+/, "lifeEquip"]] };
+function evTag(id, where, o) {
+  if (!o || !o.evName) { if (o && o.evText) throw new Error(`fightTags: ${id}의 ${where}에 evName 없는 evText — 규칙에 어떤 능력인지 정하지 않았다`); return null; }
+  const hit = EV_TAGS[where].find(([re]) => re.test(o.evName));
+  if (!hit) throw new Error(`fightTags: ${id}의 ${where}.evName "${o.evName}"이 어떤 규칙 능력인지 모른다(EV_TAGS에 더한다)`);
+  return hit[1];
+}
+/* 기능 열쇠: 전투에 나온 카드(시작 전장 · 아이템 · 전투가 부른 토큰 · 끝 전장)의 gift 열쇠 · 아이템 능력 열쇠 · evName 능력(amp · lifeEquip)
+   · op 이름 · u:<유니크> · aura · pin · flag:<깃발> */
 function fightTags(V, sides, X) {
   const CARDS = V.api.CARDS, ids = new Set(fieldIds(sides).concat(fieldIds(X.P)));
   for (const k in X.toks) ids.add(X.toks[k]);
@@ -269,6 +282,7 @@ function fightTags(V, sides, X) {
     for (const k in c.gift || {}) if (!GIFT_SKIP.has(k)) tags.add(k === "u" ? "u:" + c.gift.u : k);
     if (c.gift && (c.gift.aura || c.gift.auraG)) tags.add("aura");
     if (c.type === "item" && c.item) for (const k in c.item) if (!ITEM_SKIP.has(k)) tags.add(k);
+    for (const t of [evTag(id, "gift", c.gift), c.type === "item" ? evTag(id, "item", c.item) : null]) if (t) tags.add(t);
     for (const o of c.ops || []) tags.add(o.op);
     if (Object.keys(V.api.pinModesOf(c) || {}).length) tags.add("pin");
     if (c.type === "unit") {   // engine.js a2Holy · mrWet(id 꼴로 본다) · A1_DWARF(group)
@@ -476,4 +490,4 @@ if (require.main === module) {
   if (argv[0] === "--worker") worker(JSON.parse(argv[1]));
   else main(argv).then(() => process.exit(0), e => { console.error(e && e.stack || e); process.exit(1); });
 }
-module.exports = { replayMatch, replayFight, replayAideck, context, playMatch, fightTags, stream, COIN_SRC, stopMatchwork };
+module.exports = { replayMatch, replayFight, replayAideck, runCase, context, playMatch, fightTags, stream, COIN_SRC, stopMatchwork };

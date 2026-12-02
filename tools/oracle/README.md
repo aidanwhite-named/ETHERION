@@ -75,7 +75,15 @@ node tools/oracle/test.js record             # 시험 → "record: all ok" (smok
   - **더한 것: `Side.light`** — `group`이 `A2`(천족)인 편에만 있다(`mkPlayer`가 A2에만 `light: 0`을 주는 것과 같게). card 묶음은 0, mixed는 0~`A2_LIGHT_CAP`(37).
   - card 묶음: 활성 카드(계략 마법 `hand` 7장 제외)마다 4 — 변형 0~3 = 공격 · 방어 · 공격 · 방어(공격 마법은 늘 공격, 방어 마법은 늘 방어), 그 카드의 자리 0 · 0 · 1 · 2. 우리 편 = 그 카드 + vanilla 유닛 2기(카드 깃발이 vanilla 깃발이면 그 깃발 것), 아이템은 그것을 낄 수 있는 vanilla 유닛에 끼움. 상대 = 한 vanilla 깃발의 유닛 3기. 생명 30.
   - mixed: 편마다 깃발 하나 · 카드 1~5장(70% 그 깃발 · 공격 마법은 공격 편에만 · 방어 마법은 방어 편에만) · 유닛의 35%에 낄 수 있는 아이템 · 생명 5~40 · 결정 0~6 · 소각장 0~8 · 장전 0~2 · 보너스 0~1.
-  - **tags**(정렬): 전투에 나온 카드(시작 전장 · 아이템 · `X.toks` · 끝 전장)의 gift 열쇠(`evName` · `evText` 뺌, `u`는 `u:<이름>`) · 아이템 능력 열쇠(형식의 뺄 목록 그대로 — `evName` 등은 남는다) · op 이름 · `aura`(gift `aura`/`auraG`) · **더한 것: `pin`**(카드 표시 — `pinModesOf`가 비지 않음) · `flag:<깃발>`(아래). 하나도 없으면 `["vanilla"]`.
+  - **tags**(정렬): 전투에 나온 카드(시작 전장 · 아이템 · `X.toks` · 끝 전장)의 gift 열쇠(`evName` · `evText` 뺌, `u`는 `u:<이름>`) · 아이템 능력 열쇠(형식의 뺄 목록 그대로 — `evName` 등은 남는다) · op 이름 · `aura`(gift `aura`/`auraG`) · **더한 것: `pin`**(카드 표시 — `pinModesOf`가 비지 않음) · **evName 능력**(아래) · `flag:<깃발>`(아래). 하나도 없으면 `["vanilla"]`.
+  - **evName 능력**(R14): 규칙 코드가 `evName` 글을 정규식으로 읽어 정하는 능력도 열쇠로 둔다. 기준 커밋에서 그런 자리는 둘뿐이다(engine.js · game.js 규칙 절 · aihard.js · aideck.js · 옮길 데이터 함수를 찾아봄 — cards.js `abilSlotsOf`가 `evName`을 능력 칸으로 세는 것은 이 능력 자체의 칸).
+
+    | 열쇠 | 능력 | 규칙 자리 | 카드 |
+    |---|---|---|---|
+    | `amp` | [증폭 N] | engine.js 42 `abilRaw` — gift · 아이템의 `evName`이 `/^증폭/` | gift 12장(B3-05 · B3-13 · B3-29 · B3-34 · B3-36 · SP-B3 · PN-B3-U1은 이것뿐) · 아이템 IB3-1 · IB3-5 · SR-B3 |
+    | `lifeEquip` | 장착할 때 [생명 +N] | game.js 189 `actEquip` — 아이템의 `evName`이 `/^생명 \+/` | 아이템 IG3-2 · IG3-4 |
+
+    다른 `evName`(또는 `evName` 없는 `evText`)이 나오면 기록이 멈춘다 — 열쇠를 정하지 않은 채 `vanilla`로 두지 않는다.
 - **matches.jsonl.gz** — **더한 것: `verify: true`**(판 cfg — `reflipRand`가 판 시드로 정해지고, 어려움 AI가 `HARD.sims`번으로 고정된다).
   - 판 cfg = `{ mode: "ai", speed: 0, headless: true, seed, verify: true, replay: [], replayAll: [], p0, p1 }`. `replay`가 있으면 사람 쪽(`isAI: false`)의 멀리건 · 준비를 `replayMull` · `replayPrep`가 두므로 그 둘을 봇으로 바꿔 끼운다.
   - 묶음: botbot(봇 대 봇) · botnormal(봇 대 보통) · normal(보통 대 보통) · hard(봇 대 어려움). 봇 = `isAI: false, ai: null`.
@@ -90,7 +98,8 @@ node tools/oracle/test.js record             # 시험 → "record: all ok" (smok
   `views`와 `result`는 **진짜 `server/matchwork.js`를 띄워** log 앞부분(`after` = 들어간 마지막 수의 번호, 처음 -1, 멀리건 하나만 든 0은 뺌)마다 물어 얻은 것. `result`에는 matchwork처럼 `reason`이 있다. 살아 있는 판의 결과와 matchwork의 결과가 다르면 기록이 멈춘다.
 - **coverage.json** — `cards`(활성 카드 689장, 0 포함) · `ops`(SPELL_OPS 74개, 0 포함)는 **matches(덮개 채우기 포함)만** 센다. 카드는 진짜 전투가 시작될 때 전장에 있던 카드(아이템 포함) · 계략 마법은 `castHand`로 냈을 때, op는 진짜 전투의 마지막 기록에서 부른 수.
   **더한 것: `byset`**(`fights` · `matches` · `online` 따로) · **`unreachableOps`** — 활성 카드의 `ops`에 이름이 없어 어떤 판으로도 부를 수 없는 op: `echo conjure summon mirror avg mrTideNow`(mrTideNow는 은퇴한 SG3-08만 쓴다). 그래서 "op 74개가 모두 1 이상"은 될 수 없고, 덮개 채우기는 나머지 68개를 채운다.
-- **fields.json** — matches의 state · steps, fights의 sides · steps · after에 나온 종류별 열쇠와 값 종류(`fields.js` 머리 주석).
+- **fields.json** — matches의 state · steps, fights의 sides · steps · after에 나온 종류별 열쇠와 값 종류(`fields.js` 머리 주석). `fields.js`는 파일을 한 줄씩 스트림으로 읽고(큰 묶음 matches는 풀면 수 GB), matches · fights 중 하나라도 없으면 멈춘다.
+- `test.js record`는 smoke 크기 파일만 읽는다(파일 하나를 글 하나로 — 압축 8MB가 넘는 파일을 가리키면 멈춘다).
 
 ### 깃발 고유 규칙 (`flag:<깃발>`)
 
