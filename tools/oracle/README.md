@@ -11,7 +11,9 @@ node tools/oracle/export.js [--out <폴더>]   # 카드 데이터 내보내기 (
 node tools/oracle/test.js export             # 시험 → "export: all ok"
 ```
 
-`js/`의 데이터가 바뀌면 `export.js`를 다시 돌리고 `Data/`를 함께 커밋한다(시험이 `Data/`가 지금 JS와 같은지 본다).
+- 기준 커밋은 `load.js`의 `BASELINE`(`b7deed93`) 하나뿐이다. `export.js`는 작업 폴더의 `js/` · `index.html`이 기준 커밋과 다르면(`git diff --quiet b7deed93 -- js index.html`) 돌지 않는다.
+- 시험(`test.js export`)은 커밋한 `Data/`가 지금 JS로 내보낸 것과 같은지 본다.
+- **이 내보내기와 "지금 JS와 같은가" 검사는 Unity 이전 뒤 `Data/`를 처음 손으로 고치기 전까지만 뜻이 있다.** 그 뒤에는 `Data/`가 원본이고 JS는 옛 기록이다 — 다시 내보내면 손으로 고친 것을 지우므로 내보내기를 멈추고 이 검사를 끈다.
 
 ## 파일
 

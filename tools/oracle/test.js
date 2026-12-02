@@ -129,7 +129,9 @@ async function testExport() {
     const { loadRules, dataGlobals } = require("./load");
     const ctx = loadRules({ trackGlobals: true });
     const globals = [].concat(...dataGlobals(ctx).map(x => x.names));
-    const elsewhere = KEYWORDS.concat("RULES", "CARDS", "CARD_LIST", "STARTER_DECKS", "HARD_DECKS");
+    const elsewhere = KEYWORDS.concat("RULES", "CARDS", "CARD_LIST", "STARTER_DECKS", "HARD_DECKS", "GROUP_IDS");   // GROUP_IDS = manifest.groups
+    check(!chain.includes("GROUP_IDS"), "GROUP_IDS는 manifest.groups에 값이 쓰인다 — chainOnly에 있으면 안 됨");
+    same(require("./export").ELSEWHERE.slice().sort(), elsewhere.slice().sort(), "export.js ELSEWHERE");
     const fnTop = manifest.functions.filter(f => !f.includes("."));
     const places = n => [fnTop.includes(n), elsewhere.includes(n), n in manifest.skipped, n in t, chain.includes(n)].filter(Boolean).length;
     for (const n of globals) {
@@ -180,9 +182,18 @@ async function testExport() {
       same(listFiles(DATA).filter(f => f.endsWith(".json")), fa, "Data/ 파일 목록(내보내기와 견줌)");
       for (const f of fa) {
         const p = path.join(DATA, f);
-        check(fs.existsSync(p) && fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") === fs.readFileSync(path.join(a, f), "utf8"), `Data/${f}가 지금 내보낸 것과 다름 — node tools/oracle/export.js`);
+        check(fs.existsSync(p) && fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") === fs.readFileSync(path.join(a, f), "utf8"), `Data/${f}가 지금 내보낸 것과 다름 — node tools/oracle/export.js (이 검사와 내보내기는 Unity 이전 뒤 Data/를 처음 손으로 고치기 전까지만 뜻이 있다. 그 뒤에는 Data/가 원본이니 이 검사를 끈다)`);
       }
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+
+  await step("기준 커밋 검사", () => {
+    const { assertBaseline, BASELINE } = require("./load");
+    same(manifest && manifest.baseline, BASELINE, "manifest.baseline = load.js BASELINE");
+    assertBaseline(["js", "index.html"], "test");   // 지금 작업 폴더는 기준 JS 그대로여야 한다
+    let threw = null;
+    try { assertBaseline(["tools/oracle/load.js"], "test"); } catch (e) { threw = e.message; }   // 기준 커밋 뒤에 생긴 파일 → 다름
+    check(threw && threw.includes(BASELINE), `기준과 다른 경로에서 assertBaseline이 던지지 않음: ${threw}`);
   });
 
   await step("loadRules 파일 순서", () => {

@@ -17,6 +17,18 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const JS = path.join(ROOT, "js");
+/* 기준 커밋 — 이 값 하나만 쓴다(export.js manifest.baseline · 기준 검사). 정답지는 이 커밋의 JS다 */
+const BASELINE = "b7deed93";
+/* 작업 폴더의 paths가 기준 커밋과 같은지(git diff --quiet). 다르거나 git이 답하지 못하면 던진다 —
+   내보내기 · 정답 기록은 기준 JS로만 한다(js/ · server/를 고친 채 돌리면 정답지가 바뀐다) */
+function assertBaseline(paths, who) {
+  const { spawnSync } = require("child_process");
+  const r = spawnSync("git", ["diff", "--quiet", BASELINE, "--"].concat(paths), { cwd: ROOT, stdio: ["ignore", "ignore", "pipe"] });
+  if (r.status === 0) return;
+  const why = r.status === 1 ? `작업 폴더의 ${paths.join(" · ")}가 기준 커밋 ${BASELINE}과 다르다`
+    : `git diff ${BASELINE}를 확인하지 못했다(${r.error ? r.error.message : String(r.stderr || "").trim() || "끝 코드 " + r.status})`;
+  throw new Error(`${who}: ${why} — 기준 JS로만 돌린다. 고친 것을 되돌리거나(git diff ${BASELINE} -- ${paths.join(" ")}) 기준 커밋을 바꾸는 계획부터 세운다`);
+}
 const FIRST = "data.js", LAST = "grades.js";
 const SERVER_SKIPS = ["briefs.js", "wording.js", "lore.js", "grades.js"];   // harness.js가 읽지 않는 데이터 파일
 const SCREEN_MARK = "/* ---------- 화면 ----------";
@@ -119,4 +131,4 @@ function declPos(src, n) {
   return i < 0 ? Infinity : i;
 }
 
-module.exports = { loadRules, dataGlobals, scriptList, dataFiles, ROOT, JS, SCREEN_MARK };
+module.exports = { loadRules, dataGlobals, scriptList, dataFiles, ROOT, JS, SCREEN_MARK, BASELINE, assertBaseline };

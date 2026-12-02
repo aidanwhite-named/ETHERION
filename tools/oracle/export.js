@@ -18,21 +18,25 @@
      - 정규식(어디에 있든)은 { "$regex": source, "flags": flags }로 쓴다(지금 ON_EQUIP_KW · COIN_NOTE).
      - SPLIT: 함수와 데이터가 섞인 묶음 객체 — 함수 칸은 manifest.functions에 "이름.칸"으로, 나머지는 위 규칙대로 tables 또는 chainOnly에.
      - SKIP: 데이터가 아닌 전역(값을 쓰지 않고 manifest.skipped에 까닭을 적는다).
-   값이 undefined인 객체 속성은 JSON.stringify처럼 빠진다(설계 6.3 "깊은 복사는 JSON의 뜻 그대로") — 빠진 수를 화면에 적는다. */
+   값이 undefined인 객체 속성은 JSON.stringify처럼 빠진다(설계 6.3 "깊은 복사는 JSON의 뜻 그대로") — 빠진 수를 화면에 적는다.
+
+   기준 검사: 작업 폴더의 js/ · index.html이 기준 커밋(load.js BASELINE)과 다르면 돌지 않는다(git diff --quiet).
+   이 내보내기와 test.js export의 "Data/가 지금 JS와 같은가" 검사는 Unity 이전 뒤 Data/를 처음 손으로 고치기 전까지만 뜻이 있다 —
+   그 뒤에는 Data/가 원본이고 JS는 옛 기록이다(다시 내보내면 손으로 고친 것을 지운다). */
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-const { loadRules, dataGlobals, ROOT, JS, SCREEN_MARK } = require("./load");
+const { loadRules, dataGlobals, ROOT, JS, SCREEN_MARK, BASELINE, assertBaseline } = require("./load");
 const read = f => fs.readFileSync(path.join(JS, f), "utf8");
 
-const BASELINE = "b7deed93";
 const KEYWORDS = ["ITEM_KW", "ITEM_KW_SHORT", "SPELL_KW", "SPELL_BRIEF", "UNIQUE_ABIL", "RARE_AURA", "ABIL_WHEN", "ON_EQUIP_KW"];
-const ELSEWHERE = ["RULES", "CARDS", "CARD_LIST", "STARTER_DECKS", "HARD_DECKS"].concat(KEYWORDS);   // tables 말고 다른 파일에 쓰는 것
+const ELSEWHERE = ["RULES", "CARDS", "CARD_LIST", "STARTER_DECKS", "HARD_DECKS", "GROUP_IDS"].concat(KEYWORDS);   // tables 말고 다른 곳에 쓰는 것(GROUP_IDS = manifest.groups)
 const SPLIT = ["WORDING"];   // js/wording.js: { changed(바꾼 글 기록), units · hp · brief · backN · nounEnd(함수) }
 const SKIP = { ABIL_SLOT_CACHE: "WeakMap — js/cards.js abilSlotsOf의 메모(실행 중 상태, 데이터 아님)" };
 
 function main() {
+  assertBaseline(["js", "index.html"], "export.js");
   const args = process.argv.slice(2);
   const oi = args.indexOf("--out");
   const OUT = oi >= 0 && args[oi + 1] ? path.resolve(args[oi + 1]) : path.join(ROOT, "unity", "Packages", "com.etherion.core", "Data");
@@ -258,4 +262,4 @@ function plain(v, where, file, dropped, stack = []) {
 }
 
 if (require.main === module) main();
-module.exports = { portedSources, usedBy, stripComments };   // test.js가 같은 셈으로 tables · chainOnly를 검사한다
+module.exports = { portedSources, usedBy, stripComments, ELSEWHERE };   // test.js가 같은 셈으로 tables · chainOnly를 검사한다
