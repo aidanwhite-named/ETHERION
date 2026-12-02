@@ -372,13 +372,14 @@ tools/oracle/
   - `static void Engine.Step(CombatCtx X, Fx fx, int dur)` — 기록이 없어도(`rec == null`) `RareAuraSync`를 부른다.
   - `static Player[] Engine.CloneSide(...)`, `static double Engine.EvalScore(...)`, `static ... Engine.Simulate(...)` — 매개변수는 JS와 같은 순서.
   - 시험 도우미 `FightCase.Run(GameData D, string json) -> List<Step>`: 정답의 `sides`로 플레이어를 만들고 유닛마다 `ResetTurn` → `Ctx(seed)` → `RunCombatCore` (= `tools/goblin/test.js`의 `fight()`).
+- `UnitTurn`(Task 6)에 엔진이 쓰는 열쇠 `soul` · `bombAt` · `rootNow` · `sacTo`를 "없음"이 되는 필드로 더한다(`uPreSweep`이 죽은 유닛에 쓰고 세이렌 걸음이 그 상태를 기록할 수 있다 — 따로 두면 정답과 어긋난다). `a2Mar` · `bloodGone`은 기록되기 전에 유닛이 빠지고, `pierce`는 기준 커밋에서 쓰이지 않는다 — 이 셋은 옮길 때 같은 규칙으로 필드로 둔다. 시험: engine.js의 `.t.<열쇠> =` 쓰기를 모두 찾아 `UnitTurn` 필드와 견주는 가드(Task 7 `CombatCtx_HasEveryJsCtxField`와 같은 방식).
 - `ParityFeatures.Ported`에 더할 열쇠(시작 배정): `vanilla ranged throw every crit chain shred magic thorns shield ward lock pin amp evName evText ev`
   - `evName` · `evText` · `ev`는 아이템 열쇠가 그대로 태그에 들어간 것이다. 글(`evName` · `evText`)의 규칙 효과는 `amp` · `lifeEquip` 태그가 따로 맡고, `ev`는 engine.js · game.js 규칙 절 · aihard.js · aideck.js 어디서도 읽지 않는다(2026-12-03 확인). 옮긴 코드가 이 셋을 읽게 되면 이 줄을 고친다.
   - `pin`은 세 가지를 함께 뜻한다(기록기 README): 마법 op `pin`, 아이템 열쇠 `pin`, PN-* 카드의 스탯 표시. 이 Task에서 `pinModesOf` · `floorOf`까지 옮긴다.
   - `amp`는 `gift.evName`이 `/^증폭/`인 유닛([증폭 N], engine.js:42 · 51)이다 — `abilOf` · `amplify` · `AMP_KINDS` · `ampKind`를 이 Task에서 옮긴다.
   - 시작 배정은 짐작이다. 어떤 열쇠의 규칙 코드가 실제로는 다른 절에 있으면 그 열쇠를 그 절의 Task로 옮기고, 이 계획의 해당 Task 줄도 고친다.
 
-- [ ] **Step 1: 실패하는 시험 쓰기** — `Fights_Core_MatchGolden`: `ParityRun.Fights(fights, json => FightCase.Run(D, json))` 보고서에서 `failed`가 0이고 `passed >= 1`. 실패하면 처음 어긋난 `id` · `path`를 메시지로 낸다.
+- [ ] **Step 1: 실패하는 시험 쓰기** — `Fights_Core_MatchGolden`: `ParityRun.FightsWithAfter(fights, …)`(걸음 + 전투 뒤 플레이어를 함께 견줌, Task 7) 보고서에서 `failed`가 0이고 `passed >= 1`. Task 9~12의 `Fights_*` 시험도 모두 `FightsWithAfter`를 쓴다. 실패하면 처음 어긋난 `id` · `path`를 메시지로 낸다.
 - [ ] **Step 2: 돌려 실패 확인** → `Engine` 없음.
 - [ ] **Step 3: 옮기기** — JS 함수마다 같은 이름의 PascalCase 메서드로, 줄 순서를 지켜 옮긴다. 이상한 동작은 고치지 말고 `QUIRKS.md`에 적는다.
 - [ ] **Step 4: 돌려 통과 확인** — smoke로 먼저, 그다음 `ETHERION_GOLDEN`(큰 묶음)으로 `dotnet test --filter "FullyQualifiedName~Fights_Core"` → `failed 0`.
