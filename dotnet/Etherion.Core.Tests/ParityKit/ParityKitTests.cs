@@ -670,7 +670,11 @@ namespace Etherion.Core.Tests.ParityKit
 
         // ---------- ParityRun ----------
 
-        static IReadOnlyList<Step> Echo(string line) { return StepJson.ReadSteps(line); }
+        // run은 답(steps · after)을 뺀 줄을 받는다(R26) — 시험의 run은 id로 원래 줄을 찾아 답을 돌려준다
+        static readonly Lazy<Dictionary<string, string>> SmokeById = new Lazy<Dictionary<string, string>>(
+            () => GoldenReader.Fights(SmokeFights).ToDictionary(g => g.id, g => g.json, StringComparer.Ordinal));
+        static string Full(string question) { return SmokeById.Value[(string)Obj(TestJson.Parse(question))["id"]]; }
+        static IReadOnlyList<Step> Echo(string line) { return StepJson.ReadSteps(Full(line)); }
         static HashSet<string> AllTags() { return new HashSet<string>(GoldenReader.Fights(SmokeFights).SelectMany(g => g.tags)); }
 
         [Fact]
@@ -737,7 +741,7 @@ namespace Etherion.Core.Tests.ParityKit
         {
             var r = ParityRun.Fights(SmokeFights, line =>
             {
-                var s = StepJson.ReadSteps(line);
+                var s = StepJson.ReadSteps(Full(line));
                 if (s.Count > 3) s[3].snap.players[1].life += 1;
                 return s;
             }, AllTags());
@@ -747,7 +751,7 @@ namespace Etherion.Core.Tests.ParityKit
             Assert.All(r.failed, f => { Assert.Equal(3, f.d.step); Assert.Equal("steps[3].snap.players[1].life", f.d.path); });
             Assert.Contains("steps[3].snap.players[1].life", r.ToString());
             // 걸음이 모자라면
-            r = ParityRun.Fights(SmokeFights, line => StepJson.ReadSteps(line).Take(1).ToList(), AllTags());
+            r = ParityRun.Fights(SmokeFights, line => StepJson.ReadSteps(Full(line)).Take(1).ToList(), AllTags());
             Assert.All(r.failed, f => { Assert.Equal(1, f.d.step); Assert.Equal("<none>", f.d.actual); });
         }
 
@@ -755,15 +759,15 @@ namespace Etherion.Core.Tests.ParityKit
         public void ParityRun_ComparesAfterToo()
         {
             var tags = AllTags();
-            var r = ParityRun.FightsWithAfter(SmokeFights, line => new FightOut { steps = StepJson.ReadSteps(line), after = StepJson.ReadAfter(line) }, tags);
+            var r = ParityRun.FightsWithAfter(SmokeFights, line => new FightOut { steps = Echo(line), after = StepJson.ReadAfter(Full(line)) }, tags);
             Assert.True(r.failedCount == 0, r.ToString());
             Assert.Equal(100, r.passed);
             // 걸음이 같아도 전투 뒤 플레이어가 다르면 실패
             r = ParityRun.FightsWithAfter(SmokeFights, line =>
             {
-                var a = StepJson.ReadAfter(line);
+                var a = StepJson.ReadAfter(Full(line));
                 a[0].burn.Add("X");
-                return new FightOut { steps = StepJson.ReadSteps(line), after = a };
+                return new FightOut { steps = Echo(line), after = a };
             }, tags);
             Assert.Equal(100, r.failedCount);
             var f0 = r.failed[0];
@@ -773,10 +777,30 @@ namespace Etherion.Core.Tests.ParityKit
             // 걸음이 먼저 다르면 걸음을
             r = ParityRun.FightsWithAfter(SmokeFights, line =>
             {
-                var s = StepJson.ReadSteps(line); s[0].dur += 1;
-                return new FightOut { steps = s, after = StepJson.ReadAfter(line) };
+                var s = StepJson.ReadSteps(Full(line)); s[0].dur += 1;
+                return new FightOut { steps = s, after = StepJson.ReadAfter(Full(line)) };
             }, tags);
             Assert.All(r.failed, f => Assert.Equal("steps[0].dur", f.d.path));
+        }
+
+        [Fact]
+        public void ParityRun_HidesAnswersFromRun()
+        {
+            var seen = new List<string>();
+            ParityRun.FightsWithAfter(SmokeFights, line => { seen.Add(line); return null; }, AllTags());
+            ParityRun.Fights(SmokeFights, line => { seen.Add(line); return null; }, AllTags());
+            Assert.Equal(200, seen.Count);
+            foreach (var q in seen)
+            {
+                var o = Obj(TestJson.Parse(q));
+                Assert.False(o.ContainsKey("steps")); Assert.False(o.ContainsKey("after"));
+                // 물음 열쇠는 그대로(원래 줄의 차례 · 값)
+                var full = Obj(TestJson.Parse(Full(q)));
+                foreach (var k in new[] { "ai", "id", "seed", "set", "sides", "tags", "turn" })
+                    Assert.Equal(Canon.WriteValue(full[k]), Canon.WriteValue(o[k]));
+                Assert.Equal(full.Count - 2, o.Count);
+                Assert.Equal(q, Canon.WriteValue(o));
+            }
         }
 
         // ---------- 큰 묶음 전체(ETHERION_FULL=1) ----------

@@ -40,6 +40,7 @@ namespace Etherion.Core.Tests.ParityKit
     }
 
     // fights 정답 줄마다 C# run을 돌려 걸음을 견준다.
+    //   - run은 답 열쇠(steps · after — AnswerKeys)를 뺀 줄을 받는다. 답을 베껴서는 통과할 수 없다.
     //   - tags가 모두 옮긴 기능(ported)에 든 줄만 돈다. 아니면 skipped.
     //   - run이 던지거나 null을 돌려주면 그 줄의 실패(예외 형 · 글 · 맨 위 틀) — 전체를 멈추지 않는다.
     //   - 정답 줄 자체가 canon이 아니면(정답 묶음이 망가짐) 던진다.
@@ -52,7 +53,7 @@ namespace Etherion.Core.Tests.ParityKit
 
         public static Report Fights(string file, Func<string, IReadOnlyList<Step>> run, ISet<string> ported)
         {
-            return Go(file, ported, (line, want) =>
+            return Go(file, ported, (line, want, root) =>
             {
                 var got = run(line);
                 if (got == null) throw new InvalidOperationException("run returned null");
@@ -64,13 +65,12 @@ namespace Etherion.Core.Tests.ParityKit
         // 갈라진 자리의 step은 걸음 수(마지막 걸음 뒤), path는 after[i]….
         public static Report FightsWithAfter(string file, Func<string, FightOut> run, ISet<string> ported = null)
         {
-            return Go(file, ported ?? ParityFeatures.Ported, (line, want) =>
+            return Go(file, ported ?? ParityFeatures.Ported, (line, want, root) =>
             {
                 var got = run(line);
                 if (got == null || got.steps == null || got.after == null) throw new InvalidOperationException("run returned null (or null steps / after)");
                 var d = StepDiff.First(want, got.steps.Select(s => Canon.Write(s)).ToList());
                 if (d != null) return d;
-                var root = (OrderedMap<string, object>)TestJson.Parse(line);
                 return StepDiff.Inside(want.Count, "after", Canon.WriteValue(root["after"]), Canon.WriteValue(got.after.ToList()));
             });
         }
@@ -78,24 +78,51 @@ namespace Etherion.Core.Tests.ParityKit
         // 정답 줄의 걸음마다 canon 글. 줄 전체가 canon인지 먼저 본다(그래야 걸음의 canon = 기록된 원문 조각)
         public static List<string> ExpectedSteps(string line)
         {
-            var root = TestJson.Parse(line) as OrderedMap<string, object>;
-            if (root == null || !root.ContainsKey("steps")) throw new InvalidDataException("golden line has no steps");
-            if (!string.Equals(Canon.WriteValue(root), line, StringComparison.Ordinal)) throw new InvalidDataException("golden line is not canonical JSON");
+            return ExpectedSteps(ParseCanon(line));
+        }
+
+        static List<string> ExpectedSteps(OrderedMap<string, object> root)
+        {
+            if (!root.ContainsKey("steps")) throw new InvalidDataException("golden line has no steps");
             return ((List<object>)root["steps"]).Select(Canon.WriteValue).ToList();
         }
 
-        static Report Go(string file, ISet<string> ported, Func<string, List<string>, Divergence> compare)
+        static OrderedMap<string, object> ParseCanon(string line)
+        {
+            var root = TestJson.Parse(line) as OrderedMap<string, object>;
+            if (root == null) throw new InvalidDataException("golden line is not a JSON object");
+            if (!string.Equals(Canon.WriteValue(root), line, StringComparison.Ordinal)) throw new InvalidDataException("golden line is not canonical JSON");
+            return root;
+        }
+
+        // 답 열쇠 — run에게 주는 줄에서 뺀다(R26: run은 sides · seed · ai · turn 같은 물음만 본다)
+        public static readonly string[] AnswerKeys = { "steps", "after" };
+
+        // 정답 줄에서 답 열쇠를 뺀 canon 글(나머지 열쇠 차례 그대로)
+        public static string Question(string line)
+        {
+            return Question(ParseCanon(line));
+        }
+
+        static string Question(OrderedMap<string, object> root)
+        {
+            var q = new OrderedMap<string, object>();
+            foreach (var kv in root) if (Array.IndexOf(AnswerKeys, kv.Key) < 0) q[kv.Key] = kv.Value;
+            return Canon.WriteValue(q);
+        }
+
+        static Report Go(string file, ISet<string> ported, Func<string, List<string>, OrderedMap<string, object>, Divergence> compare)
         {
             var r = new Report { file = file, golden = GoldenReader.Dir + " (" + GoldenReader.Source + ")" };
             foreach (var g in GoldenReader.Fights(file))
             {
                 r.total++;
                 if (!ParityFeatures.Covers(g.tags, ported)) { r.skipped++; continue; }
-                List<string> want;
-                try { want = ExpectedSteps(g.json); }
+                List<string> want; OrderedMap<string, object> root; string question;
+                try { root = ParseCanon(g.json); want = ExpectedSteps(root); question = Question(root); }
                 catch (Exception e) { throw new InvalidDataException(g + ": " + e.Message, e); }
                 Divergence d;
-                try { d = compare(g.json, want); }
+                try { d = compare(question, want, root); }
                 catch (Exception e) { d = new Divergence { step = -1, path = "(run threw)", expected = "(no exception)", actual = Describe(e) }; }
                 if (d == null) { r.passed++; continue; }
                 r.failedCount++;
