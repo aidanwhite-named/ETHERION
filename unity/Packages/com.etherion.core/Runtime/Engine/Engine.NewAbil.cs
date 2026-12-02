@@ -7,7 +7,7 @@ namespace Etherion.Core.Combat
 {
     // engine.js 2164–2230 절의 일부(기준 커밋 b7deed93) — Task 11이 채운다.
     // Task 8: nwFirm · nwFirmVs · nwHpMark · nwRegenHold 전부, nwRegenTick(regenHold 지우기 — 정답 스냅숏에 보인다)은 [재생]이 없는 길,
-    //   nwPurify는 [정화] 유닛이 없는 길. 그 밖에 들어서면 던진다.
+    //   nwPurify는 [정화] 유닛이 없는 길. 그 밖에 들어서면 던진다. Task 9: nwFirmArrange 전부(SPELL_OPS.mirror).
     public static partial class Engine
     {
         // 2176 nwFirm(u)
@@ -18,6 +18,18 @@ namespace Etherion.Core.Combat
         {
             if (!(NwFirm(X.D, u) && !X.P[caster].field.Contains(u))) return false;
             Fl(X, u.uid, "굳건", "shield block"); return true;
+        }
+
+        // 2178–2184 nwFirmArrange(old, want): 새 배치 want를 쓰되 [굳건] 유닛은 old 칸 그대로 두고, 나머지 카드를 want 차례대로 빈 칸에 채운다
+        //   (Task 9가 옮김 — SPELL_OPS.mirror가 부른다)
+        public static List<CardInst> NwFirmArrange(GameData D, List<CardInst> old, List<CardInst> want)
+        {
+            if (!old.Exists(c => NwFirm(D, c))) return want;
+            var res = new List<CardInst>(); foreach (var c in old) res.Add(null);
+            var rest = want.FindAll(c => c != null && !(NwFirm(D, c) && old.Contains(c)));
+            for (int i = 0; i < old.Count; i++) if (NwFirm(D, old[i])) res[i] = old[i];
+            for (int i = 0; i < res.Count && rest.Count > 0; i++) if (res[i] == null) { res[i] = rest[0]; rest.RemoveAt(0); }
+            return res;
         }
 
         // 2185 nwHpMark(X): 살아 있는 유닛마다 남은 체력(Map — 넣은 차례, 같은 유닛이면 값만 바꿈)

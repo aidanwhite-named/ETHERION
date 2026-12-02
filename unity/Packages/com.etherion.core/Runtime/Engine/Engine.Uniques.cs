@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Etherion.Core.Data;
 using Etherion.Core.Js;
@@ -13,8 +12,6 @@ namespace Etherion.Core.Combat
     //   유니크 갈래(불씨 · 낙인 · 세이렌 · 전리품 · 영혼 · 늑대 · 시한 화약 · 새벽 · 뿌리 · 고철)에 들어서면 던진다.
     public static partial class Engine
     {
-        static Exception Todo(int line, string name, int task) { return new NotImplementedException("engine.js:" + line + " " + name + " — Task " + task); }
-
         // 1350 uK(u): u.t.keep = u.t.keep || {}
         public static Keep UK(CardInst u) { return u.t.keep ?? (u.t.keep = new Keep()); }
 

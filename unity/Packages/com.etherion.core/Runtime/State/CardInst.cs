@@ -7,7 +7,8 @@ using Newtonsoft.Json.Linq;
 namespace Etherion.Core.State
 {
     // 카드 인스턴스(game.js mkInst — 핸드 · 전장의 카드). mkInst는 { uid, id }만 만들고 나머지는 전장에 오르며 붙는다.
-    // 필드 = tools/oracle/golden/fields.json "inst" 열쇠 전부 + phantom(engine.js 1058 거울 환영, 정답 묶음에는 나오지 않음).
+    // 필드 = tools/oracle/golden/fields.json "inst" 열쇠 전부 + phantom(engine.js 1058 거울 환영) · echo(944 마법이 바로 발동시키는 작은 마법 —
+    // 전장에 오르지 않음) · conj(955 소환 영역에서 칸에 내려앉은 작은 마법 — 발동 뒤 바로 칸에서 빠짐). 이 셋은 정답 묶음에는 나오지 않는다.
     public sealed class CardInst : ICanon
     {
         public int uid;
@@ -20,6 +21,7 @@ namespace Etherion.Core.State
         public OrderedMap<string, int> hc;          // 핸드에서 걸린 저주 { fear: n, plague: n } — for…in 차례로 keep.curse에 옮긴다
         public JsNullable<int> from;                // 빼앗아 온 카드의 원래 주인 idx(돌려보낼 때 null)
         public bool? tokTemp, phantom;
+        public bool? echo, conj;
 
         public CardInst Clone()
         {
@@ -35,6 +37,7 @@ namespace Etherion.Core.State
         public void WriteCanon(CanonWriter w)
         {
             w.BeginObject();
+            w.Prop("conj", conj); w.Prop("echo", echo);
             w.Prop("from", from); w.Prop("hc", hc); w.Prop("id", id); w.Prop("item", item); w.Prop("mod", mod);
             w.Prop("modBy", modBy); w.Prop("phantom", phantom); w.Prop("summoned", summoned); w.Prop("t", t); w.Prop("tokTemp", tokTemp);
             w.Prop("uid", uid);
@@ -49,6 +52,8 @@ namespace Etherion.Core.State
                 var k = p.Name; var v = p.Value; var x = at.Key(k);
                 switch (k)
                 {
+                    case "conj": r.conj = R.Bool(v, x); break;
+                    case "echo": r.echo = R.Bool(v, x); break;
                     case "from": r.from = SR.Opt(v, x, R.Int); break;
                     case "hc": r.hc = R.Map(v, x, R.Int); break;
                     case "id": r.id = R.Str(v, x); break;

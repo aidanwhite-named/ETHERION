@@ -8,6 +8,15 @@ namespace Etherion.Core.Tests.ParityKit
     // fights 한 줄은 tags가 모두 여기 들어 있을 때만 돈다(ParityRun) — 하나라도 없으면 건너뜀으로 센다.
     public static class ParityFeatures
     {
+        // Task 9 마법 등록부(engine.js 864–1343)가 옮긴 op 열쇠 — Fights_SpellOps는 이 가운데 하나라도 든 전투만 돈다.
+        //   chain · pin은 Task 8에서 이미 Ported(op pin 본체는 Task 9가 옮겼다).
+        //   같은 절의 paidSteal · confuse · phantom · tithe · paidHit · rebirth(심연)는 Task 11, d0Swap(발톱 · 뿔)은 Task 12.
+        public static readonly HashSet<string> SpellOps = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "multi", "echo", "conjure", "summon", "swapPos", "guard", "perAlly", "steal", "mirror", "blast", "sumDef", "rally", "hp2a", "duel",
+            "dsumA", "rot", "swapSt", "selfHit", "xchg", "matchA", "move", "drain", "levelA", "avg", "mimic", "fate", "negate",
+        };
+
         public static readonly HashSet<string> Ported = new HashSet<string>(StringComparer.Ordinal)
         {
             // Task 8 바탕(engine.js 1–863)
@@ -15,11 +24,17 @@ namespace Etherion.Core.Tests.ParityKit
             "evName", "evText", "ev",
             // Task 8이 더함: 코드가 모두 1–863 안에 있는 열쇠(castSpellCore 효과 switch · attackOne [방패 반격] · 아이템 to · abOrder · gift [수호]).
             //   d2a는 addStat(899)를 부른다 — Engine.SpellOps.cs에 전부 옮겼다.
-            //   mod · dmg · destroy · grant는 아직 못 더한다: 그 열쇠의 전투에 열쇠 없는 뒤 절 코드가 섞인다
-            //   (마법 cost.life → [제물] abOfferOpen 1751 · op "pin"이 표시 열쇠 "pin"과 같은 이름 → SPELL_OPS.pin 1190 ·
-            //    grant가 걸어 주는 heal · regen · farmor → mrHeal · nwRegenTick · gbArmor). task-8-report 참고.
+            //   dmg · destroy · grant는 아직 못 더한다: 그 열쇠의 전투에 열쇠 없는 뒤 절 코드가 섞인다
+            //   (마법 cost.life → [제물] abOfferOpen 1751 · grant가 걸어 주는 heal · regen · farmor → mrHeal · nwRegenTick · gbArmor). task-8-report 참고.
             "strip", "atk0", "clean", "swap", "rest", "def0", "rage", "d2a", "endure", "taunt", "to", "abOrder", "bash",
+            // Task 9가 더함(R27): op "pin"(표시 열쇠 "pin"과 같은 이름 — SPELL_OPS.pin 1190)을 옮긴 뒤 mod 전투가 큰 묶음에서 모두 같다. task-9-report 참고.
+            "mod",
         };
+
+        static ParityFeatures()
+        {
+            Ported.UnionWith(SpellOps);   // Task 9
+        }
 
         public static bool Covers(IEnumerable<string> tags, ISet<string> ported)
         {

@@ -22,7 +22,6 @@ namespace Etherion.Core.Combat
         // 2063–2084 gbBurnUnits(X, p, units, due, extra): 고른 화상을 터뜨린다 — 터질 것이 없으면 false(due · extra는 gbBurnTick의 꼴만)
         public static bool GbBurnUnits(CombatCtx X, Player p, List<CardInst> units)
         {
-            QueueOf(X.D, p);
             int jobs = 0;
             foreach (var u in units)
             {

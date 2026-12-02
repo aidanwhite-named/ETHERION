@@ -50,11 +50,11 @@ namespace Etherion.Core.Tests.Parity
 
         static string SmokeFights { get { return Path.Combine(RepoPaths.Root, "tools", "oracle", "golden", "smoke", "fights.jsonl.gz"); } }
 
-        Report RunAll(string file)
+        Report RunAll(string file, Func<IReadOnlyList<string>, bool> pick = null)
         {
             var D = TestData.Load();
             var sw = Stopwatch.StartNew();
-            var r = ParityRun.FightsWithAfter(file, line => FightCase.RunWithAfter(D, line));
+            var r = ParityRun.FightsWithAfter(file, line => FightCase.RunWithAfter(D, line), null, pick);
             sw.Stop();
             _out.WriteLine(r + "\nruntime " + sw.Elapsed.TotalSeconds.ToString("0.0") + " s");
             return r;
@@ -71,6 +71,15 @@ namespace Etherion.Core.Tests.Parity
         public void Fights_Core_MatchGolden()
         {
             var r = RunAll(GoldenReader.PathOf("fights.jsonl.gz"));
+            Assert.True(r.failedCount == 0, Why(r));
+            Assert.True(r.passed >= 1, Why(r));
+        }
+
+        // Task 9 마법 등록부 · 소환(engine.js 864–1343): tags가 모두 Ported이고 이 Task의 op 열쇠(ParityFeatures.SpellOps)가 하나라도 든 전투
+        [Fact]
+        public void Fights_SpellOps_MatchGolden()
+        {
+            var r = RunAll(GoldenReader.PathOf("fights.jsonl.gz"), tags => tags.Any(ParityFeatures.SpellOps.Contains));
             Assert.True(r.failedCount == 0, Why(r));
             Assert.True(r.passed >= 1, Why(r));
         }

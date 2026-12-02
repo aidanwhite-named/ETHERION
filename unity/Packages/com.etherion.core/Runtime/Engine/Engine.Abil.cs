@@ -107,7 +107,7 @@ namespace Etherion.Core.Combat
             };
             Func<string, double> num = k => JsV.NumOr0(im[k]) + JsV.NumOr0(g(k));
             Func<string, bool> any = k => JsV.Truthy(im[k]) || JsV.Truthy(g(k));
-            Func<object, object, double> amp = (evName, _) =>
+            Func<object, double> amp = evName =>
             {
                 var s = evName as string;
                 if (!JsV.Truthy(evName) || s == null || !s.StartsWith("증폭", StringComparison.Ordinal)) return 0;
@@ -130,7 +130,7 @@ namespace Etherion.Core.Combat
             // au.snipe: 오라 eff에 snipe 열쇠가 없어(RARE_AURA · Aura) 늘 0
             double snipe = (JsV.Truthy(im["every"]) ? JsV.NumOr0(im["throw"]) : 0) + (JsV.Truthy(g("every")) ? JsV.NumOr0(g("throw")) : 0) + 0;
             JsNumBool gxAmp;
-            double ampSum = amp(im["evName"], null) + amp(g("evName"), null) + (au != null && au.amp.HasValue ? au.amp.Value : 0)
+            double ampSum = amp(im["evName"]) + amp(g("evName")) + (au != null && au.amp.HasValue ? au.amp.Value : 0)
                 + (gx != null ? (gx.TryGetValue("amp", out gxAmp) ? JsV.NumOr0(JsV.Box(gxAmp)) : 0) : 0);
             r.snipe = JsV.Int(snipe, "abilRaw.snipe");
             r.amp = JsV.Int(ampSum, "abilRaw.amp");

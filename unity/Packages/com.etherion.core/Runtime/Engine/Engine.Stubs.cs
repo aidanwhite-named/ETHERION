@@ -13,7 +13,9 @@ namespace Etherion.Core.Combat
     public static partial class Engine
     {
         // ---------------- Task 9 (864–1343) ----------------
-        // (addStat 899는 castSpellCore d2a가 부르므로 Engine.SpellOps.cs에 전부 옮겼다)
+        // 임시 본체 없음 — 절 전부가 Engine.SpellOps.cs · Engine.Summon.cs에 있다
+        // (그 절의 Task 11 · 12 몫 op — paidSteal · confuse · phantom · tithe · paidHit · rebirth · d0Swap — 는 SPELL_OPS 표의 TodoOp가 던진다)
+        // Task 9가 앞당겨 옮김: spDrain(2496 → Engine.SpecialItems.cs, 열쇠 "drain"이 op drain과 [뿌리 흡수]를 함께 뜻함) · a1MindEnd(2907 → Engine.V395.cs, op steal)
 
         // ---------------- Task 10 유니크 (1344–1663) ----------------
 
@@ -229,13 +231,6 @@ namespace Etherion.Core.Combat
             throw Todo(2491, "spRiposte [되받기]", 12);
         }
 
-        // 2496–2502 spDrain(X, atk, def): [뿌리 흡수]
-        public static void SpDrain(CombatCtx X, CardInst atk, CardInst def)
-        {
-            if (!AbilOf(X.D, def).drain || !atk.t.alive) return;
-            throw Todo(2497, "spDrain [뿌리 흡수]", 12);
-        }
-
         // 2509–2524 spOnKill(X, o, killer, v): [심판] · [포식]
         public static void SpOnKill(CombatCtx X, Player o, CardInst killer, CardInst v)
         {
@@ -323,14 +318,6 @@ namespace Etherion.Core.Combat
                 if (IsUnit(D, u) && u.t != null && u.t.alive && u.t.keep != null && u.t.keep.curse.HasValue && u.t.keep.curse.Value != null)
                     throw Todo(2901, "a1CurseSum [저주]", 12);
             return 0;
-        }
-
-        // 2907–2925 a1MindEnd(X): 정신 지배로 데려온 유닛을 돌려보낸다
-        public static void A1MindEnd(CombatCtx X)
-        {
-            foreach (var p in X.P)
-                foreach (var u in p.field)
-                    if (IsUnit(X.D, u) && u.t != null && u.t.alive && u.t.mind.HasValue && u.t.mind.Value.Truthy) throw Todo(2910, "a1MindEnd [정신 지배]", 12);
         }
 
         // 2978–2982 kzConduct(X, src, tgt): [전도]

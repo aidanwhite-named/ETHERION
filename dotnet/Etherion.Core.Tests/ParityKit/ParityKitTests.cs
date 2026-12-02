@@ -825,6 +825,24 @@ namespace Etherion.Core.Tests.ParityKit
             Assert.All(r.failed, f => Assert.Equal("steps[0].dur", f.d.path));
         }
 
+        // pick: ported 줄 가운데 고른 줄만 돌고, 나머지는 skipped
+        [Fact]
+        public void ParityRun_PickNarrowsLines()
+        {
+            var tags = AllTags();
+            Func<string, FightOut> echo = line => new FightOut { steps = Echo(line), after = StepJson.ReadAfter(Full(line)) };
+            int ran = 0;
+            var r = ParityRun.FightsWithAfter(SmokeFights, line => { ran++; return echo(line); }, tags, t => t.Contains("vanilla"));
+            int vanilla = GoldenReader.Fights(SmokeFights).Count(g => g.tags.Contains("vanilla"));
+            Assert.True(vanilla > 0 && vanilla < 100);
+            Assert.Equal(vanilla, ran); Assert.Equal(vanilla, r.passed); Assert.Equal(100 - vanilla, r.skipped); Assert.Equal(100, r.total);
+            // ported가 먼저: 고른 줄이라도 ported에 없는 열쇠가 있으면 건너뛴다
+            r = ParityRun.FightsWithAfter(SmokeFights, echo, new HashSet<string>(), t => true);
+            Assert.Equal(100, r.skipped); Assert.Equal(0, r.passed);
+            // pick 없음 = 모두
+            Assert.Equal(100, ParityRun.FightsWithAfter(SmokeFights, echo, tags).passed);
+        }
+
         [Fact]
         public void ParityRun_HidesAnswersFromRun()
         {

@@ -117,12 +117,13 @@ namespace Etherion.Core.Data
     }
 
     // 마법 op 하나. op마다 쓰는 열쇠가 달라 모든 열쇠의 합집합이다(어느 열쇠가 있었는지는 KeyOrder / Has).
+    // id · tok · stay · free · v는 지금 데이터에는 없고 엔진만 읽는 열쇠다(echo · conjure의 id, summon의 tok · stay · free, pin의 v — engine.js 941–1204).
     public sealed class OpDef : JsObj
     {
         public string op;
-        public int a, @base, bonus, d, dir, div, h, k, lv, more, mul, n, need, per, plus, skip, splash, step, ward;
-        public string by, cs, @from, @into, kind, m, pool, side, tag, to, which, y;
-        public bool asc, front, gt, half, ifNeg, ifPrev, phys, taunt, zero;
+        public int a, @base, bonus, d, dir, div, h, k, lv, more, mul, n, need, per, plus, skip, splash, step, v, ward;
+        public string by, cs, @from, id, @into, kind, m, pool, side, tag, to, tok, which, y;
+        public bool asc, free, front, gt, half, ifNeg, ifPrev, phys, stay, taunt, zero;
         public List<int> coin, xs;
         public OpAbDef ab;
         public AreaDef area, mine;
@@ -149,11 +150,13 @@ namespace Etherion.Core.Data
                     case "d": r.d = R.Int(v, a); break;
                     case "dir": r.dir = R.Int(v, a); break;
                     case "div": r.div = R.Int(v, a); break;
+                    case "free": r.free = R.Bool(v, a); break;
                     case "from": r.@from = R.Str(v, a); break;
                     case "front": r.front = R.Bool(v, a); break;
                     case "gt": r.gt = R.Bool(v, a); break;
                     case "h": r.h = R.Int(v, a); break;
                     case "half": r.half = R.Bool(v, a); break;
+                    case "id": r.id = R.Str(v, a); break;
                     case "ifNeg": r.ifNeg = R.Bool(v, a); break;
                     case "ifPrev": r.ifPrev = R.Bool(v, a); break;
                     case "into": r.@into = R.Str(v, a); break;
@@ -175,10 +178,13 @@ namespace Etherion.Core.Data
                     case "skip": r.skip = R.Int(v, a); break;
                     case "splash": r.splash = R.Int(v, a); break;
                     case "st": r.st = JsStrOrList.Read(v, a); break;
+                    case "stay": r.stay = R.Bool(v, a); break;
                     case "step": r.step = R.Int(v, a); break;
                     case "tag": r.tag = R.Str(v, a); break;
                     case "taunt": r.taunt = R.Bool(v, a); break;
                     case "to": r.to = R.Str(v, a); break;
+                    case "tok": r.tok = R.Str(v, a); break;
+                    case "v": r.v = R.Int(v, a); break;
                     case "ward": r.ward = R.Int(v, a); break;
                     case "which": r.which = R.Str(v, a); break;
                     case "x": r.x = JsNumStr.Read(v, a); break;

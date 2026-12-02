@@ -53,7 +53,7 @@ namespace Etherion.Core.Tests.ParityKit
 
         public static Report Fights(string file, Func<string, IReadOnlyList<Step>> run, ISet<string> ported)
         {
-            return Go(file, ported, (line, want, root) =>
+            return Go(file, ported, null, (line, want, root) =>
             {
                 var got = run(line);
                 if (got == null) throw new InvalidOperationException("run returned null");
@@ -63,9 +63,10 @@ namespace Etherion.Core.Tests.ParityKit
 
         // 걸음이 모두 같으면 전투 뒤 플레이어(줄의 after — 핸드 · 덱으로 돌아갈 카드 · 아이템까지)도 견준다.
         // 갈라진 자리의 step은 걸음 수(마지막 걸음 뒤), path는 after[i]….
-        public static Report FightsWithAfter(string file, Func<string, FightOut> run, ISet<string> ported = null)
+        // pick: tags가 모두 ported인 줄 가운데 이것이 참인 줄만 돈다(나머지는 skipped) — Task마다 제 열쇠의 전투만 보는 시험
+        public static Report FightsWithAfter(string file, Func<string, FightOut> run, ISet<string> ported = null, Func<IReadOnlyList<string>, bool> pick = null)
         {
-            return Go(file, ported ?? ParityFeatures.Ported, (line, want, root) =>
+            return Go(file, ported ?? ParityFeatures.Ported, pick, (line, want, root) =>
             {
                 var got = run(line);
                 if (got == null || got.steps == null || got.after == null) throw new InvalidOperationException("run returned null (or null steps / after)");
@@ -111,13 +112,13 @@ namespace Etherion.Core.Tests.ParityKit
             return Canon.WriteValue(q);
         }
 
-        static Report Go(string file, ISet<string> ported, Func<string, List<string>, OrderedMap<string, object>, Divergence> compare)
+        static Report Go(string file, ISet<string> ported, Func<IReadOnlyList<string>, bool> pick, Func<string, List<string>, OrderedMap<string, object>, Divergence> compare)
         {
             var r = new Report { file = file, golden = GoldenReader.Dir + " (" + GoldenReader.Source + ")" };
             foreach (var g in GoldenReader.Fights(file))
             {
                 r.total++;
-                if (!ParityFeatures.Covers(g.tags, ported)) { r.skipped++; continue; }
+                if (!ParityFeatures.Covers(g.tags, ported) || (pick != null && !pick(g.tags))) { r.skipped++; continue; }
                 List<string> want; OrderedMap<string, object> root; string question;
                 try { root = ParseCanon(g.json); want = ExpectedSteps(root); question = Question(root); }
                 catch (Exception e) { throw new InvalidDataException(g + ": " + e.Message, e); }
