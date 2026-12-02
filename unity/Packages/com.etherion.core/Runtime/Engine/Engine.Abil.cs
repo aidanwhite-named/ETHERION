@@ -329,6 +329,12 @@ namespace Etherion.Core.Combat
             return null;
         }
 
+        static void SetFloorAt(Floor f, string k, FloorStat v)
+        {
+            switch (k) { case "a": f.a = v; return; case "d": f.d = v; return; case "h": f.h = v; return; }
+            throw new ArgumentException("floor stat " + k);
+        }
+
         public static int St(Stats s, string k)
         {
             switch (k) { case "a": return s.a; case "d": return s.d; case "h": return s.h; }

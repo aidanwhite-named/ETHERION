@@ -60,26 +60,26 @@ namespace Etherion.Core.Combat
         static AreaDef Area(string t) { var a = new AreaDef { t = t }; a.Seen("t"); return a; }
         static AreaDef Area(string t, int n) { var a = new AreaDef { t = t, n = n }; a.Seen("t"); a.Seen("n"); return a; }
 
-        // 수로 쓰는 op.x — 없으면 NaN(JS undefined가 셈에 들어간 값). 글이면 JS가 글로 셈하므로 던진다
-        static double OpXNum(OpDef op, string name)
+        // 수로 쓰는 op.x — 없으면 NaN(JS undefined가 셈에 들어간 값). 글이면 JS가 글로 셈하므로 던진다(line: op.x를 읽는 JS 줄)
+        static double OpXNum(OpDef op, int line, string name)
         {
             if (!op.Has("x")) return double.NaN;
-            if (op.x.IsString) throw new NotImplementedException("engine.js SPELL_OPS." + name + " — string op.x");
+            if (op.x.IsString) throw new NotImplementedException("engine.js:" + line + " SPELL_OPS." + name + " — string op.x");
             return op.x.Number;
         }
 
         // 스탯 열쇠로 쓰는 op.x("a" · "d" · "h")
-        static string OpXKey(OpDef op, string name)
+        static string OpXKey(OpDef op, int line, string name)
         {
-            if (!op.Has("x") || !op.x.IsString) throw new NotImplementedException("engine.js SPELL_OPS." + name + " — op.x is not a stat key");
+            if (!op.Has("x") || !op.x.IsString) throw new NotImplementedException("engine.js:" + line + " SPELL_OPS." + name + " — op.x is not a stat key");
             return op.x.Str;
         }
 
         // 스탯 열쇠 하나로 쓰는 op.st || d(글 하나만 — 목록이면 JS가 목록을 열쇠 글로 바꾸므로 던진다)
-        static string StKey(OpDef op, string d, string name)
+        static string StKey(OpDef op, string d, int line, string name)
         {
             if (op.st == null) return d;
-            if (op.st.IsList) throw new NotImplementedException("engine.js SPELL_OPS." + name + " — op.st is a list");
+            if (op.st.IsList) throw new NotImplementedException("engine.js:" + line + " SPELL_OPS." + name + " — op.st is a list");
             return Or(op.st.Str, d);
         }
 
@@ -167,7 +167,7 @@ namespace Etherion.Core.Combat
             {
                 var L = SideUnits(X, caster, Or(op.side, "foe")); if (L.Count == 0) break;
                 var u = L[JsMath.FloorInt(X.RNG() * L.Count)];
-                int r = SpellDmg(X, u, JsV.Int(OpXNum(op, "multi"), "SPELL_OPS.multi op.x"), amp, op.phys);
+                int r = SpellDmg(X, u, JsV.Int(OpXNum(op, 930, "multi"), "SPELL_OPS.multi op.x"), amp, op.phys);
                 if (r > 0) Hurt(X, u, r, op.phys ? "물리" : ""); else Fl(X, u.uid, "막음", "miss");
                 Step(X, new Fx(), 260);
             }
@@ -343,7 +343,7 @@ namespace Etherion.Core.Combat
             var D = X.D;
             int amp = AmpKind(C(D, it)) ? Amplify(D, X.P[caster]) : 0;
             var u = First(QueueOf(D, X.P[1 - caster])); if (u == null) return;
-            Hurt(X, u, SpellDmg(X, u, JsV.Int(OpXNum(op, "blast"), "SPELL_OPS.blast op.x"), amp, false), null);
+            Hurt(X, u, SpellDmg(X, u, JsV.Int(OpXNum(op, 1107, "blast"), "SPELL_OPS.blast op.x"), amp, false), null);
             if (u.t.alive) return;
             Step(X, new Fx(), 260);
             Lg(X, "↳ 유폭 — 상대 유닛 전체에게 피해 " + op.splash + (amp != 0 ? " +증폭 " + amp : ""), "spell");
@@ -428,7 +428,7 @@ namespace Etherion.Core.Combat
         // 1173–1180 swapSt { x: "a", y: "h", gt }: 두 스탯 맞바꾸기(gt: x가 y보다 클 때만)
         static void SwapSt(CombatCtx X, int caster, CardInst it, int k, OpDef op)
         {
-            string sx = OpXKey(op, "swapSt"), sy = op.y;
+            string sx = OpXKey(op, 1175, "swapSt"), sy = op.y;
             foreach (var u in PickTargets(X, caster, Or(op.side, "foe"), op.area ?? Area("front", 1), k))
             {
                 if (op.gt && !(StatNow(u, sx) > StatNow(u, sy))) continue;
@@ -446,7 +446,8 @@ namespace Etherion.Core.Combat
             var D = X.D;
             foreach (var u in PickTargets(X, caster, Or(op.side, "ally"), op.area ?? Area("front", 1), k))
             {
-                var sts = op.st == null ? new List<string> { "a" } : op.st.IsList ? new List<string>(op.st.Items) : new List<string> { op.st.Str };
+                // [].concat(op.st || ["a"]) — 빈 글도 ["a"](StKey와 같이), 빈 목록은 참이라 그대로
+                var sts = op.st == null || (!op.st.IsList && string.IsNullOrEmpty(op.st.Str)) ? new List<string> { "a" } : op.st.IsList ? new List<string>(op.st.Items) : new List<string> { op.st.Str };
                 var f0 = u.t.floor;
                 u.t.floor = f0 == null ? new Floor() : new Floor { a = f0.a, d = f0.d, h = f0.h };   // Object.assign({}, u.t.floor) — 얕은 복사
                 foreach (var s in sts)
@@ -467,12 +468,6 @@ namespace Etherion.Core.Combat
             }
         }
 
-        static void SetFloorAt(Floor f, string k, FloorStat v)
-        {
-            switch (k) { case "a": f.a = v; return; case "d": f.d = v; return; case "h": f.h = v; return; }
-            throw new ArgumentException("floor stat " + k);
-        }
-
         // 1206–1212 selfHit { phys }: 역화 — 대상이 자기 공격만큼 자기에게 피해
         static void SelfHit(CombatCtx X, int caster, CardInst it, int k, OpDef op)
         {
@@ -490,7 +485,7 @@ namespace Etherion.Core.Combat
             var D = X.D;
             var me = op.mine != null ? First(PickTargets(X, caster, "ally", op.mine, k)) : First(LiveUnits(D, X.P[caster]));
             var foe = First(PickTargets(X, caster, "foe", op.area ?? Area("front", 1), k));
-            string s = StKey(op, "a", "xchg");
+            string s = StKey(op, "a", 1215, "xchg");
             if (me == null || foe == null) { Lg(X, "맞바꿀 유닛이 없다", "sys"); return; }
             int vm = StatNow(me, s), vf = StatNow(foe, s);
             Lg(X, C(D, me).name + "의 " + D.T.STAT_KO[s] + " " + vm + " ↔ " + C(D, foe).name + "의 " + D.T.STAT_KO[s] + " " + vf, "spell");
@@ -526,7 +521,7 @@ namespace Etherion.Core.Combat
             int got = 0;
             foreach (var u in PickTargets(X, caster, "foe", op.area ?? Area("front", 1), k))
             {
-                double cut = Math.Min(OpXNum(op, "drain"), Math.Max(0, u.t.a));
+                double cut = Math.Min(OpXNum(op, 1241, "drain"), Math.Max(0, u.t.a));
                 if (cut > 0) got += -AddStat(X, u, "a", -JsV.Int(cut, "SPELL_OPS.drain cut"));
             }
             if (me != null && got > 0) { Step(X, new Fx(), 240); AddStat(X, me, "a", got); }

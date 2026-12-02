@@ -146,9 +146,9 @@ namespace Etherion.Core.Tests.Basics
         [Fact] public void OpArgs_MixedTypes()
         {
             var d = TestData.Load();
-            Assert.True(d.CARDS["PS-G3-1"].ops.Any(o => o.x.IsString && o.x.Str == "a"));
-            Assert.True(d.CARDS["PS-B1-2"].ops.Any(o => o.st != null && o.st.IsList));
-            Assert.True(d.CARDS["PS-B3-2"].ops.Any(o => o.st != null && !o.st.IsList));
+            Assert.Contains(d.CARDS["PS-G3-1"].ops, o => o.x.IsString && o.x.Str == "a");
+            Assert.Contains(d.CARDS["PS-B1-2"].ops, o => o.st != null && o.st.IsList);
+            Assert.Contains(d.CARDS["PS-B3-2"].ops, o => o.st != null && !o.st.IsList);
         }
 
         [Fact] public void Regex_LoadedAsDefNotRegex()
