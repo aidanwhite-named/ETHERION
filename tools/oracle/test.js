@@ -68,6 +68,7 @@ async function testExport() {
     same(manifest.activeCount, 689, "manifest.activeCount");
     same(manifest.totalCount, 924, "manifest.totalCount");
     same(manifest.groups, GROUP_IDS, "manifest.groups");
+    same(Object.keys(manifest), ["baseline", "activeCount", "totalCount", "groups", "functions", "skipped", "chainOnly"], "manifest 열쇠");
     check(Array.isArray(manifest.functions), "manifest.functions가 배열이 아님");
     for (const f of ["itemAbilities", "unitAbilSlots", "pinModesOf", "gradeOf", "deckScore"])
       check(manifest.functions.includes(f), `manifest.functions에 ${f} 없음`);
@@ -114,12 +115,49 @@ async function testExport() {
 
   await step("keywords.json", () => same(Object.keys(readJson(DATA, "keywords.json")), KEYWORDS, "keywords.json 열쇠"));
 
-  await step("tables.json", () => {
-    const t = readJson(DATA, "tables.json");
-    for (const k of ["GROUPS", "GROUP_IDS", "FACTIONS", "ABYSS", "ELF_BOW_UNITS", "RETIRED_CARDS"]) check(k in t, `tables.json에 ${k} 없음`);
-    same(t.GROUP_IDS, GROUP_IDS, "tables.GROUP_IDS");
-    for (const k of KEYWORDS.concat("RULES", "CARDS", "CARD_LIST", "STARTER_DECKS", "HARD_DECKS")) check(!(k in t), `tables.json에 다른 파일의 ${k}가 또 있음`);
-    for (const f of manifest ? manifest.functions : []) check(!(f in t), `tables.json에 함수 ${f}`);
+  await step("tables.json · chainOnly", () => {
+    const t = readJson(DATA, "tables.json"), keys = Object.keys(t);
+    for (const k of ["GROUPS", "FACTIONS", "ABYSS", "ELF_BOW_UNITS", "RETIRED_CARDS"]) check(k in t, `tables.json에 ${k} 없음`);
+    const chain = manifest.chainOnly;
+    check(Array.isArray(chain) && chain.every(x => typeof x === "string"), "manifest.chainOnly가 이름 배열이 아님");
+    same(chain, chain.slice().sort(), "manifest.chainOnly 정렬");
+    for (const k of ["SIM_UNITS", "SIM_SPELLS", "SIM_ITEMS", "SIM_TOKENS"]) {
+      check(!(k in t), `tables.json에 덮어쓰기 사슬 재료 ${k}`);
+      check(chain.includes(k), `manifest.chainOnly에 ${k} 없음`);
+    }
+    /* 데이터 파일이 만든 전역은 모두 한 곳에만: 함수 · 다른 파일 · skipped · tables · chainOnly */
+    const { loadRules, dataGlobals } = require("./load");
+    const ctx = loadRules({ trackGlobals: true });
+    const globals = [].concat(...dataGlobals(ctx).map(x => x.names));
+    const elsewhere = KEYWORDS.concat("RULES", "CARDS", "CARD_LIST", "STARTER_DECKS", "HARD_DECKS");
+    const fnTop = manifest.functions.filter(f => !f.includes("."));
+    const places = n => [fnTop.includes(n), elsewhere.includes(n), n in manifest.skipped, n in t, chain.includes(n)].filter(Boolean).length;
+    for (const n of globals) {
+      const k = places(n), split = manifest.functions.some(f => f.startsWith(n + "."));
+      check(k === 1, `전역 ${n}이(가) ${k}곳에 있음(함수 · 다른 파일 · skipped · tables · chainOnly 중 하나여야 함)`);
+      if (split) check(typeof ctx.ev(n) === "object", `${n}: 함수 칸이 있는데 객체가 아님`);
+    }
+    for (const n of keys.concat(chain, fnTop, Object.keys(manifest.skipped))) check(globals.includes(n), `${n}: 데이터 파일이 만든 전역이 아님`);
+    /* tables는 옮길 코드가 부르는 것만, chainOnly는 부르지 않는 것만(같은 셈 — 주석 뺀 글에서 낱말) */
+    const { portedSources, usedBy } = require("./export");
+    const used = usedBy(portedSources(ctx, manifest.functions));
+    for (const k of keys) check(used(k), `tables.json ${k}: 옮길 코드가 부르지 않음`);
+    for (const k of chain) check(!used(k), `chainOnly ${k}: 옮길 코드가 부름 — tables에 있어야 함`);
+  });
+
+  await step("stripComments", () => {
+    const { stripComments } = require("./export");
+    const cases = [
+      ["a(); // X\nb();", "a();  \nb();"],
+      ["a(/* X */1)", "a( 1)"],
+      ["/* X\nY */a", "\na"],
+      ["s = 'http://X'; t = \"/* X */\";", "s = 'http://X'; t = \"/* X */\";"],
+      ["r = /['\"\\/]X/g; y = 2 // X", "r = /['\"\\/]X/g; y = 2  "],
+      ["f(x) / 2 / X", "f(x) / 2 / X"],
+      ["t = `a ${ {k: '}'}.k /* c */ } // X ${`n${X}`}`; // c", "t = `a ${ {k: '}'}.k   } // X ${`n${X}`}`;  "],
+      ["return /X\\//.test(s)", "return /X\\//.test(s)"]
+    ];
+    for (const [src, want] of cases) same(stripComments(src), want, `stripComments(${JSON.stringify(src)})`);
   });
 
   await step("JS 흔적", () => {

@@ -28,14 +28,23 @@ node tools/oracle/test.js export             # 시험 → "export: all ok"
 
 | 파일 | 내용 |
 |---|---|
-| `manifest.json` | `baseline` · `activeCount`(CARD_LIST) · `totalCount`(CARDS) · `groups` · `functions`(데이터 파일이 만든 함수 = 옮길 코드 목록) · `skipped`(데이터가 아니어서 쓰지 않은 전역과 까닭) |
+| `manifest.json` | `baseline` · `activeCount`(CARD_LIST) · `totalCount`(CARDS) · `groups` · `functions`(데이터 파일이 만든 함수 = 옮길 코드 목록) · `skipped`(데이터가 아니어서 쓰지 않은 전역과 까닭) · `chainOnly`(덮어쓰기 사슬에서만 쓰여 값을 쓰지 않은 전역 이름, 정렬) |
 | `rules.json` | `RULES` |
 | `cards/<깃발>.json` · `cards/_misc.json` | 카드 id → 카드, `CARDS` 차례. `_misc`는 토큰(`tok`)과 깃발 없는 카드. 카드마다 `active`(CARD_LIST 안이면 true) |
 | `decks.json` | `{STARTER_DECKS, HARD_DECKS}`, 덱은 `[[id, n], …]`(JS 열쇠 차례) |
 | `keywords.json` | `ITEM_KW` · `ITEM_KW_SHORT` · `SPELL_KW` · `SPELL_BRIEF` · `UNIQUE_ABIL` · `RARE_AURA` · `ABIL_WHEN` · `ON_EQUIP_KW` |
-| `tables.json` | 데이터 파일이 만든 전역 중 함수가 아니고 위에 들지 않은 것 전부(파일 · 선언 차례) |
+| `tables.json` | 데이터 파일이 만든 전역 중 함수가 아니고 위에 들지 않은 것 가운데 **옮길 코드가 이름으로 부르는 것**(파일 · 선언 차례) |
 
+- **tables.json과 chainOnly**: 덮어쓰기 사슬(data.js의 `SIM_UNITS` → names.js `NAME_FIX` → rebalance.js `REBAL_*` …)은 옮기지 않는다. 그 마지막 결과는 이미 `cards/`에 있다. 그래서 사슬의 재료는 tables에 넣지 않는다(고쳐도 아무 일이 없으므로).
+  - 옮길 코드 = `engine.js` · `game.js`(`/* ---------- 화면 ----------` 앞까지) · `aihard.js` · `aideck.js` · `manifest.functions`의 함수마다의 소스.
+  - 그 글에서 주석을 뺀 뒤 이름이 낱말로 나오면(문자열 안도 셈) tables에, 안 나오면 이름만 `manifest.chainOnly`에 넣는다.
+  - 주석 빼기(`stripComments`)를 잘못하면 덜 세게 되므로, 뺀 글이 컴파일되는지 보고 아니면 내보내기가 멈춘다.
 - JSON은 2칸 들여쓰기, 열쇠는 JS 차례 그대로(정렬하지 않음), 원시값만 든 배열은 한 줄.
-- 정규식은 `{"$regex": source, "flags": flags}`.
+- **정규식 표식**: JS `RegExp` 값은 어디에 있든 객체 `{"$regex": "<source>", "flags": "<flags>"}`로 쓴다.
+  - `$regex` = JS `RegExp.prototype.source`(JSON 문자열로 이스케이프됨), `flags` = JS `RegExp.prototype.flags`(없으면 `""`).
+  - 지금은 `keywords.json`의 `ON_EQUIP_KW`(`{"$regex": "^\\[생명 \\+", "flags": ""}`)와 `tables.json`의 `COIN_NOTE`(`flags` `"g"`) 둘뿐이다.
+  - 열쇠가 정확히 이 둘뿐인 객체가 표식이다. C# 로더는 이것을 정규식으로 되살린다.
+    - 글은 JS 문법이다. .NET의 `\d`는 유니코드 숫자도 받으니 `RegexOptions.ECMAScript`로 JS와 맞춘다.
+    - `g`는 JS `replace`의 "모두 바꾸기" 뜻이고 `Regex.Replace`가 원래 그렇다. `lastIndex` 상태는 옮기지 않는다.
 - 값이 `undefined`인 속성은 JSON처럼 빠진다(지금은 마법 카드의 `e` · `eA` · `eB`).
 - 그 밖에 JSON으로 옮길 수 없는 값(함수 · Map · Set · 순환 · NaN …)을 만나면 내보내기가 멈춘다. 이름으로 정해 둔 예외만 `export.js`의 `SPLIT`(함수 칸은 `functions`에 `이름.칸`으로 · 나머지는 tables) · `SKIP`(→ `manifest.skipped`)에 있다.

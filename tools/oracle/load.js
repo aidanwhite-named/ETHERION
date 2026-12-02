@@ -119,4 +119,4 @@ function declPos(src, n) {
   return i < 0 ? Infinity : i;
 }
 
-module.exports = { loadRules, dataGlobals, scriptList, dataFiles, ROOT, JS };
+module.exports = { loadRules, dataGlobals, scriptList, dataFiles, ROOT, JS, SCREEN_MARK };
