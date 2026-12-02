@@ -84,6 +84,15 @@ namespace Etherion.Core.Tests.Parity
             Assert.True(r.passed >= 1, Why(r));
         }
 
+        // Task 10 유니크 강화 능력(engine.js 1344–1663): tags가 모두 Ported이고 이 Task의 u:<유니크> 열쇠(ParityFeatures.Uniques)가 하나라도 든 전투
+        [Fact]
+        public void Fights_Uniques_MatchGolden()
+        {
+            var r = RunAll(GoldenReader.PathOf("fights.jsonl.gz"), tags => tags.Any(ParityFeatures.Uniques.Contains));
+            Assert.True(r.failedCount == 0, Why(r));
+            Assert.True(r.passed >= 1, Why(r));
+        }
+
         // 커밋된 smoke 묶음(언제나 있음) — 큰 묶음이 없는 곳에서도 바탕이 돈다
         [Fact]
         public void Fights_Core_MatchSmoke()

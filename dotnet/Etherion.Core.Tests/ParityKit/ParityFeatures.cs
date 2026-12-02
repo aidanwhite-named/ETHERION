@@ -17,6 +17,14 @@ namespace Etherion.Core.Tests.ParityKit
             "dsumA", "rot", "swapSt", "selfHit", "xchg", "matchA", "move", "drain", "levelA", "avg", "mimic", "fate", "negate",
         };
 
+        // Task 10 유니크 강화 능력(engine.js 1344–1663)이 옮긴 열쇠 — keywords.json UNIQUE_ABIL의 이름 전부(기록기 fightTags: gift.u → "u:" + 이름).
+        //   Fights_Uniques는 이 가운데 하나라도 든 전투만 돈다. jam([자기장 교란])의 규칙은 바탕(attackOne · clashCoins)에 있다.
+        public static readonly HashSet<string> Uniques = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "u:timebomb", "u:ember", "u:scrap", "u:link", "u:charge", "u:jam", "u:wolves", "u:loot", "u:root", "u:seed", "u:tide", "u:siren",
+            "u:brand", "u:soul", "u:wings", "u:dawn", "u:eye", "u:absorb",
+        };
+
         public static readonly HashSet<string> Ported = new HashSet<string>(StringComparer.Ordinal)
         {
             // Task 8 바탕(engine.js 1–863)
@@ -34,6 +42,7 @@ namespace Etherion.Core.Tests.ParityKit
         static ParityFeatures()
         {
             Ported.UnionWith(SpellOps);   // Task 9
+            Ported.UnionWith(Uniques);    // Task 10
         }
 
         public static bool Covers(IEnumerable<string> tags, ISet<string> ported)

@@ -9,6 +9,7 @@ namespace Etherion.Core.Combat
     // engine.js 2014–2163 절의 일부(기준 커밋 b7deed93) — Task 11이 채운다.
     // Task 8: gbBurnTick이 전투마다 살아 있는 유닛 모두의 keep에 화상 빈 목록을 적는 몫(gbBurns: burns = [] · scorch = 0 · scorchT = null)이
     //   정답 스냅숏에 남으므로, 화상이 없는 길만 옮겼다. 화상이 있으면(scorch > 0) 던진다.
+    // Task 10: gbKegNew 전부(유니크 [시한 화약]이 놓는 화약통).
     public static partial class Engine
     {
         // 2023–2029 gbBurns(u): 지금 붙은 화상 목록 — 화상이 없으면 keep을 비운 꼴로 맞춘다
@@ -41,6 +42,14 @@ namespace Etherion.Core.Combat
             bool any = false;
             foreach (var p in X.P) any = GbBurnUnits(X, p, LiveUnits(X.D, p)) || any;
             if (any) { Step(X, new Fx(), 420); sweep(); }
+        }
+
+        // 2098–2102 gbKegNew(X): [시한 화약]의 불붙은 화약통(다음 턴 터짐, [화상 3]) — Task 10이 앞당겨 옮김(sweep의 t.bombAt 자리 · uPostSweep의 빈 칸)
+        public static CardInst GbKegNew(CombatCtx X)
+        {
+            var u = new CardInst { uid = TokUid(X), id = "TK-U-BOMB", item = JsNullable<ItemInst>.Null, summoned = X.turn };
+            ResetTurn(X.D, u, false, X.CRULES); u.t.keep = new Keep { fuse = X.turn, face = 3, tb = true }; SetTok(X, u.uid, u.id);
+            return u;
         }
     }
 }

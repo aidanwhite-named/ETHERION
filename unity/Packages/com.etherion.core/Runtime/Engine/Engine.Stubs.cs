@@ -18,103 +18,8 @@ namespace Etherion.Core.Combat
         // Task 9가 앞당겨 옮김: spDrain(2496 → Engine.SpecialItems.cs, 열쇠 "drain"이 op drain과 [뿌리 흡수]를 함께 뜻함) · a1MindEnd(2907 → Engine.V395.cs, op steal)
 
         // ---------------- Task 10 유니크 (1344–1663) ----------------
-
-        // 1371–1384 uWingBlock(X, D, tg, tag): 뒤 유닛을 겨눈 [사격] · [투척]을 앞의 [날개 그늘] 유닛이 막는다
-        public static bool UWingBlock(CombatCtx X, Player D, CardInst tg, string tag)
-        {
-            if (tg == null || !tg.t.alive) return false;
-            var L = LiveUnits(X.D, D); int at = L.IndexOf(tg);
-            for (int i = 0; i < L.Count; i++) if (i < at && AbilOf(X.D, L[i]).u == "wings") throw Todo(1374, "uWingBlock [날개 그늘]", 10);
-            return false;
-        }
-
-        // 1392–1413 uLinkSplit(X, u, x, tag, nd): [강철 사슬] — 바로 뒤가 사슬 유닛일 때만 나눈다
-        public static int ULinkSplit(CombatCtx X, CardInst u, int x, string tag, bool nd)
-        {
-            if (x < 2) return x;
-            if (X.casting != 0 && !X.linkSolo) return x;
-            var p = USideOf(X, u); if (p == null) return x;
-            var L = LiveUnits(X.D, p); int at = L.IndexOf(u);
-            if (at >= 0 && UHas(X, at + 1 < L.Count ? L[at + 1] : null, "link")) throw Todo(1398, "uLinkSplit [강철 사슬]", 10);
-            return x;
-        }
-
-        // 1414–1420 uEyeTry(X, u): [폭풍의 눈]
-        public static bool UEyeTry(CombatCtx X, CardInst u)
-        {
-            if (!UHas(X, u, "eye")) return false;
-            throw Todo(1415, "uEyeTry [폭풍의 눈]", 10);
-        }
-
-        // 1422–1434 uEyeFilter(X, P, L): 상대 마법이 겨눈 유닛 — [마력 흡수] · [폭풍의 눈]이 없으면 그대로
-        public static List<CardInst> UEyeFilter(CombatCtx X, Player P, List<CardInst> L)
-        {
-            if (X.eyeCast == null || L.Count == 0) return L;
-            foreach (var u in L) if (UHas(X, u, "absorb") || UHas(X, u, "eye")) throw Todo(1425, "uEyeFilter [마력 흡수] · [폭풍의 눈]", 10);
-            return new List<CardInst>(L);
-        }
-
-        // 1436–1440 uEyeDodge(X, P, u)
-        public static bool UEyeDodge(CombatCtx X, Player P, CardInst u)
-        {
-            if (!UEyeTry(X, u)) return false;
-            throw Todo(1437, "uEyeDodge [폭풍의 눈]", 10);
-        }
-
-        // 1442–1458 uOnCast(X, caster, it): 마법이 발동할 때 — [과부하] · [축전] · [마력 흡수] · [돌아오는 물결]
-        public static void UOnCast(CombatCtx X, int caster, CardInst it)
-        {
-            foreach (var u in LiveUnits(X.D, X.P[caster])) if (AbilOf(X.D, u).overload && (u.t.ovl ?? 0) < 3) throw Todo(2503, "uOnCast → spOverload [과부하]", 12);
-            if (ULive(X, X.P[caster], "charge").Count > 0) throw Todo(1446, "uOnCast [축전]", 10);
-            if (ULive(X, X.P[1 - caster], "absorb").Count > 0) throw Todo(1447, "uOnCast [마력 흡수]", 10);
-            if (ULive(X, X.P[caster], "tide").Count > 0) throw Todo(1449, "uOnCast [돌아오는 물결]", 10);
-        }
-
-        // 1582–1595 uBombs(X, sweep): 불붙은 화약통이 터진다
-        public static bool UBombs(CombatCtx X, Action sweep)
-        {
-            foreach (var p in X.P)
-                foreach (var u in p.field)
-                {
-                    if (!IsUnit(X.D, u) || !u.t.alive || u.id != "TK-U-BOMB") continue;
-                    var k = UK(u);
-                    if (k.fuse == null || k.fuse >= X.turn) continue;
-                    throw Todo(1590, "uBombs [화약통]", 10);
-                }
-            return false;
-        }
-
-        // 1598–1640 uCombatStart(X, sweep): 뿌리 되살림 · [축전] · 불씨
-        public static void UCombatStart(CombatCtx X, Action sweep)
-        {
-            foreach (var p in X.P)
-            {
-                foreach (var u in p.field)
-                {
-                    if (!IsUnit(X.D, u) || !u.t.alive) continue;
-                    var k = UK(u);
-                    if (u.id == "TK-U-ROOT" && k.born != null && k.born < X.turn && !string.IsNullOrEmpty(k.rev) && X.D.CARDS.ContainsKey(k.rev)) throw Todo(1606, "uCombatStart [다시 자라는 뿌리]", 10);
-                    if (AbilOf(X.D, u).u == "charge" && (k.charge ?? 0) >= 2) throw Todo(1616, "uCombatStart [축전]", 10);
-                }
-                foreach (var u in p.field)
-                {
-                    if (!IsUnit(X.D, u) || !u.t.alive) continue;
-                    var k = UK(u);
-                    if (k.ember.HasValue && k.ember.Value < X.turn) throw Todo(1629, "uCombatStart [불씨 전염]", 10);
-                }
-            }
-        }
-
-        // 1642–1661 uCombatEnd(X, sweep): 잿빛 늑대 · [고철 골렘] · [씨앗]
-        public static void UCombatEnd(CombatCtx X, Action sweep)
-        {
-            foreach (var p in X.P)
-            {
-                foreach (var u in p.field) if (IsUnit(X.D, u) && u.t.alive && u.id == "TK-U-WOLF" && (UK(u).expire ?? 0) <= X.turn) throw Todo(1646, "uCombatEnd 잿빛 늑대", 10);
-                foreach (var s in ULive(X, p, "scrap")) if ((UK(s).scrap ?? 0) >= 3) throw Todo(1648, "uCombatEnd [고철 골렘]", 10);
-                if (ULive(X, p, "seed").Count > 0) throw Todo(1650, "uCombatEnd [씨앗]", 10);
-            }
-        }
+        // 임시 본체 없음 — 절 전부가 Engine.Uniques.cs에 있다(그 절이 부르는 abRob · gbKegBurst · spOverload의 자리는 아래 Task 11 · 12 몫)
+        // Task 10이 앞당겨 옮김: gbKegNew(2098 → Engine.Goblin.cs, [시한 화약]이 쓰러진 자리 · 빈 칸에 놓는 화약통)
 
         // ---------------- Task 11 심연 · 인어 · 레어 오라 · 고블린 (1664–2230) ----------------
 
@@ -146,6 +51,9 @@ namespace Etherion.Core.Combat
             if (!(x > 0) || !tgt.t.alive || !AbilOf(X.D, tgt).veil) return x;
             throw Todo(1728, "abVeil [그림자 걸음]", 11);
         }
+
+        // 1737–1745 abRob(X, o, killer, v): [강탈] — [강탈] 유닛이 쓰러뜨렸을 때만 불린다(uPreSweep)
+        public static void AbRob(CombatCtx X, Player o, CardInst killer, CardInst v) { throw Todo(1737, "abRob [강탈]", 11); }
 
         // 1751–1755 abOfferOpen(X, caster, n, name): [제물] 증표를 연다(생명을 내는 마법마다)
         public static void AbOfferOpen(CombatCtx X, int caster, int n, string name) { throw Todo(1751, "abOfferOpen [제물]", 11); }
@@ -196,8 +104,8 @@ namespace Etherion.Core.Combat
             throw Todo(2055, "gbArmor [화염 갑주]", 11);
         }
 
-        // 2098–2102 gbKegNew(X): [시한 화약]의 불붙은 화약통(sweep이 t.bombAt 유닛 자리에)
-        public static CardInst GbKegNew(CombatCtx X) { throw Todo(2098, "gbKegNew [시한 화약]", 11); }
+        // 2103–2112 gbKegBurst(X, p, keg): 불붙은 화약통이 터진다 — 터질 화약통이 있을 때만 불린다(uBombs)
+        public static void GbKegBurst(CombatCtx X, Player p, CardInst keg) { throw Todo(2103, "gbKegBurst [화약통]", 11); }
 
         // ---------------- Task 12 (2231–3048) ----------------
 
@@ -229,6 +137,12 @@ namespace Etherion.Core.Combat
             if (!AbilOf(X.D, def).riposte || !atk.t.alive) return;
             int n = Math.Max(0, blocked); if (n == 0) return;
             throw Todo(2491, "spRiposte [되받기]", 12);
+        }
+
+        // 2503–2508 spOverload(X, caster): [과부하] — 내 마법이 발동할 때 과부하 유닛(SP_OVERLOAD_CAP 3 미만)마다 공격 +1(uOnCast)
+        public static void SpOverload(CombatCtx X, int caster)
+        {
+            foreach (var u in LiveUnits(X.D, X.P[caster])) if (AbilOf(X.D, u).overload && (u.t.ovl ?? 0) < 3) throw Todo(2506, "spOverload [과부하]", 12);
         }
 
         // 2509–2524 spOnKill(X, o, killer, v): [심판] · [포식]
