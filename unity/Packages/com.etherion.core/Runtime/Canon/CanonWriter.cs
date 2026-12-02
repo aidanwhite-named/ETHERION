@@ -19,7 +19,7 @@ namespace Etherion.Core.Canonical
     {
         public static string Write(ICanon o) { return WriteValue(o); }
 
-        // 받는 값: null · bool · int · long · uint · double · string · JsNumBool · JsBoolStr · JsNumStr · JsNullable<T> · JsUndefined(속성 · 배열 안에서만)
+        // 받는 값: null · bool · int · long · uint · double · string · JsNumBool · JsBoolStr · JsNumStr · JsIntStr · JsNullable<T> · JsUndefined(속성 · 배열 안에서만)
         //         ICanon · OrderedMap<,>(IOrderedMap — 열쇠는 문자열 또는 정수) · IList(List<T> · 배열)
         public static string WriteValue(object v)
         {
@@ -160,6 +160,7 @@ namespace Etherion.Core.Canonical
             if (v is JsNumBool nb) { if (nb.IsBool) Bool(nb.Bool); else Number(nb.Number); return; }
             if (v is JsBoolStr bs) { if (bs.IsString) String(bs.Str); else Bool(bs.Bool); return; }
             if (v is JsNumStr ns) { if (ns.IsString) String(ns.Str); else Number(ns.Number); return; }
+            if (v is JsIntStr ist) { if (ist.IsString) String(ist.Str); else Number(ist.Int); return; }
             var jn = v as IJsNullable;
             if (jn != null)
             {
@@ -211,6 +212,7 @@ namespace Etherion.Core.Canonical
         public void Prop(string k, JsNumBool v) { Key(k); Value(v); }
         public void Prop(string k, JsBoolStr v) { Key(k); Value(v); }
         public void Prop(string k, JsBoolStr? v) { if (v.HasValue) { Key(k); Value(v.Value); } }
+        public void Prop(string k, JsIntStr? v) { if (v.HasValue) { Key(k); Value(v.Value); } }
         public void Prop(string k, ICanon v) { if (v != null) { Key(k); Value(v); } }
         public void Prop(string k, IList v) { if (v != null) { Key(k); Value(v); } }
         public void Prop(string k, IOrderedMap v) { if (v != null) { Key(k); Value(v); } }

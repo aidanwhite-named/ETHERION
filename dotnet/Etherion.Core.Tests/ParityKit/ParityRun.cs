@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Etherion.Core.Canonical;
+using Etherion.Core.Combat;
+using Etherion.Core.Js;
+using Etherion.Core.State;
+using Etherion.Core.Tests.Basics;
+
+namespace Etherion.Core.Tests.ParityKit
+{
+    // 정답 파일 하나를 돈 결과
+    public sealed class Report
+    {
+        public const int Keep = 20;                // failed에 남기는(찍는) 수
+        public string file;
+        public string golden;                      // 쓴 정답 묶음 폴더와 어디서 정했는가(GoldenReader.Dir · Source)
+        public int total, skipped, passed;
+        public int failedCount;                    // 실패 전부의 수(failed는 앞의 Keep개만)
+        public List<(string id, Divergence d)> failed = new List<(string id, Divergence d)>();
+
+        public override string ToString()
+        {
+            var sb = new StringBuilder();
+            sb.Append("golden ").Append(golden).Append(" · file ").Append(file).Append('\n');
+            sb.Append("total ").Append(total).Append(" · skipped ").Append(skipped).Append(" · passed ").Append(passed).Append(" · failed ").Append(failedCount);
+            foreach (var f in failed) sb.Append("\n  ").Append(f.id).Append(": ").Append(f.d);
+            if (failedCount > failed.Count) sb.Append("\n  … ").Append(failedCount - failed.Count).Append(" more");
+            return sb.ToString();
+        }
+    }
+
+    // 걸음과 전투 뒤 플레이어를 함께 견줄 때 run이 돌려주는 것
+    public sealed class FightOut
+    {
+        public IReadOnlyList<Step> steps;
+        public IReadOnlyList<Player> after;
+    }
+
+    // fights 정답 줄마다 C# run을 돌려 걸음을 견준다.
+    //   - tags가 모두 옮긴 기능(ported)에 든 줄만 돈다. 아니면 skipped.
+    //   - run이 던지거나 null을 돌려주면 그 줄의 실패(예외 형 · 글 · 맨 위 틀) — 전체를 멈추지 않는다.
+    //   - 정답 줄 자체가 canon이 아니면(정답 묶음이 망가짐) 던진다.
+    public static class ParityRun
+    {
+        public static Report Fights(string file, Func<string, IReadOnlyList<Step>> run)
+        {
+            return Fights(file, run, ParityFeatures.Ported);
+        }
+
+        public static Report Fights(string file, Func<string, IReadOnlyList<Step>> run, ISet<string> ported)
+        {
+            return Go(file, ported, (line, want) =>
+            {
+                var got = run(line);
+                if (got == null) throw new InvalidOperationException("run returned null");
+                return StepDiff.First(want, got.Select(s => Canon.Write(s)).ToList());
+            });
+        }
+
+        // 걸음이 모두 같으면 전투 뒤 플레이어(줄의 after — 핸드 · 덱으로 돌아갈 카드 · 아이템까지)도 견준다.
+        // 갈라진 자리의 step은 걸음 수(마지막 걸음 뒤), path는 after[i]….
+        public static Report FightsWithAfter(string file, Func<string, FightOut> run, ISet<string> ported = null)
+        {
+            return Go(file, ported ?? ParityFeatures.Ported, (line, want) =>
+            {
+                var got = run(line);
+                if (got == null || got.steps == null || got.after == null) throw new InvalidOperationException("run returned null (or null steps / after)");
+                var d = StepDiff.First(want, got.steps.Select(s => Canon.Write(s)).ToList());
+                if (d != null) return d;
+                var root = (OrderedMap<string, object>)TestJson.Parse(line);
+                return StepDiff.Inside(want.Count, "after", Canon.WriteValue(root["after"]), Canon.WriteValue(got.after.ToList()));
+            });
+        }
+
+        // 정답 줄의 걸음마다 canon 글. 줄 전체가 canon인지 먼저 본다(그래야 걸음의 canon = 기록된 원문 조각)
+        public static List<string> ExpectedSteps(string line)
+        {
+            var root = TestJson.Parse(line) as OrderedMap<string, object>;
+            if (root == null || !root.ContainsKey("steps")) throw new InvalidDataException("golden line has no steps");
+            if (!string.Equals(Canon.WriteValue(root), line, StringComparison.Ordinal)) throw new InvalidDataException("golden line is not canonical JSON");
+            return ((List<object>)root["steps"]).Select(Canon.WriteValue).ToList();
+        }
+
+        static Report Go(string file, ISet<string> ported, Func<string, List<string>, Divergence> compare)
+        {
+            var r = new Report { file = file, golden = GoldenReader.Dir + " (" + GoldenReader.Source + ")" };
+            foreach (var g in GoldenReader.Fights(file))
+            {
+                r.total++;
+                if (!ParityFeatures.Covers(g.tags, ported)) { r.skipped++; continue; }
+                List<string> want;
+                try { want = ExpectedSteps(g.json); }
+                catch (Exception e) { throw new InvalidDataException(g + ": " + e.Message, e); }
+                Divergence d;
+                try { d = compare(g.json, want); }
+                catch (Exception e) { d = new Divergence { step = -1, path = "(run threw)", expected = "(no exception)", actual = Describe(e) }; }
+                if (d == null) { r.passed++; continue; }
+                r.failedCount++;
+                if (r.failed.Count < Report.Keep) r.failed.Add((g.id, d));
+            }
+            return r;
+        }
+
+        // 예외 형 · 글 · 맨 위 틀
+        static string Describe(Exception e)
+        {
+            var st = e.StackTrace;
+            var top = string.IsNullOrEmpty(st) ? "(no stack)" : st.Split('\n')[0].Trim();
+            return e.GetType().FullName + ": " + e.Message + " @ " + top;
+        }
+    }
+}
