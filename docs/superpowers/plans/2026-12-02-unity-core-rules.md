@@ -388,13 +388,14 @@ tools/oracle/
 ### Task 9: 마법 등록부 · 소환 규칙 (engine.js 864–1343)
 
 **Files:**
-- Create: `Runtime/Engine/Engine.SpellOps.cs`(864–869 등록부 + 기본 op), `Engine.Summon.cs`(870–1343)
-- Modify: `Engine.Stubs.cs`(옮긴 함수의 임시 본체 지움), `ParityFeatures.cs`
+- Create: `Engine.Summon.cs`(870–898 소환 규칙: `tokUid` · `landSlot` · `landAt` · `packField` · `fizzle`)
+- Modify: `Runtime/Engine/Engine.SpellOps.cs`(Task 8이 만듦: `SPELL_OPS` 표 74개 이름 · `addStat` · `chain`은 이미 옮김. 이 Task가 `sideUnits` · `setStats` · `statNow`와 923–1343 op 본체를 채운다), `Engine.Stubs.cs`(옮긴 함수의 임시 본체 지움), `ParityFeatures.cs`
 - Test: `Parity/FightParityTests.cs`에 `Fights_SpellOps_MatchGolden`
 
 **Interfaces:**
-- Produces: `static readonly IReadOnlyDictionary<string, SpellOp> Engine.SPELL_OPS` — `delegate void SpellOp(CombatCtx X, ...)`의 매개변수는 JS `SPELL_OPS` 함수와 같은 순서. 이 Task가 등록하는 op 외에 Task 11 · 12가 같은 표에 더한다(JS의 `Object.assign(SPELL_OPS, …)` 16번과 같은 자리).
-- 더할 열쇠: `multi chain echo conjure summon swapPos guard perAlly steal mirror blast sumDef rally hp2a duel dsumA rot swapSt pin selfHit xchg matchA move drain levelA avg mimic fate negate`
+- Produces: `static readonly IReadOnlyDictionary<string, SpellOp> Engine.SPELL_OPS` — `delegate void SpellOp(CombatCtx X, ...)`의 매개변수는 JS `SPELL_OPS` 함수와 같은 순서. Task 8이 JS `Object.keys` 순서의 74개 이름을 한 표에 다 올려 두었다(아직 안 옮긴 op는 `engine.js:<줄> … — Task N`으로 던짐). 이 Task와 Task 11 · 12는 그 던지는 본체를 진짜 본체로 바꾼다.
+- 더할 열쇠: `multi echo conjure summon swapPos guard perAlly steal mirror blast sumDef rally hp2a duel dsumA rot swapSt selfHit xchg matchA move drain levelA avg mimic fate negate` (`chain` · `pin`은 Task 8에서 이미 Ported. op `pin` 본체는 이 Task)
+- 이 Task에서 op `pin`이 옮겨지면 `mod`를 Ported에 넣어 본다(R27: 태그 없이 뒤 절 코드를 타는 전투 — 남은 던짐 자리가 있으면 그 자리의 Task로 미룬다)
 
 - [ ] **Step 1**: `Fights_SpellOps_MatchGolden` — 지금까지 옮긴 열쇠의 전투 모두 같음.
 - [ ] **Step 2**: 실패 확인. **Step 3**: 옮기기. **Step 4**: smoke → 큰 묶음 통과.
@@ -403,8 +404,7 @@ tools/oracle/
 ### Task 10: 유니크 강화 능력 (engine.js 1344–1663)
 
 **Files:**
-- Create: `Runtime/Engine/Engine.Uniques.cs`(`uPreSweep` · `uPostSweep` 포함)
-- Modify: `Engine.Stubs.cs`, `ParityFeatures.cs`
+- Modify: `Runtime/Engine/Engine.Uniques.cs`(Task 8이 만듦: `uK` · `uHas` · `uSideOf` · `uLive` · `linkSoloOp`은 다 옮김, `uOnHit` · `uPreSweep` · `uBury` · `uPostSweep`는 일부 — 나머지를 채운다), `Engine.Stubs.cs`, `ParityFeatures.cs`
 - Test: `Fights_Uniques_MatchGolden`
 
 **Interfaces:**
@@ -416,7 +416,8 @@ tools/oracle/
 ### Task 11: 깃발 갈래 ① (engine.js 1664–2230)
 
 **Files:**
-- Create: `Runtime/Engine/Engine.Abyss.cs`(1664–1785), `Engine.Mermaid.cs`(1786–1903), `Engine.RareAura.cs`(1904–1985), `Engine.Elf.cs`(1986–2013), `Engine.Goblin.cs`(2014–2163), `Engine.NewAbil.cs`(2164–2230)
+- Create: `Runtime/Engine/Engine.RareAura.cs`(1904–1985), `Engine.Elf.cs`(1986–2013)
+- Modify: `Engine.Abyss.cs`(1664–1785), `Engine.Mermaid.cs`(1786–1903), `Engine.Goblin.cs`(2014–2163), `Engine.NewAbil.cs`(2164–2230) — 넷 다 Task 8이 일부를 옮겨 만들었다. 나머지를 채운다.
 - Modify: `Engine.Stubs.cs`, `ParityFeatures.cs`
 - Test: `Fights_FlagsA_MatchGolden`
 
@@ -427,7 +428,8 @@ tools/oracle/
   - 레어 오라: `aura auraG`
   - 엘프: `retreat volley`
   - 고블린: `ignite farmor scorch detonate gbKegs gbBlast scorchMod`
-  - 새 능력: `regen bash taunt firm purify`
+  - 새 능력: `regen firm purify` (`bash` · `taunt`는 Task 8에서 이미 Ported)
+  - [제물](마법 `cost.life`) · `grant`로 준 능력(heal · regen · farmor)은 자기 태그가 없다(R27). 이 Task에서 그 던짐 자리가 다 옮겨지면 `dmg` · `destroy` · `grant`를 Ported에 넣는다.
 
 - [ ] **Step 1 ~ 4**: 같은 순서.
 - [ ] **Step 5: 커밋** — `Core 엔진: 깃발 갈래 ①(1664–2230)`
@@ -435,16 +437,19 @@ tools/oracle/
 ### Task 12: 깃발 갈래 ② (engine.js 2231–3048)
 
 **Files:**
-- Create: `Runtime/Engine/Engine.Troll.cs`(2231–2302), `Engine.Celestial.cs`(2303–2470), `Engine.SpecialItems.cs`(2471–2552), `Engine.Claws.cs`(2553–2635, CS-G2 포함), `Engine.OrcOath.cs`(2636–2692), `Engine.ElfBow.cs`(2693–2731), `Engine.V395.cs`(2732–2970: 천족 심판 · 엘프 혼란 · 마족 저주), `Engine.Keraun.cs`(2971–2994), `Engine.MermaidSwell.cs`(2995–3048)
+- Create: `Runtime/Engine/Engine.Troll.cs`(2231–2302), `Engine.SpecialItems.cs`(2471–2552), `Engine.Claws.cs`(2553–2635, CS-G2 포함), `Engine.ElfBow.cs`(2693–2731), `Engine.V395.cs`(2732–2970: 천족 심판 · 엘프 혼란 · 마족 저주), `Engine.MermaidSwell.cs`(2995–3048)
+- Modify: `Engine.Celestial.cs`(2303–2470), `Engine.OrcOath.cs`(2636–2692), `Engine.Keraun.cs`(2971–2994) — Task 8이 일부를 옮겨 만들었다.
 - Delete: `Engine.Stubs.cs`
 - Modify: `ParityFeatures.cs` — 이 Task 끝에 `Ported`는 정답 묶음에 나온 열쇠 **전부**다.
 - Test: `Fights_All_MatchGolden`(mixed 포함 모든 전투, `skipped == 0`)
+- Test: `Engine_NoTodoLeft` — `Runtime/` 아래 어디에도 `Todo(` · `NotImplementedException`이 남지 않는다(Task 8~11의 임시 본체는 `Engine.Stubs.cs` 밖 절 파일에도 있다).
+- `IM_KEPT`(engine.js:56–69 `itemKept` 캐시, QUIRKS 1번): `t.look`이 들어오는 이 Task에서 JS 캐시의 수명(언제 비우는지)을 확인하고, 판 정답에서 결과가 달라질 수 있으면 같은 수명의 캐시로 옮긴다.
 
 **Interfaces:**
 - 더할 열쇠:
   - 트롤: `armorCrush hpGather hpSlam`
   - 천족: `a2Hush a2Redeem a2Scale a2Retrib a2Dawn a2Martyr a2Judge a2Wound flag:A2`
-  - 특별 아이템: `judge abOrder sentry mark huntfire riposte overload devour drain flow special`
+  - 특별 아이템: `judge sentry mark huntfire riposte overload devour drain flow special` (`abOrder`는 Task 8에서 이미 Ported)
   - 발톱 · 뿔 마법: `g1Crouch g1Victory g1Ram g2Weight negBuff d0Swap`
   - 오크 맹세: `g1Oath g1Grudge`
   - 엘프 활: `a3Arm a3Volley a3Confuse`
