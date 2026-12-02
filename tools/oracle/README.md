@@ -1,7 +1,7 @@
 # 기록기 (oracle)
 
-Unity 이전의 **정답지**를 만드는 도구. 기준 커밋 `b7deed93`의 JS(`js/`)를 Node에서 화면 없이 그대로 돌려,
-C# `Etherion.Core`가 읽을 카드 데이터 JSON을 뽑는다(다음 단계에서 정답 묶음 기록도 여기에 더한다).
+Unity 이전의 **정답지**를 만드는 도구. 기준 커밋 `b7deed93`의 JS(`js/`)를 Node에서 화면 없이 그대로 돌린다.
+C# `Etherion.Core`가 읽을 카드 데이터 JSON을 뽑고(`export.js`), C#이 한 걸음씩 견줄 정답 묶음을 기록한다(`record.js`).
 `js/` · `server/`는 읽기만 한다.
 
 ## 명령
@@ -9,11 +9,37 @@ C# `Etherion.Core`가 읽을 카드 데이터 JSON을 뽑는다(다음 단계에
 ```
 node tools/oracle/export.js [--out <폴더>]   # 카드 데이터 내보내기 (기본 unity/Packages/com.etherion.core/Data/)
 node tools/oracle/test.js export             # 시험 → "export: all ok"
+
+node tools/oracle/record.js <rng|fights|matches|aideck|online|all> [--smoke] [--out <폴더>] [--jobs n] [--limit n]
+node tools/oracle/fields.js [--smoke] [--dir <폴더>]
+node tools/oracle/test.js record             # 시험 → "record: all ok" (smoke를 네 번 새로 기록 · 다시 두기 — 2분쯤)
 ```
 
-- 기준 커밋은 `load.js`의 `BASELINE`(`b7deed93`) 하나뿐이다. `export.js`는 작업 폴더의 `js/` · `index.html`이 기준 커밋과 다르면(`git diff --quiet b7deed93 -- js index.html`) 돌지 않는다.
+- 기준 커밋은 `load.js`의 `BASELINE`(`b7deed93`) 하나뿐이다. `export.js`는 작업 폴더의 `js/` · `index.html`이 기준 커밋과 다르면(`git diff --quiet b7deed93 -- js index.html`) 돌지 않는다. `record.js`도 같고, `server/` · `tools/balance/harness.js`까지 본다.
 - 시험(`test.js export`)은 커밋한 `Data/`가 지금 JS로 내보낸 것과 같은지 본다.
 - **이 내보내기와 "지금 JS와 같은가" 검사는 Unity 이전 뒤 `Data/`를 처음 손으로 고치기 전까지만 뜻이 있다.** 그 뒤에는 `Data/`가 원본이고 JS는 옛 기록이다 — 다시 내보내면 손으로 고친 것을 지우므로 내보내기를 멈추고 이 검사를 끈다.
+
+### 정답 묶음 기록 (record.js)
+
+- 기본 출력은 `tools/oracle/golden/`(gitignore), `--smoke`는 `tools/oracle/golden/smoke/`(커밋한다 — Task 4~가 쓰는 작은 묶음).
+  smoke를 다시 만들려면 `node tools/oracle/record.js all --smoke && node tools/oracle/fields.js --smoke`.
+- **큰 묶음** `node tools/oracle/record.js all --jobs 6 && node tools/oracle/fields.js` — 오래 걸리는 명령이다
+  (이 기계에서 어림 CPU 70분쯤 → `--jobs 6`이면 15~20분, 컴퓨터 '어려움' 판이 길어지면 더). 결과는 압축해서 수백 MB, 풀면 수 GB.
+- `--jobs n`: 경우를 n개의 자식 프로세스로 나눠 돌린다. 출력은 늘 정해진 차례(묶음 · id)로 합쳐 `--jobs 1`과 바이트가 같다.
+- `--limit n`: 묶음마다 앞의 n개만(명령이 끝까지 도는지 빨리 볼 때). 덮개 채우기를 하지 않는다.
+- 시험용 인자: `--mathseed n`(경우마다 `ctx.seed(n)`, 기본 1) · `--wording off`(matches를 서버 검산의 파일 목록으로 — fights · aideck은 늘 켬, online은 늘 끔) · `--fill-rounds n`(덮개 채우기 바퀴 상한, `all`의 기본 40, `--smoke` · `--limit`이면 0).
+- `coverage.json`은 `all`일 때만 쓴다.
+
+| 묶음 | `--smoke` | `all` |
+|---|---|---|
+| fights | vanilla 30 · card 50 · mixed 20 | vanilla 400 · card 2,728(활성 카드 중 계략 마법 7장을 뺀 682장 × 4) · mixed 2,000 |
+| matches | botbot 8 · botnormal 6 · normal 4 · hard 2 | 깃발 81쌍 × (botbot 40 · botnormal 40 · normal 42 · hard 2) = 10,044 + 덮개 채우기 |
+| aideck | 머리 줄 + 20 | 머리 줄 + 500 |
+| online | 5 | 500 |
+| rng | m32 15 · reflip 24 · hmac 6 | 같음 |
+
+- smoke는 all의 부분 집합이다(같은 id = 같은 줄). 경우마다 덱 · 전장 · 시드는 id에서 정한다(`scenarios.js`, FNV-1a + mulberry32).
+- 경우마다 vm 문맥을 새로 읽는다(판 · 전투 사이에 남는 전역이 없게).
 
 ## 파일
 
@@ -24,7 +50,59 @@ node tools/oracle/test.js export             # 시험 → "export: all ok"
   - `STATGUIDE_OFF`는 보지 않는다(statguide.js는 늘 읽는다).
   - `trackGlobals: true`면 데이터 파일마다 새로 생긴 전역 이름을 적어 둔다(`dataGlobals(ctx)`, V8 inspector로 `const` 전역까지 센다).
 - `export.js` — 브라우저 차례로 다 읽은 마지막 결과를 쓴다.
+- `canon.js` — `canon(value) -> string` 정규 JSON(아래). `fixtures/canon_cases.json`이 C# CanonWriter와 함께 쓰는 경우 목록.
+- `scenarios.js` — 경우 목록(무엇을 기록할지). `bot.js` — 사람 흉내 봇. `record.js` — 기록기. `fields.js` — 상태 열쇠 목록.
 - `test.js` — `node tools/oracle/test.js <이름>`. 묶음은 파일 끝 `SUITES`에 더한다.
+- `.gitattributes` — `golden/**`는 줄 끝을 바꾸지 않는다(`core.autocrlf`여도 커밋한 정답이 기록기 출력과 바이트가 같게).
+
+## canon (정규 JSON)
+
+- 객체 열쇠는 UTF-16 코드 단위 순으로 정렬(JS 기본 `sort` · C# `string.CompareOrdinal`). 공백 없음.
+- 값이 `undefined`인 속성은 뺀다. `null`은 남긴다. 배열 안의 `undefined`는 `null`.
+- `NaN` · `±Infinity` → `null`, `-0` → `0`. 정수는 소수점 없이, 정수가 아닌 수는 JS `String(x)`.
+- 0이 아닌 수가 `|x| < 1e-6` 또는 `|x| >= 1e21`이면 **던진다**(정답에 지수 꼴을 넣지 않는다).
+- 문자열은 `JSON.stringify` 그대로(`"` · `\` · U+0000~U+001F만 이스케이프 — `\b \f \n \r \t`, 나머지 `\u00XX` 소문자 · 짝 없는 서로게이트 `\udXXX`). 한글 · 이모지 · U+007F · U+2028은 그대로.
+- JSON으로 옮길 수 없는 값(함수 · 심볼 · BigInt · Map · Set · Date · 클래스 객체 · 순환)은 던진다.
+- `fixtures/canon_cases.json` = `[[입력, 기대 문자열 | null], …]`. 입력 안의 표식: `{"$num": "<JS Number() 글>"}` → 그 수(`"-0"` · `"NaN"` · `"Infinity"` · `"1e-7"` …), `{"$undefined": true}` → `undefined`(열쇠가 정확히 하나인 객체만 표식). 기대가 `null`이면 던져야 한다.
+
+## 정답 묶음
+
+형식의 원본은 `.superpowers/sdd/2026-12-02-unity-core-rules/golden-formats.md`. 모든 줄은 canon. 여기에는 그 형식에 **더한 것**과 정한 것을 적는다.
+
+- **rng.jsonl** — `m32`(게임의 `mulberry32`), `reflip`(`reflipRand` — `G = { cfg: { seed, verify: true }, turn }`으로 부름), `hmac`(`server/matchwork.js`의 `stream(key)`를 글 그대로 가져옴).
+- **fights.jsonl.gz** — 전투 하나 = `tools/goblin/test.js`의 `prep`(유닛마다 `resetTurn(it)`) → `ctx(P, ai, turn, [], { seed })` → `runCombatCore` → `resetRng()`.
+  - `Side`의 카드 uid는 7000001부터. 아이템은 `{ id, coins: [] }`(uid 없음). `turn`: vanilla 1~10 · card 3 · mixed 1~15.
+  - **더한 것: `Side.light`** — `group`이 `A2`(천족)인 편에만 있다(`mkPlayer`가 A2에만 `light: 0`을 주는 것과 같게). card 묶음은 0, mixed는 0~`A2_LIGHT_CAP`(37).
+  - card 묶음: 활성 카드(계략 마법 `hand` 7장 제외)마다 4 — 변형 0~3 = 공격 · 방어 · 공격 · 방어(공격 마법은 늘 공격, 방어 마법은 늘 방어), 그 카드의 자리 0 · 0 · 1 · 2. 우리 편 = 그 카드 + vanilla 유닛 2기(카드 깃발이 vanilla 깃발이면 그 깃발 것), 아이템은 그것을 낄 수 있는 vanilla 유닛에 끼움. 상대 = 한 vanilla 깃발의 유닛 3기. 생명 30.
+  - mixed: 편마다 깃발 하나 · 카드 1~5장(70% 그 깃발 · 공격 마법은 공격 편에만 · 방어 마법은 방어 편에만) · 유닛의 35%에 낄 수 있는 아이템 · 생명 5~40 · 결정 0~6 · 소각장 0~8 · 장전 0~2 · 보너스 0~1.
+  - **tags**(정렬): 전투에 나온 카드(시작 전장 · 아이템 · `X.toks` · 끝 전장)의 gift 열쇠(`evName` · `evText` 뺌, `u`는 `u:<이름>`) · 아이템 능력 열쇠(형식의 뺄 목록 그대로 — `evName` 등은 남는다) · op 이름 · `aura`(gift `aura`/`auraG`) · **더한 것: `pin`**(카드 표시 — `pinModesOf`가 비지 않음) · `flag:<깃발>`(아래). 하나도 없으면 `["vanilla"]`.
+- **matches.jsonl.gz** — **더한 것: `verify: true`**(판 cfg — `reflipRand`가 판 시드로 정해지고, 어려움 AI가 `HARD.sims`번으로 고정된다).
+  - 판 cfg = `{ mode: "ai", speed: 0, headless: true, seed, verify: true, replay: [], replayAll: [], p0, p1 }`. `replay`가 있으면 사람 쪽(`isAI: false`)의 멀리건 · 준비를 `replayMull` · `replayPrep`가 두므로 그 둘을 봇으로 바꿔 끼운다.
+  - 묶음: botbot(봇 대 봇) · botnormal(봇 대 보통) · normal(보통 대 보통) · hard(봇 대 어려움). 봇 = `isAI: false, ai: null`.
+  - 덱: k % 3 = 기본 덱 · 정예 덱 · 그 깃발 카드로 무작위 50장(같은 카드 장수 · 유니크 종수를 지킴), p1은 k + 1. botbot에서 k % 5 = 4이면 두 덱 모두 열쇠 차례를 뒤집어 넘긴다 — `Cfg.cards`는 실제로 넘긴 차례.
+  - `mull` 사건은 `actMulligan`을 부를 때마다(컴퓨터 · 봇 모두). 봇이 아무것도 고르지 않으면 사건이 없다. `ai` 사건은 컴퓨터의 `aiPrep` / `aiPrepHard`가 끝난 뒤. `act` · `order` · `ready`는 봇 쪽만, `act`는 둔 수가 참을 돌려줄 때만 적는다(거짓이면 판이 그대로인지 확인한다).
+  - `coin`(봇 쪽만): 화면 `coinClash`가 허락하는 것 — 손해 본 면(`coinBad`, game.js 화면 절의 글 그대로) · `0 < p < 1` · 에테르 1 이상 · 고정된 방어 코인이 아님 · 교전마다 한 쪽 한 번. 적용은 원래 `replayCoins`에 그 사건 하나만 든 `replayAll`로.
+  - `combat` = `runCombat`이 끝난 뒤(다음 턴 `beginTurn`까지 들어간 state). `steps`는 코인 다시 던지기까지 끝난 마지막 기록, `seed`는 그 전투의 시드.
+  - 덮개 채우기 판은 id `fill-r<바퀴>-<번호>`, set `botbot`으로 matches 끝에 붙는다.
+- **aideck.jsonl** — 첫 줄 `{"kind":"deckScore","scores":{"<깃발>": deckScore(STARTER_DECKS[깃발]), "<깃발>:elite": deckScore(HARD_DECKS[깃발]) …}}`(9깃발).
+  그다음 줄마다 `aiDeckFor(group, myGroup, player, { scale, seed })` — **더한 것: `myGroup` · `scale`(0.9 ~ 1.1) · `score` · `target` · `ratio` · `base`**(aiDeckFor가 돌려주는 나머지). `out`은 돌려준 덱의 열쇠 차례.
+- **online.jsonl.gz** — 봇 둘이 wording 끔 문맥에서 `server/matchwork.js`와 같은 cfg(`rand: stream(key)` · `seed: HMAC(key, "reflip")` · `verify`)로 둔 판의 수 기록(`log` — `server/match.js`가 쌓는 꼴: 멀리건 둘이 함께 · `{t:"act",p,fn:"order",a:[[uid…]]}` · 전투마다 `{t:"cdone"}`).
+  `views`와 `result`는 **진짜 `server/matchwork.js`를 띄워** log 앞부분(`after` = 들어간 마지막 수의 번호, 처음 -1, 멀리건 하나만 든 0은 뺌)마다 물어 얻은 것. `result`에는 matchwork처럼 `reason`이 있다. 살아 있는 판의 결과와 matchwork의 결과가 다르면 기록이 멈춘다.
+- **coverage.json** — `cards`(활성 카드 689장, 0 포함) · `ops`(SPELL_OPS 74개, 0 포함)는 **matches(덮개 채우기 포함)만** 센다. 카드는 진짜 전투가 시작될 때 전장에 있던 카드(아이템 포함) · 계략 마법은 `castHand`로 냈을 때, op는 진짜 전투의 마지막 기록에서 부른 수.
+  **더한 것: `byset`**(`fights` · `matches` · `online` 따로) · **`unreachableOps`** — 활성 카드의 `ops`에 이름이 없어 어떤 판으로도 부를 수 없는 op: `echo conjure summon mirror avg mrTideNow`(mrTideNow는 은퇴한 SG3-08만 쓴다). 그래서 "op 74개가 모두 1 이상"은 될 수 없고, 덮개 채우기는 나머지 68개를 채운다.
+- **fields.json** — matches의 state · steps, fights의 sides · steps · after에 나온 종류별 열쇠와 값 종류(`fields.js` 머리 주석).
+
+### 깃발 고유 규칙 (`flag:<깃발>`)
+
+`js/engine.js`에서 그 깃발 유닛 전부(또는 그 깃발 플레이어)에 붙는 규칙은 셋이다. 그래서 vanilla 묶음은 나머지 여섯 깃발(B1 · B3 · G1 · G2 · A1 · A3)의 유닛(gift · 유니크 · 스페셜 · 전설 · 토큰 · 카드 표시 없음, 152장)만 쓴다.
+
+| 열쇠 | 규칙 | 붙는 조건(tags) |
+|---|---|---|
+| `flag:A2` | 빛의 몸(`a2Holy`, engine.js 1689) — 출혈이 1 적게 붙는다. 새벽빛(플레이어 `light`, `mkPlayer`가 A2에만 줌) | 유닛 카드 id가 `/(^|-)A2(-|$)/` · 또는 `light`가 있는 편 |
+| `flag:G3` | 물의 몸(`mrWet`, engine.js 1838) — 화상이 1 적게 붙는다 | 유닛 카드 id가 `/(^|-)G3(-|$)/` |
+| `flag:B2` | 드워프(`A1_DWARF = "B2"`, engine.js 2824) — [공포]가 방어를 1 더 깎는다 | 유닛 카드 `group`이 `B2` |
+
+- `a2Holy` · `mrWet`는 `C(u).g === "A2" || id 꼴`로 본다. 카드에는 `.g`가 없어(raw 데이터의 `g`는 `group`으로 바뀜) 실제로는 id 꼴만 쓴다. 지금은 A2 · G3 유닛 모두 id 꼴과 `group`이 맞는다 — C#은 id 꼴 그대로 옮긴다(`docs/unity/QUIRKS.md`).
 
 ## Data/ (사람이 고치는 원본이 된다)
 

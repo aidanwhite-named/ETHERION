@@ -1,13 +1,15 @@
 /* ETHERION 기록기(oracle) 시험 — node tools/oracle/test.js <이름>
    이름마다 검사 묶음 하나. 모두 맞으면 "<이름>: all ok", 틀리면 틀린 것을 적고 끝 코드 1.
      export   카드 데이터 내보내기(export.js)와 로더(load.js)
+     record   정답 기록기(canon.js · record.js · fields.js)와 커밋한 golden/smoke/ (몇 분 걸린다 — smoke를 네 번 새로 기록한다)
    새 묶음은 SUITES에 더한다. */
 "use strict";
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const vm = require("vm");
-const { execFileSync } = require("child_process");
+const zlib = require("zlib");
+const { execFileSync, fork } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const JS = path.join(ROOT, "js");
@@ -229,8 +231,275 @@ async function testExport() {
   });
 }
 
+/* ---------- record ---------- */
+const SMOKE = path.join(__dirname, "golden", "smoke");
+const RECORDED = ["rng.jsonl", "fights.jsonl.gz", "matches.jsonl.gz", "aideck.jsonl", "online.jsonl.gz", "coverage.json"];
+const REPLAY_FNS = ["actPlace", "actEquip", "actCrystal", "actBurnHand", "actBurnField", "actMove", "actShuffle"];
+const EV_KEYS = { start: ["state", "t"], mull: ["state", "t", "u", "who"], act: ["a", "fn", "state", "t", "who"], order: ["hand", "state", "t", "who"],
+  ai: ["state", "t", "who"], ready: ["t", "who"], coin: ["idx", "n", "p", "t", "turn", "uid"], combat: ["seed", "state", "steps", "t", "turn"], end: ["state", "t"] };
+/* 정답 파일의 줄(.gz는 풀어서, 줄 끝 CRLF는 LF로) */
+function goldenText(file) {
+  let b = fs.readFileSync(file);
+  if (file.endsWith(".gz")) b = zlib.gunzipSync(b);
+  return b.toString("utf8").replace(/\r\n/g, "\n");
+}
+const goldenLines = file => goldenText(file).split("\n").filter(Boolean);
+const record = (args, opts) => execFileSync(process.execPath, [path.join(__dirname, "record.js")].concat(args), Object.assign({ stdio: "pipe", maxBuffer: 1 << 28 }, opts)).toString();
+const keysOf = o => Object.keys(o).sort();
+/* canon_cases.json의 표식: {"$num": "-0" | "NaN" | "Infinity" | "-Infinity" | "1e-7" …} → 수, {"$undefined": true} → undefined */
+function decodeCase(v) {
+  if (Array.isArray(v)) return v.map(decodeCase);
+  if (v && typeof v === "object") {
+    const ks = Object.keys(v);
+    if (ks.length === 1 && ks[0] === "$num") return Number(v.$num);
+    if (ks.length === 1 && ks[0] === "$undefined") return undefined;
+    const o = {};
+    for (const k of ks) o[k] = decodeCase(v[k]);
+    return o;
+  }
+  return v;
+}
+
+async function testRecord() {
+  const { canon, raw } = require("./canon");
+
+  await step("canon_cases.json", () => {
+    const cases = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "canon_cases.json"), "utf8"));
+    check(cases.length >= 40, `canon_cases.json 경우가 ${cases.length}개뿐`);
+    for (const [input, want] of cases) {
+      let got, err = null;
+      try { got = canon(decodeCase(input)); } catch (e) { err = e; }
+      if (want === null) check(err, `canon(${JSON.stringify(input)})이 던지지 않음: ${got}`);
+      else check(!err && got === want, `canon(${JSON.stringify(input)}) = ${err ? "던짐 " + err.message : got} (기대 ${want})`);
+    }
+    const has = (i, w) => cases.some(([a, b]) => JSON.stringify(a) === JSON.stringify(i) && b === w);
+    check(has({ b: 1, a: [1, 0.25, { $num: "-0" }] }, '{"a":[1,0.25,0],"b":1}'), "필수 경우 {b,a:[1,0.25,-0]}");
+    check(has({ x: { $undefined: true }, y: null }, '{"y":null}'), "필수 경우 {x:undefined,y:null}");
+    check(has("불꽃", '"불꽃"'), "필수 경우 \"불꽃\"");
+    check(has(0.3333333333333333, "0.3333333333333333") && 1 / 3 === 0.3333333333333333, "필수 경우 1/3");
+    /* 표식으로 적을 수 없는 것: 미리 만든 정규 글(raw) · JSON이 아닌 값은 던진다 · vm 안의 값 */
+    same(canon({ b: raw('{"y":1,"x":2}'), a: [raw("[3]")] }), '{"a":[[3]],"b":{"y":1,"x":2}}', "canon raw");
+    for (const [name, bad] of [["Map", new Map()], ["Set", new Set()], ["Date", new Date(0)], ["함수 속성", { f() {} }], ["undefined", undefined], ["심볼", Symbol("s")], ["BigInt", 1n], ["클래스", new (class K {})()]]) {
+      let threw = false; try { canon(bad); } catch (e) { threw = true; }
+      check(threw, `canon(${name})이 던지지 않음`);
+    }
+    const inVm = vm.runInNewContext('({ b: [1, -0, NaN], a: { "가": "불꽃", c: undefined } })');
+    same(canon(inVm), '{"a":{"가":"불꽃"},"b":[1,0,null]}', "canon(vm 안의 객체)");
+  });
+
+  /* 한 번 기록해 두고 여러 검사가 쓴다 */
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "oracle-record-"));
+  const A = path.join(tmp, "a"), B = path.join(tmp, "b");
+  try {
+    await step("record.js all --smoke 두 번(--jobs 1 · --jobs 3) — 바이트가 같다", () => {
+      record(["all", "--smoke", "--jobs", "1", "--out", A]);
+      record(["all", "--smoke", "--jobs", "3", "--out", B]);
+      for (const d of [A, B]) execFileSync(process.execPath, [path.join(__dirname, "fields.js"), "--dir", d], { stdio: "pipe" });
+      const fa = listFiles(A), fb = listFiles(B);
+      same(fa, RECORDED.concat("fields.json").sort(), "기록한 파일 목록");
+      same(fb, fa, "두 번째 기록의 파일 목록");
+      for (const f of fa) check(fs.readFileSync(path.join(A, f)).equals(fs.readFileSync(path.join(B, f))), `두 번 기록한 ${f}의 바이트가 다름`);
+    });
+
+    await step("커밋한 golden/smoke/ = 지금 기록", () => {
+      same(listFiles(SMOKE).sort(), listFiles(A), "golden/smoke/ 파일 목록");
+      for (const f of listFiles(A)) {
+        const p = path.join(SMOKE, f);
+        check(fs.existsSync(p) && goldenText(p) === goldenText(path.join(A, f)), `golden/smoke/${f}가 지금 기록과 다름 — node tools/oracle/record.js all --smoke && node tools/oracle/fields.js --smoke`);
+      }
+    });
+
+    await step("판 결과에 Math.random이 섞이지 않음(seed 1 · 99991)", () => {
+      const C = path.join(tmp, "c");
+      record(["matches", "--smoke", "--mathseed", "99991", "--out", C]);
+      const a = goldenLines(path.join(A, "matches.jsonl.gz")), c = goldenLines(path.join(C, "matches.jsonl.gz"));
+      same(c.length, a.length, "Math.random 시드를 바꾼 판 수");
+      a.forEach((l, i) => check(c[i] === l, `Math.random 시드를 바꾸니 ${JSON.parse(l).id}가 달라짐`));
+    });
+
+    await step("wording 켬 · 끔 판 결과가 같다(서버 검산 = 화면)", () => {
+      const D = path.join(tmp, "d");
+      record(["matches", "--smoke", "--wording", "off", "--out", D]);
+      const a = goldenLines(path.join(A, "matches.jsonl.gz")).map(l => JSON.parse(l)), d = goldenLines(path.join(D, "matches.jsonl.gz")).map(l => JSON.parse(l));
+      same(d.map(x => x.id), a.map(x => x.id), "wording 끔 판 id");
+      const diff = [];
+      a.forEach((x, i) => { if (d[i] && JSON.stringify(d[i].result) !== JSON.stringify(x.result)) diff.push(`${x.id}: 켬 ${JSON.stringify(x.result)} · 끔 ${JSON.stringify(d[i].result)} — 처음 어긋난 사건 ${firstEventDiff(x, d[i])}`); });
+      check(!diff.length, `멈춤 — 사용자에게 알릴 것: 서버 검산(wording 없음)과 화면(wording 있음)의 규칙이 이미 다르다\n    ${diff.join("\n    ")}`);
+      const same2 = a.filter((x, i) => d[i] && canon(x) === canon(d[i])).length;
+      if (same2 !== a.length) console.log(`  (참고) wording 켬 · 끔: 결과는 같고 판 줄 전체가 같은 판 ${same2} / ${a.length}`);
+    });
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+
+  /* ---- 커밋한 smoke 묶음의 모양 ---- */
+  const L = f => goldenLines(path.join(SMOKE, f)).map(l => JSON.parse(l));
+  const { loadRules } = require("./load");
+  const lctx = loadRules();
+  const CARDS = lctx.ev("CARDS"), OPS = Object.keys(lctx.ev("SPELL_OPS")), GIDS = lctx.ev("GROUP_IDS");
+
+  await step("fights 모양", () => {
+    const F = L("fights.jsonl.gz"), n = {};
+    for (const x of F) n[x.set] = (n[x.set] || 0) + 1;
+    same(n, { vanilla: 30, card: 50, mixed: 20 }, "fights 묶음 크기");
+    same(F.map(x => x.id), F.map(x => x.id).slice().sort((p, q) => setRank(p, q, ["vanilla", "card", "mixed"], F)), "fights 차례(묶음 · id)");
+    for (const x of F) {
+      same(keysOf(x), ["after", "ai", "id", "seed", "set", "sides", "steps", "tags", "turn"], `${x.id} 열쇠`);
+      check(x.tags.length && x.tags.every((t, i) => !i || x.tags[i - 1] < t), `${x.id} tags가 정렬 · 중복 없음이 아님: ${x.tags}`);
+      if (x.set === "vanilla") same(x.tags, ["vanilla"], `${x.id} vanilla tags`);
+      else check(!x.tags.includes("vanilla") || x.tags.length === 1, `${x.id} tags에 vanilla와 다른 열쇠가 함께`);
+      for (const s of x.sides) {
+        same(keysOf(s).filter(k => k !== "light"), ["bonus", "burn", "crystals", "field", "group", "idx", "life", "name", "reload"], `${x.id} side 열쇠`);
+        check(("light" in s) === (s.group === "A2"), `${x.id} side ${s.idx}: light는 A2 깃발만(mkPlayer와 같게)`);
+        same(s.field.length, 5, `${x.id} side 칸 수`);
+        for (const u of s.field) if (u) check(CARDS[u.id] && Number.isInteger(u.uid) && (u.item === null || (CARDS[u.item.id] && Array.isArray(u.item.coins))), `${x.id} 칸 ${JSON.stringify(u)}`);
+      }
+      check(x.steps.length > 0 && x.steps.every(s => keysOf(s).join() === "dur,floats,fx,logs,snap"), `${x.id} steps 모양`);
+      same(x.after.length, 2, `${x.id} after`);
+    }
+    check(F.some(x => x.set === "card" && x.tags.some(t => t.startsWith("flag:"))), "card 묶음에 flag: 열쇠가 하나도 없음");
+  });
+
+  await step("matches 모양", () => {
+    const M = L("matches.jsonl.gz"), n = {};
+    for (const x of M) n[x.set] = (n[x.set] || 0) + 1;
+    same(n, { botbot: 8, botnormal: 6, normal: 4, hard: 2 }, "matches 묶음 크기");
+    let coins = 0, orders = 0, nonAlpha = 0, mulls = 0, ais = 0;
+    for (const x of M) {
+      same(keysOf(x), ["id", "p0", "p1", "result", "seed", "set", "timeline", "verify"], `${x.id} 열쇠`);
+      for (const c of [x.p0, x.p1]) {
+        same(keysOf(c), ["ai", "cards", "group", "isAI", "name"], `${x.id} Cfg 열쇠`);
+        check(c.cards.every(p => Array.isArray(p) && p.length === 2 && CARDS[p[0]] && Number.isInteger(p[1])), `${x.id} Cfg.cards는 [id, n] 쌍 목록`);
+        if (x.set === "botbot") { const ids = c.cards.map(p => p[0]); if (ids.join() !== ids.slice().sort().join()) nonAlpha++; }
+      }
+      same([x.p0.isAI, x.p1.isAI], { botbot: [false, false], botnormal: [false, true], normal: [true, true], hard: [false, true] }[x.set], `${x.id} isAI`);
+      if (x.set === "hard") same(x.p1.ai, "hard", `${x.id} p1.ai`);
+      const tl = x.timeline;
+      same([tl[0].t, tl[tl.length - 1].t], ["start", "end"], `${x.id} timeline 처음 · 끝`);
+      for (const e of tl) {
+        if (!check(EV_KEYS[e.t], `${x.id} 모르는 사건 ${e.t}`)) continue;
+        same(keysOf(e), EV_KEYS[e.t], `${x.id} ${e.t} 사건 열쇠`);
+        if (e.state) same(keysOf(e.state), ["attacker", "phase", "players", "turn", "uid"], `${x.id} ${e.t} state 열쇠`);
+        if (e.t === "act") check(REPLAY_FNS.includes(e.fn), `${x.id} act fn ${e.fn}`);
+        if ((e.t === "act" || e.t === "order" || e.t === "ready") && x[`p${e.who}`].isAI) fails.push(`${x.id}: 컴퓨터(${e.who}) 쪽 ${e.t} 사건`);
+        coins += e.t === "coin"; orders += e.t === "order"; mulls += e.t === "mull"; ais += e.t === "ai";
+      }
+      same(keysOf(x.result), ["broken", "kills", "turn", "winner"], `${x.id} result 열쇠`);
+      check(x.result.winner === 0 || x.result.winner === 1, `${x.id} winner ${x.result.winner}`);
+      same(x.result.turn, tl[tl.length - 1].state.turn, `${x.id} result.turn = 끝 state.turn`);
+      const cb = tl.filter(e => e.t === "combat");
+      check(cb.length && cb.every(e => e.steps.length && Number.isInteger(e.seed) && e.seed >= 0), `${x.id} combat 사건`);
+    }
+    check(nonAlpha >= 1, "botbot에 덱 차례가 알파벳 순이 아닌 판이 없음(R8)");
+    check(coins >= 1, "smoke 판에 코인 다시 굴리기(coin)가 하나도 없음");
+    check(orders >= 1, "smoke 판에 핸드 순서 바꾸기(order)가 하나도 없음");
+    check(mulls >= 1 && ais >= 1, `mull ${mulls} · ai ${ais}`);
+  });
+
+  await step("aideck · online · rng · coverage · fields 모양", () => {
+    const AD = L("aideck.jsonl");
+    same(AD[0].kind, "deckScore", "aideck.jsonl 첫 줄 kind");
+    same(keysOf(AD[0].scores), GIDS.concat(GIDS.map(g => g + ":elite")).sort(), "aideck.jsonl 첫 줄 scores 열쇠");
+    for (const k in AD[0].scores) same(keysOf(AD[0].scores[k]), ["grade", "lv", "n", "total"], `deckScore ${k}`);
+    same(AD.length, 21, "aideck.jsonl 줄 수(머리 + 20)");
+    for (const x of AD.slice(1)) same(keysOf(x), ["base", "group", "myGroup", "out", "player", "ratio", "scale", "score", "seed", "target"], `aideck ${x.seed} 열쇠`);
+    const ON = L("online.jsonl.gz");
+    same(ON.length, 5, "online 판 수");
+    for (const x of ON) {
+      same(keysOf(x), ["id", "key", "log", "p0", "p1", "result", "views"], `${x.id} 열쇠`);
+      check(/^[0-9a-f]{64}$/.test(x.key), `${x.id} key`);
+      check(x.views.length > 2 && x.views.every(v => keysOf(v).join() === "after,view,who" && (v.who === 0 || v.who === 1) && v.after >= -1 && v.after < x.log.length), `${x.id} views 모양`);
+      check(x.log.some(e => e.t === "cdone") && x.log.slice(0, 2).every(e => e.t === "mull"), `${x.id} log 모양`);
+    }
+    const R = L("rng.jsonl"), kinds = {};
+    for (const x of R) kinds[x.kind] = (kinds[x.kind] || 0) + 1;
+    check(kinds.m32 >= 10 && kinds.reflip >= 20 && kinds.hmac >= 5, `rng.jsonl 종류 ${JSON.stringify(kinds)}`);
+    for (const x of R) if (x.kind === "m32") same(x.out.length, 20, "m32 out 20개"); else if (x.kind === "hmac") same(x.out.length, 40, "hmac out 40개");
+    const cov = JSON.parse(goldenText(path.join(SMOKE, "coverage.json")));
+    check(cov.cards && cov.ops && Object.keys(cov.cards).every(id => CARDS[id]) && Object.keys(cov.ops).every(o => OPS.includes(o)), "coverage.json 모양");
+    const fl = JSON.parse(goldenText(path.join(SMOKE, "fields.json")));
+    for (const k of ["player", "inst", "item", "t", "keep", "fx", "snap"]) check(fl[k] && Object.keys(fl[k]).length, `fields.json ${k}`);
+    for (const k of ["deck", "hand", "field", "burn", "fell", "crystals", "life"]) check(fl.player && fl.player[k], `fields.json player.${k}`);
+    for (const k of ["a", "d", "h", "dmg", "keep", "rb"]) check(fl.t && fl.t[k], `fields.json t.${k}`);
+  });
+
+  /* ---- 정답만으로 다시 둘 수 있는가 ---- */
+  const rec = require("./record");
+  await step("matches: timeline의 사람 쪽 수만으로 다시 두면 줄이 그대로", async () => {
+    for (const l of goldenLines(path.join(SMOKE, "matches.jsonl.gz"))) {
+      const again = await rec.replayMatch(l);
+      if (again !== l) fails.push(`${JSON.parse(l).id}: 다시 둔 줄이 다름 — ${firstEventDiff(JSON.parse(l), JSON.parse(again))}`);
+    }
+  });
+  await step("fights: sides만으로 다시 싸우면 steps · after가 그대로", () => {
+    for (const l of goldenLines(path.join(SMOKE, "fights.jsonl.gz"))) { const again = rec.replayFight(l); if (again !== l) fails.push(`${JSON.parse(l).id}: 다시 싸운 줄이 다름`); }
+  });
+  await step("aideck · rng: 다시 셈", () => {
+    for (const l of goldenLines(path.join(SMOKE, "aideck.jsonl")).slice(1)) { const again = rec.replayAideck(l); if (again !== l) fails.push(`aideck 다시 셈이 다름: ${l.slice(0, 120)}`); }
+    /* m32 · reflip은 게임 안의 mulberry32 · reflipRand로, hmac은 server/matchwork.js의 stream()으로 */
+    const ctx = loadRules({ wording: false });
+    const mw = fs.readFileSync(path.join(ROOT, "server", "matchwork.js"), "utf8").replace(/\r\n/g, "\n");
+    const sm = mw.match(/\nfunction stream\(key\) \{[\s\S]*?\n\}\n/);
+    check(sm, "server/matchwork.js에서 stream()을 찾지 못함");
+    const stream = sm && new Function("crypto", sm[0] + "; return stream;")(require("crypto"));
+    for (const l of goldenLines(path.join(SMOKE, "rng.jsonl"))) {
+      const x = JSON.parse(l);
+      let out;
+      if (x.kind === "m32") { const r = ctx.ev("mulberry32")(x.seed); out = Array.from({ length: 20 }, () => r()); }
+      else if (x.kind === "hmac") { const r = stream(Buffer.from(x.key, "hex")); out = Array.from({ length: 40 }, () => r()); }
+      else { ctx.ev(`G = { cfg: { seed: ${x.seed}, verify: true }, turn: ${x.turn} }`); out = ctx.ev(`reflipRand(${x.n}, ${x.uid}, ${x.idx})`); ctx.ev("G = null"); }
+      check(canon(out) === canon(x.out), `rng ${l.slice(0, 80)}: 다시 셈 ${canon(out).slice(0, 60)}`);
+    }
+  });
+  await step("online: 진짜 server/matchwork.js로 다시 두면 views · result가 그대로", async () => {
+    const env = Object.assign({}, process.env); delete env.STATGUIDE_OFF;
+    const w = fork(path.join(ROOT, "server", "matchwork.js"), [], { env, stdio: ["ignore", "ignore", "inherit", "ipc"] });
+    const waiting = new Map(); let jid = 0, ready;
+    const up = new Promise(r => { ready = r; });
+    w.on("message", m => { if (m.ready) ready(); else if (waiting.has(m.jid)) { waiting.get(m.jid)(m); waiting.delete(m.jid); } });
+    const ask = job => new Promise(r => { job.jid = ++jid; waiting.set(job.jid, r); w.send(job); });
+    const deck = c => ({ name: c.name, group: c.group, cards: Object.fromEntries(c.cards) });
+    try {
+      await up;
+      for (const x of L("online.jsonl.gz")) {
+        const at = new Map();
+        for (const v of x.views) { if (!at.has(v.after)) at.set(v.after, []); at.get(v.after).push(v); }
+        for (const [after, vs] of at) {
+          const r = await ask({ key: x.key, p0: deck(x.p0), p1: deck(x.p1), log: x.log.slice(0, after + 1), try: null });
+          if (!check(r.views, `${x.id} after ${after}: matchwork 답 ${JSON.stringify(r).slice(0, 200)}`)) continue;
+          for (const v of vs) check(canon(r.views[v.who]) === canon(v.view), `${x.id} after ${after} who ${v.who}: matchwork view가 다름`);
+        }
+        const r = await ask({ key: x.key, p0: deck(x.p0), p1: deck(x.p1), log: x.log, try: null });
+        same(r.wait, "over", `${x.id} 전체 log의 끝`);
+        check(r.result && canon(r.result) === canon(x.result), `${x.id} result: matchwork ${JSON.stringify(r.result)} · 정답 ${JSON.stringify(x.result)}`);
+      }
+    } finally { w.kill(); }
+  });
+}
+/* 묶음 차례 다음 id 차례 */
+function setRank(p, q, sets, xs) {
+  const s = id => sets.indexOf(xs.find(x => x.id === id).set);
+  return s(p) - s(q) || (p < q ? -1 : p > q ? 1 : 0);
+}
+/* 두 판 줄에서 처음 어긋난 사건(차례 · 종류 · 경로) */
+function firstEventDiff(a, b) {
+  const { canon } = require("./canon");
+  const ta = a.timeline || [], tb = b.timeline || [];
+  for (let i = 0; i < Math.max(ta.length, tb.length); i++) {
+    if (!ta[i] || !tb[i] || canon(ta[i]) !== canon(tb[i])) return `#${i} ${ta[i] ? ta[i].t : "없음"} / ${tb[i] ? tb[i].t : "없음"} ${firstPath(ta[i], tb[i])}`;
+  }
+  return "timeline은 같음";
+}
+function firstPath(a, b, p = "") {
+  if (a === b) return null;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return `${p}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`.slice(0, 300);
+  for (const k of new Set(Object.keys(a).concat(Object.keys(b)))) {
+    const r = firstPath(a[k], b[k], p + "." + k);
+    if (r) return r;
+  }
+  return null;
+}
+
 /* ---------- 실행 ---------- */
-const SUITES = { export: testExport };
+const SUITES = { export: testExport, record: testRecord };
 (async () => {
   const name = process.argv[2];
   if (!SUITES[name]) { console.error(`쓰는 법: node tools/oracle/test.js <${Object.keys(SUITES).join("|")}>`); process.exit(2); }
