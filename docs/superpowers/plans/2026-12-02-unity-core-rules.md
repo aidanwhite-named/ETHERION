@@ -372,7 +372,8 @@ tools/oracle/
   - `static void Engine.Step(CombatCtx X, Fx fx, int dur)` — 기록이 없어도(`rec == null`) `RareAuraSync`를 부른다.
   - `static Player[] Engine.CloneSide(...)`, `static double Engine.EvalScore(...)`, `static ... Engine.Simulate(...)` — 매개변수는 JS와 같은 순서.
   - 시험 도우미 `FightCase.Run(GameData D, string json) -> List<Step>`: 정답의 `sides`로 플레이어를 만들고 유닛마다 `ResetTurn` → `Ctx(seed)` → `RunCombatCore` (= `tools/goblin/test.js`의 `fight()`).
-- `ParityFeatures.Ported`에 더할 열쇠(시작 배정): `vanilla ranged throw every crit chain shred magic thorns shield ward lock pin amp`
+- `ParityFeatures.Ported`에 더할 열쇠(시작 배정): `vanilla ranged throw every crit chain shred magic thorns shield ward lock pin amp evName evText ev`
+  - `evName` · `evText` · `ev`는 아이템 열쇠가 그대로 태그에 들어간 것이다. 글(`evName` · `evText`)의 규칙 효과는 `amp` · `lifeEquip` 태그가 따로 맡고, `ev`는 engine.js · game.js 규칙 절 · aihard.js · aideck.js 어디서도 읽지 않는다(2026-12-03 확인). 옮긴 코드가 이 셋을 읽게 되면 이 줄을 고친다.
   - `pin`은 세 가지를 함께 뜻한다(기록기 README): 마법 op `pin`, 아이템 열쇠 `pin`, PN-* 카드의 스탯 표시. 이 Task에서 `pinModesOf` · `floorOf`까지 옮긴다.
   - `amp`는 `gift.evName`이 `/^증폭/`인 유닛([증폭 N], engine.js:42 · 51)이다 — `abilOf` · `amplify` · `AMP_KINDS` · `ampKind`를 이 Task에서 옮긴다.
   - 시작 배정은 짐작이다. 어떤 열쇠의 규칙 코드가 실제로는 다른 절에 있으면 그 열쇠를 그 절의 Task로 옮기고, 이 계획의 해당 Task 줄도 고친다.
