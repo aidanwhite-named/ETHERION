@@ -1,0 +1,23 @@
+using Etherion.Core.Js;
+
+namespace Etherion.Core.Rng
+{
+    // game.js / engine.js:100 의 mulberry32 와 비트 단위로 같음
+    public sealed class Mulberry32
+    {
+        int _a;
+        public Mulberry32(int seed) { _a = seed; }
+
+        public double Next()
+        {
+            unchecked
+            {
+                _a = _a + 0x6D2B79F5;
+                int a = _a;
+                int t = JsMath.Imul(a ^ (int)((uint)a >> 15), 1 | a);
+                t = (t + JsMath.Imul(t ^ (int)((uint)t >> 7), 61 | t)) ^ t;
+                return (uint)(t ^ (int)((uint)t >> 14)) / 4294967296.0;
+            }
+        }
+    }
+}
