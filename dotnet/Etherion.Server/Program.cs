@@ -1,11 +1,14 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Etherion.Server
 {
+    // dotnet Etherion.Server.dll admin set <이름> | show [--config …] [--data …]   (server/admin.js)
+    // dotnet Etherion.Server.dll backup [--out 폴더] [--signing] | list <묶음> | restore <묶음>   (server/backup.js)
     // dotnet Etherion.Server.dll [serve] [--port N] [--data db.json] [--config config.json] [--no-open] [--host 127.0.0.1] [--gamedata Data/] [--web 폴더]
     //   환경 변수 PORT도 받는다(server.js와 같음).
     public static class Program
@@ -14,6 +17,9 @@ namespace Etherion.Server
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            // 파일 도구(server/admin.js · server/backup.js와 같은 일 — 서버 계획 Task 23)
+            if (args.Length > 0 && args[0] == "admin") return Tools.AdminCommand.Run(args.Skip(1).ToArray(), null, Console.Out, Console.Error);
+            if (args.Length > 0 && args[0] == "backup") return Tools.BackupCommand.Run(args.Skip(1).ToArray(), Console.Out, Console.Error);
             if (args.Length > 0 && args[0] == "serve") { var a = new string[args.Length - 1]; Array.Copy(args, 1, a, 0, a.Length); args = a; }
             return Serve(args).GetAwaiter().GetResult();
         }

@@ -5,19 +5,21 @@
      [node] server/server.js …인자   →   dotnet dotnet/Etherion.Server/bin/<구성>/net10.0/Etherion.Server.dll …인자
    로 바꿔 띄운다. server/admin.js · server/backup.js 같은 파일 도구는 Node 그대로 돈다(같은 config.json · db.json 모양이라 C# 서버와 함께 쓴다).
    server/match.js를 require하는 시험(tools/match/test.js)은 match_shim.js로 돌린다(같은 makeMatches 모양 — C# 서버를 --test-hooks로 띄워 부른다).
+   --cs-cli: server/admin.js · server/backup.js도 C# 명령(`dotnet <dll> admin …` · `dotnet <dll> backup …`, 서버 계획 Task 23)으로 바꾼다.
    먼저 C# 서버를 빌드한다(--no-build면 건너뜀). 구성은 ETHERION_CS_CONFIG(기본 Debug). */
 "use strict";
 const path = require("path"), fs = require("fs");
 const cp = require("child_process");
 const ROOT = path.join(__dirname, "..", "..");
 const SERVER_JS = path.join(ROOT, "server", "server.js");
+const ADMIN_JS = path.join(ROOT, "server", "admin.js"), BACKUP_JS = path.join(ROOT, "server", "backup.js");
 const PROJ = path.join(ROOT, "dotnet", "Etherion.Server", "Etherion.Server.csproj");
 const CONF = process.env.ETHERION_CS_CONFIG || "Debug";
 const DLL = path.join(ROOT, "dotnet", "Etherion.Server", "bin", CONF, "net10.0", "Etherion.Server.dll");
 
 const argv = process.argv.slice(2);
-const noBuild = argv.includes("--no-build");
-const rest = argv.filter(a => a !== "--no-build");
+const noBuild = argv.includes("--no-build"), csCli = argv.includes("--cs-cli");
+const rest = argv.filter(a => a !== "--no-build" && a !== "--cs-cli");
 const test = rest.shift();
 if (!test) { console.log("쓰는 법: node tools/csharp_server/run.js <tools/…/test.js> [--no-build] [인자…]"); process.exit(2); }
 
@@ -38,6 +40,8 @@ function swap(cmd, args) {
   if (Array.isArray(args) && args.length && (cmd === process.execPath || /(^|[\/\\])node(\.exe)?$/.test(String(cmd)))) {
     const first = path.resolve(String(args[0]));
     if (first === SERVER_JS) return ["dotnet", [DLL].concat(args.slice(1))];
+    if (csCli && first === ADMIN_JS) return ["dotnet", [DLL, "admin"].concat(args.slice(1))];
+    if (csCli && first === BACKUP_JS) return ["dotnet", [DLL, "backup"].concat(args.slice(1))];
   }
   return [cmd, args];
 }
