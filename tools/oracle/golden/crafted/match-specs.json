@@ -37,5 +37,8 @@
   { "id": "move-past", "why": "칸 밖 actMove(moveField 256–262): to ≥ 길이 → f[to] 대입으로 배열이 늘고 카드는 맨 뒤로", "branch": "movePast",
     "seed": 1701013, "p0": { "group": "G2" }, "p1": { "group": "B2" }, "bots": [2701021, 2701022], "inject": [{ "kind": "moveOut", "who": 0, "to": "past" }] },
   { "id": "move-neg", "why": "칸 밖 actMove(moveField 256–262): to < 0 → f[-1]은 배열 원소가 아니라 카드가 전장에서 사라진다(QUIRKS)", "branch": "moveNeg",
-    "seed": 1701014, "p0": { "group": "A1" }, "p1": { "group": "G3" }, "bots": [2701023, 2701024], "inject": [{ "kind": "moveOut", "who": 1, "to": "neg" }] }
+    "seed": 1701014, "p0": { "group": "A1" }, "p1": { "group": "G3" }, "bots": [2701023, 2701024], "inject": [{ "kind": "moveOut", "who": 1, "to": "neg" }] },
+  { "id": "rule-lifeTide-cap", "why": "beginTurn 389의 상한 — 턴 시작 생명 + lifeTide가 RULES.lifeCap(50)을 넘으면 50에서 멈춘다(Math.min). 원정 조수(+1)인 rule-lifeTide 판은 상한에 닿지 않아 큰 조수로 따로 짠다", "branch": "lifeCap",
+    "seed": 1701015, "rules": { "lifeTide": 5, "name": "큰 조수", "text": "매 턴 시작에 양쪽 생명 +5." },
+    "p0": { "group": "B2" }, "p1": { "group": "G1" }, "bots": [2701027, 2701028] }
 ]

@@ -22,10 +22,11 @@ namespace Etherion.Tools
         fights(전투) · matches(판: botbot · botnormal · normal · hard) · aideck(컴퓨터 덱 · 덱 점수) · online(서버 판)
         + 짠 전투 · 짠 판(tools/oracle/golden/crafted — --golden과 상관없이 늘)
       덮개(R10): C#이 실제로 둔 판(matches, 통과한 판만)에서 활성 카드 689장 · 활성 카드가 쓰는 SPELL_OPS op 68개를 다시 센다.
-      문턱: 모든 묶음 failed 0, 판(matches) ≥ 10,000, 덮개 689 / 68 — 넘으면 마지막 줄 PARITY OK(종료 코드 0), 아니면 PARITY FAILED(1).
+      문턱: 모든 묶음 failed 0, 판(matches) ≥ 10,000, 덮개 689 / 68(코드에 못 박은 수) — 넘으면 마지막 줄 PARITY OK(종료 코드 0), 아니면 PARITY FAILED(1).
+        늘(--no-threshold여도): 짠 전투 · 짠 판의 줄 수 = spec 수(specs.json · match-specs.json), 활성 카드 689 · 부를 수 있는 op 68.
       --golden <폴더>  정답 묶음 폴더(상대 길은 저장소 뿌리에서). 없으면 환경 변수 ETHERION_GOLDEN, 그것도 없으면 tools/oracle/golden(큰 묶음)
       --jobs n         함께 돌릴 갈래 수(기본 CPU 수). 결과는 갈래 수와 상관없이 같다(줄 차례로 모은다)
-      --no-threshold   failed 0만 본다(판 수 · 덮개 문턱은 찍기만 — smoke 같은 작은 묶음)
+      --no-threshold   판 수 · 덮개 문턱은 찍기만(smoke 같은 작은 묶음) — failed 0과 위의 '늘'은 본다
 
   sim <판 수> <A> <B> [normal|hard] [--seed s] [--jobs n]
       덱 A(0번)와 덱 B(1번)를 컴퓨터끼리(기본 normal — 둘 다 같은 수준) 판 수만큼 두고 승수를 찍는다(tools/balance/rr.js · tools/*/sim.js의 기본 기능).
@@ -71,6 +72,9 @@ namespace Etherion.Tools
 
         static readonly string[] MatchSets = { "botbot", "botnormal", "normal", "hard" };
         const int MinMatches = 10000;
+        // 덮개의 과녁(R10) — 데이터에서 다시 뽑기만 하지 않고 수를 못 박는다: 활성 카드(CARD_LIST) 689 · 활성 카드가 쓰는 SPELL_OPS 68(74 − 부를 수 없는 6).
+        //   카드 데이터가 바뀌어 이 수가 달라지면 parity가 실패하고, 사람이 이 수와 README를 함께 고친다
+        const int ActiveCardsWant = 689, ReachableOpsWant = 68;
 
         static int Parity(string[] a, TextWriter o)
         {
@@ -130,6 +134,7 @@ namespace Etherion.Tools
 
             // 덮개(R10)
             var cards = Coverage.ActiveCards(D); var ops = Coverage.ReachableOps(D); var dead = Coverage.UnreachableOps(D);
+            int coveredC = cards.Count(cov.cards.ContainsKey), coveredO = ops.Count(cov.ops.ContainsKey);
             var missC = cards.Where(id => !cov.cards.ContainsKey(id)).ToList();
             var missO = ops.Where(op => !cov.ops.ContainsKey(op)).ToList();
             o.WriteLine("coverage (matches · passed only — R10): cards " + (cards.Count - missC.Count) + " / " + cards.Count + " · ops " + (ops.Count - missO.Count) + " / " + ops.Count
@@ -150,12 +155,21 @@ namespace Etherion.Tools
             var why = new List<string>();
             if (rows.Any(x => x.r.failedCount > 0)) why.Add("failed " + rows.Sum(x => x.r.failedCount));
             if (rows.Any(x => x.r.total == 0)) why.Add("empty set " + string.Join(" ", rows.Where(x => x.r.total == 0).Select(x => x.name)));
+            // 짠 전투 · 짠 판은 spec 수와 꼭 같아야 한다(crafted.js가 spec마다 한 줄 — 빠진 줄이 없다)
+            foreach (var (name, specs) in new[] { ("fights:crafted", "specs.json"), ("matches:crafted", "match-specs.json") })
+            {
+                int want = Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(Path.Combine(crafted, specs))).Count, got = rows.First(x => x.name == name).r.total;
+                if (got != want) why.Add(name + " " + got + " ≠ " + specs + " " + want);
+            }
+            if (cards.Count != ActiveCardsWant) why.Add("active cards " + cards.Count + " ≠ " + ActiveCardsWant);
+            if (ops.Count != ReachableOpsWant) why.Add("reachable ops " + ops.Count + " ≠ " + ReachableOpsWant);
             if (threshold)
             {
                 if (rows.Any(x => x.r.skipped > 0)) why.Add("skipped " + rows.Sum(x => x.r.skipped));
                 if (unknown.Count > 0) why.Add("unknown match set");
                 if (matches < MinMatches) why.Add("matches " + matches + " < " + MinMatches);
-                if (missC.Count > 0 || missO.Count > 0) why.Add("coverage " + (cards.Count - missC.Count) + " / " + (ops.Count - missO.Count));
+                if (missC.Count > 0 || missO.Count > 0 || coveredC != ActiveCardsWant || coveredO != ReachableOpsWant)
+                    why.Add("coverage " + coveredC + " / " + coveredO + " (want " + ActiveCardsWant + " / " + ReachableOpsWant + ")");
             }
             if (why.Count > 0) { o.WriteLine("PARITY FAILED: " + string.Join(" · ", why)); return 1; }
             o.WriteLine("PARITY OK");

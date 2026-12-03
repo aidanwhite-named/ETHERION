@@ -46,6 +46,29 @@ namespace Etherion.Core.Tests.ParityKit
             Assert.Equal(2, Run("bogus").code);
         }
 
+        // 덱 JSON의 장수: int를 넘는 수 · 0 이하는 쓰는 법(종료 코드 2) — 던지지 않는다
+        [Fact]
+        public void Sim_DeckJson_BadCount_Usage()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "etherion-sim-" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                foreach (var (name, n) in new[] { ("huge", "99999999999"), ("bigint", "123456789012345678901234567890"), ("zero", "0"), ("neg", "-3") })
+                {
+                    var f = Path.Combine(dir, name + ".json");
+                    File.WriteAllText(f, "[[\"B1-01\", " + n + "]]");
+                    var (code, lines) = Run("sim", "1", f, "B2");
+                    Assert.True(code == 2, name + ": exit " + code + "\n" + string.Join("\n", lines));
+                    Assert.Contains(lines, l => l.Contains("장수 " + n));
+                }
+                var ok = Path.Combine(dir, "ok.json");
+                File.WriteAllText(ok, "[[\"B1-01\", 4]]");
+                Assert.Equal(0, Run("sim", "1", ok, "B2", "--jobs", "1").code);
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
         // parity를 smoke에: 문턱 없이(--no-threshold)는 PARITY OK(0). 문턱을 두면 판 20 < 10,000 · 덮개 미달로 PARITY FAILED(1) — 실패한 판 때문은 아니다
         [Fact]
         public void Parity_Smoke_OkWithoutThreshold_FailsThreshold()
@@ -58,7 +81,7 @@ namespace Etherion.Core.Tests.ParityKit
             Assert.Equal(new[] { "fights", "fights:crafted", "matches:botbot", "matches:botnormal", "matches:normal", "matches:hard", "matches:crafted", "aideck", "online" },
                 rows.Select(l => l.Split(' ')[0]).ToArray());
             Assert.All(rows, l => Assert.Matches(@"failed\s+0 ", l));
-            Assert.Contains(rows, l => l.StartsWith("matches:crafted") && Regex.IsMatch(l, @"total\s+14 · passed\s+14 "));
+            Assert.Contains(rows, l => l.StartsWith("matches:crafted") && Regex.IsMatch(l, @"total\s+15 · passed\s+15 "));
 
             var (code2, lines2) = Run("parity", "--golden", "tools/oracle/golden/smoke", "--jobs", "4");
             Assert.Equal(1, code2);

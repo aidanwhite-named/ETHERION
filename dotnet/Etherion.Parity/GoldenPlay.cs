@@ -27,8 +27,8 @@ namespace Etherion.Parity
         readonly bool withReason;
         int k;
 
-        // 짠 판(set crafted)의 result에는 reason도 있다(나가기 · 생명 0 …의 글 — crafted.js)
-        public Checker(GoldenMatch g) { this.g = g; withReason = g.set == "crafted"; }
+        // 정답의 result에 reason 열쇠가 있으면(짠 판 — crafted.js가 나가기 · 생명 0 …의 글을 남긴다) C#의 result에도 reason을 넣어 견준다
+        public Checker(GoldenMatch g) { this.g = g; withReason = g.result != null && RawJson.Members(g.result, 0).Any(x => x.key == "reason"); }
         public int Next { get { return k; } }
 
         public static string N(int v) { return Canon.WriteValue(v); }

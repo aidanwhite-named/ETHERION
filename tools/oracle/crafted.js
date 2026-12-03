@@ -26,6 +26,8 @@
    match-specs.json = [{ id, why, branch, seed, rules?, p0, p1, bots: [봇 시드 | null], inject?: [{ kind, who, to?, turn? }] }]
      편: { group, deck?: "base"(기본, STARTER_DECKS) | "elite"(HARD_DECKS) | [[id, n] …], ai?: null | "normal" | "hard" }
      branch: 이 판이 닿아야 하는 갈래 — 기록한 뒤 아래 reached()가 확인하고, 닿지 않으면 멈춘다(조용히 쓰지 않는다).
+       lifeCap = lifeTide의 상한(beginTurn 389 Math.min(RULES.lifeCap, …)) — 판마다 beginTurn · refill을 지켜보기만 하는 감싸개(TIDE_SRC)가
+       "턴 시작 생명 + lifeTide > lifeCap"인 자리를 적는다. 감싸개는 원래 함수를 그대로 부르고 값을 바꾸지 않는다(다른 판의 줄이 바이트까지 그대로).
    줄 = record.js matches 꼴 + rules(있으면) · result.reason, set "crafted". C# Matches_Crafted_MatchGolden이 사건마다 견준다. */
 "use strict";
 const fs = require("fs");
@@ -76,6 +78,25 @@ const QUIT_SRC = (() => {
   return lines.join("\n").replace(/^async function surrender\(\)/, "function surrender()");
 })();
 const NO_SPELL = "이 땅에서는 마법이 지워집니다. (판 규칙 · 오블리온)";   // game.js 119
+/* beginTurn(383) 지켜보기: 규칙 lifeTide가 있고 턴 2부터(389와 같은 조건) 턴 시작 생명 + lifeTide가 RULES.lifeCap을 넘은 편을 __tideCaps에 적는다.
+   tided = 389 바로 뒤의 생명 — 395 refill이 보충한 장수만큼 생명을 깎으므로(141) beginTurn이 끝난 뒤가 아니라 그 편의 refill에 들어설 때 읽는다.
+   원래 beginTurn · refill을 그대로 부르고 돌려준다 — 판은 바뀌지 않는다 */
+const TIDE_SRC = `{
+  const OB = beginTurn, OR = refill;
+  let mid = null;
+  this.__tideCaps = [];
+  refill = function (p) { if (mid && !(p.idx in mid)) mid[p.idx] = p.life; return OR.apply(this, arguments); };
+  beginTurn = function () {
+    const before = G.players.map(p => p.life);
+    mid = {};
+    try { return OB.apply(this, arguments); }
+    finally {
+      const tide = G.rules && G.rules.lifeTide;
+      if (tide && G.turn > 1) G.players.forEach((p, i) => { if (before[i] + tide > RULES.lifeCap) __tideCaps.push({ turn: G.turn, who: i, before: before[i], tided: i in mid ? mid[i] : null }); });
+      mid = null;
+    }
+  };
+}`;
 const MATCH_KEYS = new Set(["id", "why", "branch", "seed", "rules", "p0", "p1", "bots", "inject"]);
 const RULE_KEYS = new Set(["defAll", "hpAll", "coinMul", "lifeTide", "handSize", "noHeal", "freeItem", "noSpell", "name", "text"]);
 
@@ -164,7 +185,7 @@ async function ruleMattered(line) {
 }
 
 /* 기록한 판이 spec.branch 갈래에 닿았나 — 닿았다는 증거 글(없으면 null) */
-async function reached(spec, line, G) {
+async function reached(spec, line, G, V) {
   const L = JSON.parse(line), tl = L.timeline, ev = t => tl.filter(e => e.t === t);
   const ruleLine = spec.rules && spec.rules.text ? `판 규칙 · ${spec.rules.name}: ${spec.rules.text}` : null;
   if (ruleLine && !G.log.some(x => x.text === ruleLine)) return null;   // 863 — 규칙 글은 G.log에만(state에 없다)
@@ -172,6 +193,12 @@ async function reached(spec, line, G) {
     case "text": return ruleLine ? `G.log에 "${ruleLine}"(game.js 863)` : null;
     case "defAll": case "hpAll": case "coinMul": case "lifeTide": case "handSize": case "noHeal": case "freeItem":
       return (await ruleMattered(line)) ? `rules.${spec.branch}를 빼고 같은 수로 다시 두면 판이 갈라진다` : null;
+    case "lifeCap": {
+      const cap = V.ev("RULES.lifeCap"), tide = spec.rules && spec.rules.lifeTide;
+      const c = V.__tideCaps.find(x => x.tided === cap && x.before + tide > cap);
+      return c && (await ruleMattered(line))
+        ? `턴 ${c.turn} ${c.who}번 생명 ${c.before} + ${tide} → ${c.tided}(상한 RULES.lifeCap ${cap} · game.js 389) — 상한에 걸린 자리 ${V.__tideCaps.length}곳 · 규칙을 빼면 판이 갈라진다` : null;
+    }
     case "noSpell": {
       const r = tl.find(e => e.t === "act" && e.ok === false && e.why === NO_SPELL);
       return r && (await ruleMattered(line)) ? `actPlace(${r.a[0]}) 거절 · why "${NO_SPELL}"(game.js 119) · 규칙을 빼면 판이 갈라진다` : null;
@@ -201,11 +228,12 @@ async function craftedMatch(spec) {
   for (const k in spec) if (!MATCH_KEYS.has(k)) throw new Error(`${spec.id}: 모르는 열쇠 ${k}`);
   for (const k in spec.rules || {}) if (!RULE_KEYS.has(k)) throw new Error(`${spec.id}: 모르는 판 규칙 ${k}`);
   const V = R.context(), hooks = craftedHooks(V);
+  V.ev(TIDE_SRC);
   const q = { id: spec.id, set: "crafted", seed: spec.seed, verify: true, rules: spec.rules, p0: sideCfg(V, spec, 0), p1: sideCfg(V, spec, 1) };
   const deciders = [0, 1].map(i => (q["p" + i].isAI ? null : craftedDecider(V, spec, i)));
   const r = await R.playMatch(V, q, deciders, { hooks });
   const line = canon({ id: q.id, set: q.set, seed: q.seed, verify: q.verify, rules: q.rules, p0: q.p0, p1: q.p1, timeline: r.timeline, result: Object.assign({}, r.result, { reason: r.g.reason }) });
-  return { line, proof: await reached(spec, line, r.g) };
+  return { line, proof: await reached(spec, line, r.g, V) };
 }
 
 async function main() {

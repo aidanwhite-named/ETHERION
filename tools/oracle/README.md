@@ -15,7 +15,7 @@ node tools/oracle/fields.js [--smoke] [--dir <폴더>]
 node tools/oracle/test.js record             # 시험 → "record: all ok" (smoke를 네 번 새로 기록 · 다시 두기 — 2분쯤)
 node tools/oracle/crafted.js                 # 짠 전투 · 짠 판(아래 "짠 판") — golden/crafted/(커밋)
                                              #   specs.json → fights.jsonl.gz(C# Fights_Crafted_MatchGolden이 Ported 문 없이 모두 돈다)
-                                             #   match-specs.json → matches.jsonl.gz(C# Matches_Crafted_MatchGolden — 14판)
+                                             #   match-specs.json → matches.jsonl.gz(C# Matches_Crafted_MatchGolden — 15판)
 
 dotnet run --project dotnet/Etherion.Tools -c Release -- parity [--golden <폴더>] [--jobs n] [--no-threshold]   # 같음 문턱(아래)
 dotnet run --project dotnet/Etherion.Tools -c Release -- sim <판 수> <A> <B> [normal|hard] [--seed s] [--jobs n]  # 두 덱 승률(아래)
@@ -67,7 +67,7 @@ dotnet run --project dotnet/Etherion.Tools -c Release -- parity
 - 묶음마다 `total · passed · failed · skipped`를 한 줄씩 찍는다: `fights`(Ported 문 없이 모두) · `fights:crafted` · `matches:botbot` · `matches:botnormal` · `matches:normal` · `matches:hard` · `matches:crafted` · `aideck`(머리 줄 덱 점수 + 줄마다 aiDeckFor) · `online`(서버 판 — views · result). 견주기는 시험과 같은 틀이다(사건 · 걸음마다, 처음 갈라진 곳을 찍는다).
 - 문턱: 모든 묶음 `failed 0` · 건너뜀 0 · 판(matches 파일) ≥ 10,000 · 덮개 689 / 68(아래 R10). 넘으면 마지막 줄 `PARITY OK`(종료 코드 0), 아니면 `PARITY FAILED: <까닭>`(1). 정답 줄을 읽지 못하는 것도 1. `--no-threshold`는 `failed 0`만 본다(smoke 같은 작은 묶음).
 - `--jobs n`(기본 CPU 수)으로 줄 여럿을 함께 돌린다. 결과는 줄 차례로 모아 갈래 수와 상관없이 같다(`Par.Ordered` — Core에는 판끼리 나누는 가변 상태가 없다). smoke에서 `--jobs 1`과 `--jobs 16`의 출력이 시간 말고 같다.
-- 이 기계(16 갈래 · Release)에서 큰 묶음 전체(2026-12-03): fights 5,128 · 짠 전투 31 · 판 10,044(botbot 3,240 · botnormal 3,240 · normal 3,402 · hard 162 — 덮개 채우기 판 0) · 짠 판 14 · aideck 501 · online 500 모두 통과, 덮개 689 / 689 · 68 / 68(기록기 `coverage.json`과 같음) — 벽시계 253초(판 220초 · online 24초 · fights 8초, `dotnet run` 빌드를 넣으면 4분 18초).
+- 이 기계(16 갈래 · Release)에서 큰 묶음 전체(2026-12-03): fights 5,128 · 짠 전투 31 · 판 10,044(botbot 3,240 · botnormal 3,240 · normal 3,402 · hard 162 — 덮개 채우기 판 0) · 짠 판 14(지금은 15) · aideck 501 · online 500 모두 통과, 덮개 689 / 689 · 68 / 68(기록기 `coverage.json`과 같음) — 벽시계 253초(판 220초 · online 24초 · fights 8초, `dotnet run` 빌드를 넣으면 4분 18초).
 
 ### 덮개를 다시 세는 법 (R10)
 
@@ -147,9 +147,9 @@ dotnet run --project dotnet/Etherion.Tools -c Release -- sim 200 B1 G2:elite har
   그다음 줄마다 `aiDeckFor(group, myGroup, player, { scale, seed })` — **더한 것: `myGroup` · `scale`(0.9 ~ 1.1) · `score` · `target` · `ratio` · `base`**(aiDeckFor가 돌려주는 나머지). `out`은 돌려준 덱의 열쇠 차례.
 - **online.jsonl.gz** — 봇 둘이 wording 끔 문맥에서 `server/matchwork.js`와 같은 cfg(`rand: stream(key)` · `seed: HMAC(key, "reflip")` · `verify`)로 둔 판의 수 기록(`log` — `server/match.js`가 쌓는 꼴: 멀리건 둘이 함께 · `{t:"act",p,fn:"order",a:[[uid…]]}` · 전투마다 `{t:"cdone"}`).
   `views`와 `result`는 **진짜 `server/matchwork.js`를 띄워** log 앞부분(`after` = 들어간 마지막 수의 번호, 처음 -1, 멀리건 하나만 든 0은 뺌)마다 물어 얻은 것. `result`에는 matchwork처럼 `reason`이 있다. 살아 있는 판의 결과와 matchwork의 결과가 다르면 기록이 멈춘다.
-- **golden/crafted/matches.jsonl.gz**(짠 판 — R35, `crafted.js`) — 무작위 묶음(판 규칙이 늘 `{}`)이 닿지 못하는 판 갈래 14판: 원정 판 규칙 `defAll` · `hpAll` · `coinMul` · `lifeTide` · `handSize` · `noHeal` · `freeItem` · `noSpell` · `text` 각각 · 나가기(`surrender`) · 가린 마법(`spellHidden` · `eyeOpen`) · 칸 밖 `actMove`(길이 + 2 · −1).
+- **golden/crafted/matches.jsonl.gz**(짠 판 — R35, `crafted.js`) — 무작위 묶음(판 규칙이 늘 `{}`)이 닿지 못하는 판 갈래 15판: 원정 판 규칙 `defAll` · `hpAll` · `coinMul` · `lifeTide` · `handSize` · `noHeal` · `freeItem` · `noSpell` · `text` 각각 · `lifeTide`의 상한(`lifeTide` 5 — 턴 시작 생명 + 5가 `RULES.lifeCap` 50을 넘는 자리) · 나가기(`surrender`) · 가린 마법(`spellHidden` · `eyeOpen`) · 칸 밖 `actMove`(길이 + 2 · −1).
   - 줄 꼴은 matches와 같고 set `crafted`. **더한 것**: `rules`(판 cfg.rules — 있을 때만) · `result.reason` · 사건 `look`(`{ who, eye, hid, spells }` — 보는 사람 0 · 1의 `eyeOpen` · 가린 마법 uid · 편마다 전장의 마법 uid) · `surrender`(`{ who, state }`) · 둘 수 없는 수 `{ t: "act", who, fn, a, ok: false, why?, state }`(why = `canPlay` 글).
-  - 판마다 `branch`에 닿았는지 `crafted.js`의 `reached()`가 기록할 때 본다 — 규칙 판은 규칙을 뺀 다시 두기가 갈라지는지(대조: 규칙을 둔 다시 두기는 같은지)까지, `text`는 G.log 줄(C#은 G.log를 옮기지 않아 나머지 판이 같은지만 본다). 닿지 않으면 쓰지 않고 멈춘다.
+  - 판마다 `branch`에 닿았는지 `crafted.js`의 `reached()`가 기록할 때 본다 — 규칙 판은 규칙을 뺀 다시 두기가 갈라지는지(대조: 규칙을 둔 다시 두기는 같은지)까지, 상한 판은 `beginTurn` · `refill`을 지켜보기만 하는 감싸개가 상한에 걸린 자리(턴 시작 생명 + lifeTide > 50 → 50)를 적은 것까지, `text`는 G.log 줄(C#은 G.log를 옮기지 않아 나머지 판이 같은지만 본다). 닿지 않으면 쓰지 않고 멈춘다.
 - **coverage.json** — `cards`(활성 카드 689장, 0 포함) · `ops`(SPELL_OPS 74개, 0 포함)는 **matches(덮개 채우기 포함)만** 센다. 카드는 진짜 전투가 시작될 때 전장에 있던 카드(아이템 포함) · 계략 마법은 `castHand`로 냈을 때, op는 진짜 전투의 마지막 기록에서 부른 수.
   **더한 것: `byset`**(`fights` · `matches` · `online` 따로) · **`unreachableOps`** — 활성 카드의 `ops`에 이름이 없어 어떤 판으로도 부를 수 없는 op: `echo conjure summon mirror avg mrTideNow`(mrTideNow는 은퇴한 SG3-08만 쓴다). 그래서 "op 74개가 모두 1 이상"은 될 수 없고, 덮개 채우기는 나머지 68개를 채운다.
 - **fields.json** — matches의 state · steps, fights의 sides · steps · after에 나온 종류별 열쇠와 값 종류(`fields.js` 머리 주석). `fields.js`는 파일을 한 줄씩 스트림으로 읽고(큰 묶음 matches는 풀면 수 GB), matches · fights 중 하나라도 없으면 멈춘다.

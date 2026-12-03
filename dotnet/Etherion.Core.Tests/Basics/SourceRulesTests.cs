@@ -10,65 +10,146 @@ using Xunit;
 namespace Etherion.Core.Tests.Basics
 {
     // Core 소스(unity/Packages/com.etherion.core/Runtime/**)의 금지 규칙을 글로 읽어 본다(Task 17).
-    //   주석 · 글 조각은 빼고 코드만 본다. 꼭 필요한 줄은 줄 끝 주석에 "// js-ok <이유>"를 단다.
+    //   주석 · 글 조각은 빼고 코드만 본다. 꼭 필요한 줄은 그 줄 끝 // 주석에 "// js-ok <이유>"를 단다(이유가 없으면 받지 않는다).
     public class SourceRulesTests
     {
         static string RuntimeDir { get { return Path.Combine(RepoPaths.Root, "unity", "Packages", "com.etherion.core", "Runtime"); } }
 
-        const string JsOk = "// js-ok";
+        // 줄 끝 // 주석 안의 "// js-ok…" 뒤에 이유(빈칸 뒤 글자)가 있어야 한다 — 글 조각 · /* */ 안의 js-ok는 줄 끝 주석이 아니라 받지 않는다
+        static readonly Regex JsOkRe = new Regex(@"//\s*js-ok\S*\s+\S");
 
-        // 코드 줄(주석 · 글 조각을 빈칸으로 바꾼 것)과 원래 줄. 여러 줄 /* */ 주석을 따라간다
-        sealed class SrcLine { public string file; public int no; public string raw, code; }
+        // code: 주석 · 글 · 글자 조각을 빈칸으로 바꾼 줄(따옴표는 남김, 보간 글의 {구멍}은 코드 그대로). comment: 그 줄 끝의 // 주석(없으면 null)
+        sealed class SrcLine { public string file; public int no; public string raw, code, comment; }
 
-        static IEnumerable<SrcLine> Lines(string file, string rel)
+        static bool JsOk(SrcLine l) { return l.comment != null && JsOkRe.IsMatch(l.comment); }
+
+        static List<SrcLine> Lines(string text, string rel)
         {
-            bool inBlock = false;
-            var lines = File.ReadAllLines(file);
-            for (int i = 0; i < lines.Length; i++)
+            var (code, comments) = StripFile(text);
+            var raw = text.Replace("\r", "").Split('\n');
+            var cl = code.Replace("\r", "").Split('\n');
+            var r = new List<SrcLine>();
+            for (int i = 0; i < raw.Length; i++)
             {
-                var code = StripLine(lines[i], ref inBlock);
-                yield return new SrcLine { file = rel, no = i + 1, raw = lines[i], code = code };
+                comments.TryGetValue(i + 1, out var c);
+                r.Add(new SrcLine { file = rel, no = i + 1, raw = raw[i], code = cl[i], comment = c });
             }
+            return r;
         }
 
-        static IEnumerable<SrcLine> RuntimeLines()
+        static List<(string rel, string text)> RuntimeFiles()
         {
             Assert.True(Directory.Exists(RuntimeDir), RuntimeDir);
-            foreach (var f in Directory.GetFiles(RuntimeDir, "*.cs", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
-                foreach (var l in Lines(f, Path.GetRelativePath(RuntimeDir, f).Replace('\\', '/'))) yield return l;
+            return Directory.GetFiles(RuntimeDir, "*.cs", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal)
+                .Select(f => (Path.GetRelativePath(RuntimeDir, f).Replace('\\', '/'), File.ReadAllText(f))).ToList();
         }
 
-        // 한 줄에서 // 주석 · /* */ 주석 · "글" · '글자' · @"글"을 빈칸으로(C# 9 — 줄을 넘는 @"글"은 Runtime에 없다)
-        static string StripLine(string s, ref bool inBlock)
+        static List<SrcLine> RuntimeLines()
         {
-            var sb = new StringBuilder(s.Length);
-            for (int i = 0; i < s.Length; i++)
+            var r = new List<SrcLine>();
+            foreach (var (rel, text) in RuntimeFiles()) r.AddRange(Lines(text, rel));
+            return r;
+        }
+
+        static List<SrcLine> Sample(params string[] src) { return Lines(string.Join("\n", src), "sample"); }
+
+        // ---------- 파일 글 → 코드만 ----------
+        // 파일 전체를 한 번에 읽는다 — 줄을 넘는 /* */ · @"…" · 보간 구멍을 따라가므로 여러 줄 글 뒤의 코드도 코드로 본다.
+        //   글: "…" · @"…" · $"…" · $@"…" · @$"…" · '…'. 보간 글의 {구멍}은 코드(같은 규칙으로 다시 읽음 — 구멍 안의 글 · 보간도), {{ · }}는 글,
+        //   구멍의 괄호 깊이 0인 : 뒤(형식 지정)는 글. Core는 C# 9(LangVersion 9.0)라 원시 글("""…""")은 없다.
+        static (string code, Dictionary<int, string> comments) StripFile(string s)
+        {
+            var o = s.ToCharArray();
+            var at = new Dictionary<int, string>();   // 주석 시작 자리 → 주석 글
+            int i = 0;
+            Code(s, o, ref i, false, at);
+            var comments = new Dictionary<int, string>();
+            int line = 1, upto = 0;
+            foreach (var kv in at.OrderBy(x => x.Key))                        // 줄 번호는 앞에서부터 한 번만 센다
             {
-                char c = s[i];
-                if (inBlock)
-                {
-                    if (c == '*' && i + 1 < s.Length && s[i + 1] == '/') { inBlock = false; i++; }
-                    sb.Append(' ');
-                    continue;
-                }
-                if (c == '/' && i + 1 < s.Length && s[i + 1] == '/') break;
-                if (c == '/' && i + 1 < s.Length && s[i + 1] == '*') { inBlock = true; i++; sb.Append(' '); continue; }
-                if (c == '"' || c == '\'')
-                {
-                    bool verbatim = c == '"' && i > 0 && s[i - 1] == '@';
-                    char q = c; sb.Append(q); i++;
-                    while (i < s.Length)
-                    {
-                        if (!verbatim && s[i] == '\\') { i += 2; continue; }
-                        if (s[i] == q) { if (verbatim && i + 1 < s.Length && s[i + 1] == q) { i += 2; continue; } break; }
-                        i++;
-                    }
-                    sb.Append(q);
-                    continue;
-                }
-                sb.Append(c);
+                for (; upto < kv.Key; upto++) if (s[upto] == '\n') line++;
+                comments[line] = kv.Value;
             }
-            return sb.ToString();
+            return (new string(o), comments);
+        }
+
+        static void Blank(char[] o, int k) { if (k < o.Length && o[k] != '\n' && o[k] != '\r') o[k] = ' '; }
+
+        // 코드를 읽는다. hole이면 보간 구멍 — 깊이 0의 } 자리에서 멈춘다(i는 그 }), 깊이 0의 : 부터 } 앞까지는 형식 지정이라 글
+        static void Code(string s, char[] o, ref int i, bool hole, Dictionary<int, string> comments)
+        {
+            int depth = 0;
+            while (i < s.Length)
+            {
+                char c = s[i], n = i + 1 < s.Length ? s[i + 1] : '\0', n2 = i + 2 < s.Length ? s[i + 2] : '\0';
+                if (c == '/' && n == '/')
+                {
+                    int e = s.IndexOf('\n', i); if (e < 0) e = s.Length;
+                    comments[i] = s.Substring(i, e - i).TrimEnd('\r');
+                    for (int k = i; k < e; k++) Blank(o, k);
+                    i = e; continue;
+                }
+                if (c == '/' && n == '*')
+                {
+                    int e = s.IndexOf("*/", i + 2, StringComparison.Ordinal); e = e < 0 ? s.Length : e + 2;
+                    for (int k = i; k < e; k++) Blank(o, k);
+                    i = e; continue;
+                }
+                if (c == '\'') { CharLit(s, o, ref i); continue; }
+                if (c == '"') { Str(s, o, ref i, false, false, comments); continue; }
+                if (c == '@' && n == '"') { i++; Str(s, o, ref i, true, false, comments); continue; }
+                if (c == '$' && n == '"') { i++; Str(s, o, ref i, false, true, comments); continue; }
+                if ((c == '$' && n == '@' || c == '@' && n == '$') && n2 == '"') { i += 2; Str(s, o, ref i, true, true, comments); continue; }
+                if (hole)
+                {
+                    if (c == '(' || c == '[' || c == '{') depth++;
+                    else if (c == ')' || c == ']') depth--;
+                    else if (c == '}') { if (depth == 0) return; depth--; }
+                    else if (c == ':' && depth == 0)
+                    {
+                        while (i < s.Length && s[i] != '}') { Blank(o, i); i++; }
+                        return;
+                    }
+                }
+                i++;
+            }
+        }
+
+        // i는 여는 " — 끝나면 닫는 " 다음. 따옴표는 남기고 안은 빈칸(보간 구멍은 Code로)
+        static void Str(string s, char[] o, ref int i, bool verbatim, bool interp, Dictionary<int, string> comments)
+        {
+            i++;
+            while (i < s.Length)
+            {
+                char c = s[i], n = i + 1 < s.Length ? s[i + 1] : '\0';
+                if (!verbatim && c == '\\') { Blank(o, i); Blank(o, i + 1); i += 2; continue; }
+                if (!verbatim && c == '\n') return;   // 보통 글은 줄을 넘지 않는다
+                if (c == '"')
+                {
+                    if (verbatim && n == '"') { Blank(o, i); Blank(o, i + 1); i += 2; continue; }
+                    i++; return;
+                }
+                if (interp && (c == '{' && n == '{' || c == '}' && n == '}')) { Blank(o, i); Blank(o, i + 1); i += 2; continue; }
+                if (interp && c == '{')
+                {
+                    i++;
+                    Code(s, o, ref i, true, comments);
+                    if (i < s.Length) i++;            // 구멍을 닫는 }
+                    continue;
+                }
+                Blank(o, i); i++;
+            }
+        }
+
+        static void CharLit(string s, char[] o, ref int i)
+        {
+            i++;
+            while (i < s.Length && s[i] != '\'' && s[i] != '\n')
+            {
+                if (s[i] == '\\') { Blank(o, i); i++; }
+                if (i < s.Length) { Blank(o, i); i++; }
+            }
+            if (i < s.Length && s[i] == '\'') i++;
         }
 
         // ---------- Core_HasNoForbiddenCalls ----------
@@ -84,41 +165,87 @@ namespace Etherion.Core.Tests.Basics
             (new Regex(@"\bSystem\.Reflection\b"), "리플렉션 — Core 금지"),
         };
 
-        // static 가변 필드: static이면서 readonly · const가 아닌 필드, 또는 set이 있는 static 속성
-        static string StaticMutable(string code)
+        const int DeclLines = 60;   // static 선언을 따라 읽는 줄 수(Allman — { get; set; } · = … 이 다음 줄에)
+
+        static readonly HashSet<string> Modifiers = new HashSet<string>(StringComparer.Ordinal)
+            { "static", "public", "private", "internal", "protected", "new", "unsafe", "volatile", "readonly", "extern", "ref" };
+
+        // ( 가 튜플 형식을 여는가: 바로 앞 낱말이 한정자(static · public …)이거나 바로 앞이 < · , (형식 인자 안) — 아니면 메서드 · 호출의 (
+        static bool TupleType(string d, int p)
         {
-            var m = Regex.Match(code, @"\bstatic\b");
+            int k = p - 1;
+            while (k >= 0 && char.IsWhiteSpace(d[k])) k--;
+            if (k < 0) return false;
+            if (d[k] == '<' || d[k] == ',') return true;
+            int e = k;
+            while (k >= 0 && (char.IsLetterOrDigit(d[k]) || d[k] == '_')) k--;
+            return e > k && Modifiers.Contains(d.Substring(k + 1, e - k));
+        }
+
+        static int Close(string d, int p, char open, char close)
+        {
+            int depth = 0;
+            for (int k = p; k < d.Length; k++)
+            {
+                if (d[k] == open) depth++;
+                else if (d[k] == close && --depth == 0) return k;
+            }
+            return -1;
+        }
+
+        // static 가변 전역: static이면서 readonly · const가 아닌 필드(튜플 형식 포함), set이 있는 static 속성, static event.
+        //   선언은 static이 있는 줄부터 같은 파일의 다음 줄들까지 이어 읽는다(Allman). 찾은 것은 static이 있는 줄에 단다
+        static string StaticMutable(IReadOnlyList<SrcLine> L, int at)
+        {
+            var m = Regex.Match(L[at].code, @"\bstatic\b");
             if (!m.Success) return null;
-            int stop = code.IndexOfAny(new[] { '=', ';', '(', '{' }, m.Index);
-            if (stop < 0) return null;                                       // 선언이 다음 줄로 이어짐 — 아래 줄에서 보지 않는다(Runtime에 없다)
-            var head = code.Substring(0, stop);
-            if (Regex.IsMatch(head, @"\b(readonly|const|class|struct|interface|enum|delegate|event|operator|extern|using)\b")) return null;
-            char t = code[stop];
-            if (t == '(') return null;                                       // 메서드 · 로컬 함수
+            var sb = new StringBuilder(L[at].code);
+            for (int k = at + 1; k < L.Count && k <= at + DeclLines && L[k].file == L[at].file; k++) sb.Append('\n').Append(L[k].code);
+            var d = sb.ToString();
+            int hs = d.LastIndexOfAny(new[] { ';', '{', '}' }, m.Index) + 1;   // 이 선언의 머리(앞 선언 · 블록 뒤부터)
+            int pos = m.Index, stop;
+            while (true)
+            {
+                stop = d.IndexOfAny(new[] { '=', ';', '(', '{' }, pos);
+                if (stop < 0) return "static 선언의 끝을 " + DeclLines + "줄 안에서 찾지 못함 — 검사기가 읽지 못한 꼴";
+                if (d[stop] != '(' || !TupleType(d, stop)) break;
+                int close = Close(d, stop, '(', ')');
+                if (close < 0) return "static 선언의 튜플 형식이 닫히지 않음 — 검사기가 읽지 못한 꼴";
+                pos = close + 1;                                               // static (int, int) X … — 튜플 형식을 건너 다음을 본다
+            }
+            var head = d.Substring(hs, stop - hs);
+            if (Regex.IsMatch(head, @"\bevent\b")) return "static event — 구독자 목록이 가변 전역 상태";
+            if (Regex.IsMatch(head, @"\b(readonly|const|class|struct|interface|enum|delegate|operator|extern|using)\b")) return null;
+            char t = d[stop];
+            if (t == '(') return null;                                       // 메서드 · 로컬 함수 · 정적 생성자
             if (t == '{')                                                    // 속성: set이 있으면 가변
-                return Regex.IsMatch(code.Substring(stop), @"\bset\b") ? "static 속성에 set — 가변 전역 상태" : null;
-            if (t == '=' && stop + 1 < code.Length && code[stop + 1] == '>') return null;   // static X P => …(읽기 전용 속성)
+            {
+                int end = Close(d, stop, '{', '}');
+                if (end < 0) return "static 속성의 끝을 " + DeclLines + "줄 안에서 찾지 못함 — 검사기가 읽지 못한 꼴";
+                return Regex.IsMatch(d.Substring(stop, end - stop + 1), @"\bset\b") ? "static 속성에 set — 가변 전역 상태" : null;
+            }
+            if (t == '=' && stop + 1 < d.Length && d[stop + 1] == '>') return null;   // static X P => …(읽기 전용 속성)
             return "static 가변 필드 — readonly/const로(전역 가변 상태 금지)";
         }
 
-        static List<string> ForbiddenIn(IEnumerable<SrcLine> lines)
+        static List<string> ForbiddenIn(IReadOnlyList<SrcLine> lines)
         {
             var bad = new List<string>();
-            foreach (var l in lines)
+            for (int i = 0; i < lines.Count; i++)
             {
-                if (l.raw.Contains(JsOk)) continue;
+                var l = lines[i];
+                if (JsOk(l)) continue;
                 foreach (var (re, why) in Forbidden)
                     if (re.IsMatch(l.code)) bad.Add(l.file + ":" + l.no + ": " + why + "\n    " + l.raw.Trim());
-                var sm = StaticMutable(l.code);
+                var sm = StaticMutable(lines, i);
                 if (sm != null) bad.Add(l.file + ":" + l.no + ": " + sm + "\n    " + l.raw.Trim());
             }
             return bad;
         }
 
-        static IEnumerable<SrcLine> Sample(params string[] src)
+        static void One(List<string> found, string where)
         {
-            bool inBlock = false;
-            for (int i = 0; i < src.Length; i++) yield return new SrcLine { file = "sample", no = i + 1, raw = src[i], code = StripLine(src[i], ref inBlock) };
+            Assert.True(found.Count == 1 && found[0].StartsWith(where, StringComparison.Ordinal), "expected one finding at " + where + ", got:\n" + string.Join("\n", found));
         }
 
         // Step 1: Runtime의 어느 코드 줄도 금지 꼴을 쓰지 않는다(줄 끝 // js-ok <이유>만 빼고)
@@ -139,6 +266,36 @@ namespace Etherion.Core.Tests.Basics
                 "public static JsNullable<T> Null { get { return default; } }", "static int G => 1;", "static class S {", "using static System.Math;")));
             Assert.Empty(ForbiddenIn(Sample("// (int) 캐스트를 쓰지 않는다", "var s = \"(int) static x;\";", "/* Math.Round(", "  .Sort( */ int a = 1;")));
             Assert.Empty(ForbiddenIn(Sample("return (int)l;   // js-ok: 범위를 확인한 정수")));
+            // js-ok: 줄 끝 // 주석에서 이유와 함께만
+            One(ForbiddenIn(Sample("return (int)l;   // js-ok")), "sample:1:");
+            One(ForbiddenIn(Sample("return (int)l;   // js-ok:")), "sample:1:");
+            One(ForbiddenIn(Sample("var s = \"// js-ok: 글 안\"; int a = (int)b;")), "sample:1:");
+            One(ForbiddenIn(Sample("int a = (int)b; /* // js-ok: 막힌 주석 */ int c = 1;")), "sample:1:");
+            // 보간 글의 {구멍}은 코드 · 글 · 형식 지정은 글
+            One(ForbiddenIn(Sample("var t = $\"{(int)x} 개\";")), "sample:1:");
+            One(ForbiddenIn(Sample("var t = $@\"줄 {Math.Round(x)}\";")), "sample:1:");
+            One(ForbiddenIn(Sample("var t = $\"{f($\"{(int)x}\")}\";")), "sample:1:");
+            Assert.Empty(ForbiddenIn(Sample("var t = $\"(int) {x:0.0} {{(int)}} 개\";", "var u = @$\"{y,5} .Sort(\";")));
+            // 여러 줄 @"…" 뒤의 코드도 본다(글 안의 꼴은 보지 않는다)
+            One(ForbiddenIn(Sample("var s = @\"첫 줄", "둘째 줄 \"\" 따옴표\"; int k = (int)z;")), "sample:2:");
+            Assert.Empty(ForbiddenIn(Sample("var s = @\"첫 줄", "(int) 둘째 줄 .Sort(\";")));
+            // Allman: 다음 줄의 { get; set; } · = …
+            One(ForbiddenIn(Sample("public static int Hits", "{", "    get; set;", "}")), "sample:1:");
+            One(ForbiddenIn(Sample("public static List<int> Cache", "    = new List<int>();")), "sample:1:");
+            Assert.Empty(ForbiddenIn(Sample("public static int Hits", "{", "    get { return 1; }", "}", "static void M()", "{", "    set = 1;", "}")));
+            // 튜플 형식 static 필드는 필드(메서드가 아니다)
+            One(ForbiddenIn(Sample("static (int, int) Pair;")), "sample:1:");
+            One(ForbiddenIn(Sample("static List<(int, int)> L = new List<(int, int)>();")), "sample:1:");
+            Assert.Empty(ForbiddenIn(Sample("public static (CardInst it, int s)? BestHost(Match m) { return null; }", "static readonly (int, int) P = (1, 2);")));
+            // static event는 가변 전역 상태
+            One(ForbiddenIn(Sample("public static event Action Changed;")), "sample:1:");
+
+            // 읽기가 파일 끝까지 코드로 돌아오는가: Runtime 파일마다 끝에 금지 줄을 붙이면 꼭 그 줄 하나만 잡힌다(닫히지 않은 글 · 주석이 뒤를 가리지 않는다)
+            foreach (var (rel, text) in RuntimeFiles())
+            {
+                var L = Lines(text.TrimEnd() + "\nint probe = (int)x;", rel);
+                One(ForbiddenIn(L), rel + ":" + L.Count + ":");
+            }
 
             var bad = ForbiddenIn(RuntimeLines());
             Assert.True(bad.Count == 0, bad.Count + " forbidden line(s) in Runtime (fix with JsMath/JsSort, or end the line with // js-ok <reason>):\n" + string.Join("\n", bad));
@@ -148,9 +305,12 @@ namespace Etherion.Core.Tests.Basics
 
         // R17: C#의 CARD_LIST · CARDS 차례는 깃발 파일 차례(manifest.groups)라 JS 전체 차례(판 갱신 물결)와 다르다.
         //   그래서 Runtime은 이 둘을 깃발로 거르지 않고 통째로 돌면 안 된다. 코드에서 CARD_LIST · CARDS가 나오는 자리는
-        //   [id] · TryGetValue · ContainsKey · .Count(속성) · 대입 왼쪽 · 필드 선언만 된다. 그 밖(foreach · LINQ · 다른 이름에 담기 · 함수에 넘기기)은
-        //   같은 줄에서 .group == 으로 거르거나 // js-ok <이유>를 단다.
+        //   [id] · TryGetValue · ContainsKey · .Count(속성) · 대입 왼쪽 · 필드 선언, 그리고 그 쓰임을 바로 깃발로 거르는 꼴만 된다:
+        //     foreach (var c in D.CARD_LIST) if (c.group == g …) — 그 고리의 변수를 거르고, 조건은 .group == 하나(&& 더하기만, || 없음)
+        //     D.CARD_LIST.Where(c => c.group == g …) — 같은 조건
+        //   같은 줄의 다른 자리에 .group ==이 있어도 이 쓰임을 거르지 않으면 받지 않는다. 그 밖은 // js-ok <이유>.
         static readonly Regex CardsUse = new Regex(@"\b(CARD_LIST|CARDS)\b");
+        const string GroupCond = @"\.group\s*==\s*(?:""[^""]*""|[\w.]+)\s*(?:&&[^|()]*)?\)";
 
         static bool SafeUse(string code, Match m)
         {
@@ -160,6 +320,9 @@ namespace Etherion.Core.Tests.Basics
             if (Regex.IsMatch(rest, @"^\s*\.\s*Count\b(?!\s*\()")) return true;                   // 수
             if (Regex.IsMatch(rest, @"^\s*=(?![=>])")) return true;                               // d.CARDS = … (대입 왼쪽)
             if (Regex.IsMatch(code, @"^\s*public\s+[\w<>,\s.]+\s+" + m.Value + @"\s*;")) return true; // 필드 선언
+            if (Regex.IsMatch(rest, @"^\s*\.\s*Where\s*\(\s*(\w+)\s*=>\s*\1" + GroupCond)) return true;   // .Where(c => c.group == g)
+            foreach (Match f in Regex.Matches(code, @"foreach\s*\(\s*var\s+(\w+)\s+in\s+[\w.]*\b" + m.Value + @"\s*\)\s*if\s*\(\s*\1" + GroupCond))
+                if (f.Index <= m.Index && m.Index < f.Index + f.Length) return true;          // foreach … if (c.group == g) — 이 쓰임이 그 고리의 것
             return false;
         }
 
@@ -168,8 +331,7 @@ namespace Etherion.Core.Tests.Basics
             var bad = new List<string>();
             foreach (var l in lines)
             {
-                if (l.raw.Contains(JsOk)) continue;
-                if (Regex.IsMatch(l.code, @"\.group\s*==")) continue;                              // 같은 줄에서 깃발로 거른다
+                if (JsOk(l)) continue;
                 foreach (Match m in CardsUse.Matches(l.code))
                     if (!SafeUse(l.code, m)) { bad.Add(l.file + ":" + l.no + ": " + l.raw.Trim()); break; }
             }
@@ -187,10 +349,17 @@ namespace Etherion.Core.Tests.Basics
             Assert.Single(WholeListIn(Sample("if (D.CARD_LIST.Count() > 0) x = 1;")));
             Assert.Empty(WholeListIn(Sample("foreach (var c in D.CARD_LIST) if (c.group == g) r.Add(c);", "var c = D.CARDS[id];", "D.CARDS.TryGetValue(id, out c);",
                 "if (!D.CARDS.ContainsKey(id)) return;", "int n = d.CARDS.Count;", "d.CARDS = new OrderedMap<string, CardDef>();", "public IReadOnlyList<CardDef> CARD_LIST;",
-                "// foreach (var c in CARD_LIST)", "Pick(D.CARD_LIST, rnd);   // js-ok: 이유")));
+                "// foreach (var c in CARD_LIST)", "Pick(D.CARD_LIST, rnd);   // js-ok: 이유", "var r = D.CARD_LIST.Where(c => c.group == g && c.lv > 1).ToList();",
+                "foreach (var c in D.CARD_LIST) if (c.group == \"B1\") r.Add(c);")));
+            // .group ==은 그것이 거르는 쓰임만 받는다
+            Assert.Single(WholeListIn(Sample("var all = D.CARDS.Values.ToList(); if (x.group == g) y();")));
+            Assert.Single(WholeListIn(Sample("foreach (var c in D.CARD_LIST) if (c.group == g || all) r.Add(c);")));
+            Assert.Single(WholeListIn(Sample("foreach (var c in D.CARD_LIST) if (d.group == g) r.Add(c);")));
+            Assert.Single(WholeListIn(Sample("foreach (var c in D.CARD_LIST) if (c.group == g) r.Add(D.CARD_LIST);")));
+            Assert.Single(WholeListIn(Sample("Pick(D.CARD_LIST, rnd);   // js-ok")));
 
             var bad = WholeListIn(RuntimeLines());
-            Assert.True(bad.Count == 0, bad.Count + " line(s) use CARD_LIST/CARDS as a whole (R17 — filter by .group == on the line, or end it with // js-ok <reason>):\n" + string.Join("\n", bad));
+            Assert.True(bad.Count == 0, bad.Count + " line(s) use CARD_LIST/CARDS as a whole (R17 — filter that use with .group ==, or end the line with // js-ok <reason>):\n" + string.Join("\n", bad));
         }
     }
 }

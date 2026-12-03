@@ -874,7 +874,7 @@ namespace Etherion.Core.Tests.ParityKit
             }
         }
 
-        // ---------- 큰 묶음 전체(ETHERION_FULL=1) ----------
+        // ---------- 큰 묶음 전체(ETHERION_GOLDEN=tools/oracle/golden — 없으면 건너뜀, R36) ----------
 
         [FullGoldenFact]
         public void Step_RoundTrip_FullGolden()
