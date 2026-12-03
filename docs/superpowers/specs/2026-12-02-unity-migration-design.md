@@ -55,7 +55,9 @@
 - **IL2CPP**(iOS 필수 · 안드로이드): 런타임 코드 생성 · 무거운 리플렉션은 쓰지 않는다. 쓰이지 않는 코드 잘림은 `link.xml`로 막는다.
 - **iOS 빌드 · 서명**: 맥 + Xcode + Apple 개발자 계정이 필요하다. 지금 맥미니에는 Xcode가 없다.
 - **이 PC**: Unity 미설치. .NET 10 SDK · Node 22 · Python 있음.
+  - **2026-12-03 바뀜**: 작업 기계가 맥(Apple Silicon · Xcode 27.2 · .NET 10)이 됐다. 안드로이드 · macOS · iOS를 여기서 빌드하고, 윈도우는 교차 빌드(Mono)만. 자세한 것은 3단계 계획의 "호스트 변경" 절.
 - **서버 자리**: 시험은 Tailscale(지금 맥미니 · Funnel https). **서비스는 별도의 실서버**(사용자 결정) — 어떤 리눅스 서버에서도 돌아야 하고, 맥미니 · Tailscale에 기대면 안 된다.
+  - **2026-12-03 바뀜**: 실서버는 **오라클 클라우드**(`etherion-oci`, Caddy HTTPS, `tools/deploy_oci.sh`)이고 지금 Node 서버가 실제 사용자 데이터로 돈다. **C# 서버는 같은 오라클 기계의 옆 포트**에서 `db.json` **복사본**으로 시험하고(Node · 실데이터는 그대로), 전환하는 날 Caddy가 가리키는 곳만 바꾼다(사용자 결정).
 - **계정 이어 받기**:
   - 비밀번호 `scrypt$<salt hex>$<hash hex>`(N=16384, r=8, p=1, 32바이트)를 그대로 검증한다.
   - 이메일 `HMAC-SHA256(secret, "email:"+주소)` 열쇠와 AES-256-GCM `v1.iv.tag.ct`도 그대로 쓴다.

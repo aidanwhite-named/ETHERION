@@ -35,6 +35,10 @@ namespace Etherion.Tools
       판 시드: 판 k(0부터)의 시드 = s + k(--seed 기본 1). 같은 인자면 늘 같은 판 · 같은 결과(--jobs와 상관없이).
         JS 도구(Math.random)와 달리 시드가 정해져 있다. 판 cfg = { mode: ""ai"", headless, seed, verify: true } — 어려움은 HARD.sims 10번 고정(정답 묶음과 같다).
       출력: wins A <a> · B <b> · draw <d> · games <n> …
+
+  selfcheck [--out <파일>]
+      Unity 자체 검사 파일을 쓴다(기본 unity/Assets/Etherion/Resources/selfcheck.json): 컴퓨터끼리 판 10개의 .NET 해시 + 숫자 글 경우(Core Flow/SelfCheck).
+      기기(Mono · IL2CPP)가 같은 판을 돌려 같은 해시를 내는지 본다. 데이터 · Core가 바뀌면 다시 만든다(시험 SelfCheckFileTests가 알린다).
 ";
 
         public static int Main(string[] args)
@@ -55,6 +59,7 @@ namespace Etherion.Tools
                         catch (UsageException) { throw; }
                         catch (Exception e) { o.WriteLine(e.ToString()); o.WriteLine("PARITY FAILED: " + e.GetType().Name + ": " + e.Message); return 1; }   // 정답 줄을 읽지 못함 등 — 실패는 늘 1
                     case "sim": return Sim.Run(args.Skip(1).ToArray(), o);
+                    case "selfcheck": return SelfCheckCmd.Run(args.Skip(1).ToArray(), o);
                 }
                 throw new UsageException("모르는 명령 " + args[0]);
             }

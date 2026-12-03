@@ -1,0 +1,14 @@
+# Unity가 만드는 것 · 빌드 결과 · 생성 재료(tools/unity/sync.py)
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/Builds/
+/.utmp/
+/Assets/Etherion/Imported/
+/Assets/Etherion/Imported.meta
+*.csproj
+*.sln
+.vs/
+.idea/

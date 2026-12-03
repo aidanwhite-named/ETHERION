@@ -18,6 +18,17 @@
 - 떠오르는 글은 웹처럼 `(target, text, cls)`를 읽는다. 형이 있는 사건 필드(설계 6.3 사건 모델의 나머지)는 4단계 연출 지휘자와 함께 붙인다 — 계획 1 범위 글의 "3단계에서"를 4단계로 미룬다(이 계획은 기본 연출까지라서).
 - 웹판 전투 화면 목록: `docs/unity/WEB_BATTLE.md` — 화면 Task들이 "웹판과 같게"라고 할 때 따라가 읽는 파일:줄.
 
+## 호스트 변경 — 맥에서 짓는다 (2026-12-03, 사용자 확인)
+
+작업 기계가 윈도우 PC에서 **맥(Apple Silicon arm64 · Xcode 27.2 · .NET 10 · Python)**으로 바뀌었다. 아래가 이 계획의 윈도우 전제를 덮는다(본문의 "이 PC(윈도우)" 줄보다 이 절이 먼저다).
+
+- **에디터 설치**: Unity CLI(`unity`)로 6000.3 LTS(계획의 6000.3.29f1, 없으면 그 줄의 최신 패치) + 모듈 `android`(SDK · NDK · OpenJDK 포함) · `ios` · `mac-il2cpp` · `windows-mono`. 로그인 · 라이선스는 사용자가 Hub에서 한다.
+- **이 맥에서 빌드 · 확인하는 것**: 안드로이드(IL2CPP · ARM64) · **macOS**(IL2CPP · Apple Silicon + Intel) · **iOS**(Xcode 프로젝트 내보내기 → 시뮬레이터 빌드로 켜지는지까지. 기기 서명 · 스토어는 7단계) · 윈도우(Mono · x86_64, 교차 빌드 — 이 맥에서 실행은 못 한다).
+- **자체 검사(Review Focus 2)**: 윈도우 EXE 대신 **macOS 앱**을 `-batchmode -nographics -etherion-selfcheck <파일>`로 돌려 자동 확인한다(IL2CPP 경로). iOS는 시뮬레이터에서 화면으로, 안드로이드는 화면(또는 에뮬레이터 `tools/android/emulator.sh`)으로.
+- **`build.py`**: `android | mac | ios | windows | all [--zip]`. `all` = 넷 다, mac 자체 검사 PASS가 아니면 실패.
+- **3단계 끝**: 네 플랫폼에서 한 판이 끝까지 돎 — 안드로이드 · macOS · iOS(시뮬레이터)는 이 맥에서, 윈도우 EXE는 윈도우 기계에서 사용자가 한 번 켜 본다.
+- **겹치는 옛 도구**: `tools/unity_export/`(export_all.js · sync_assets.py, `unity/EtherionUnity/`를 가정)는 이 계획 이전에 따로 만든 것이다. 이 계획은 `tools/oracle/export.js` → Core `Data/` → `tools/unity/sync.py` 길을 쓴다. `tools/unity_export/`는 지우지 않고 쓰지도 않는다 — 정리는 사용자에게 묻는다.
+
 ## Global Constraints
 
 - Unity 에디터는 **6000.3.29f1**. 프로젝트 폴더는 `unity/`(이미 있는 `unity/Packages/com.etherion.core`를 그대로 둔다).

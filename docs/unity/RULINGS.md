@@ -106,3 +106,7 @@ R38 · R42 · R44 · R48 · R49와 최종 검토 분류에서 뽑아 **그 일�
 - 스냅샷 네 자리를 필드 목록 하나로 통일(R48): `MatchFlow.Combat.cs` `CloneForCombat`, `Engine.AiState.cs` `CloneSide`, `Engine.Ctx.cs` `RecPush`의 `SnapPlayer`, `MatchFlow.Combat.cs` `ApplySnap`.
 - 사용자에게 물을 것: `moveField`에서 `to<0`이면 카드가 `committed` 없이 사라져 그 턴에 셔플이 가능해진다 — 클라이언트가 권위 서버에 이것을 일으킬 수 있다.
 - `tools/cardsim` 이식(명세 §7, 계획 1에 빠짐).
+
+### 2026-12-03 Unity 3단계 시작 (맥)
+- **자체 검사는 Core에 한 벌**(`Runtime/Flow/SelfCheck.cs`): 계획은 Unity `Watch/SelfCheck`와 dotnet `Tools/SelfCheck.cs` 두 곳을 적었지만, 판 해시를 내는 코드가 두 벌이면 그 자체가 어긋날 수 있어 Core에 두고 둘 다 부른다. 규칙은 건드리지 않는다(`Headless.Play`를 부르기만) — `selfcheck.json`(커밋)은 `dotnet run --project dotnet/Etherion.Tools -c Release -- selfcheck`.
+- **기준 견줌에서 뺀 파일**: `server/traffic_guard.js`(오라클 월 트래픽 차단기, `d23e0bb8`). 규칙 파일이 읽지 않는 운영 도구라 기준 커밋을 옮기지 않고 견줌에서만 뺐다 — `BaselineGuard.Excluded`(dotnet) · `BASELINE_EXCLUDED`(`tools/oracle/load.js`)를 같게 둔다. 규칙에 닿는 파일은 여기 넣지 않는다(§7 절차).

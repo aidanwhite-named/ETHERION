@@ -1,0 +1,6 @@
+<!-- IL2CPP 코드 잘림에서 지킬 어셈블리(3단계 계획 Task 1) — Core는 데이터를 리플렉션 없이 읽지만 Newtonsoft는 리플렉션을 쓴다 -->
+<linker>
+  <assembly fullname="Etherion.Core" preserve="all" />
+  <assembly fullname="Etherion.Client" preserve="all" />
+  <assembly fullname="Newtonsoft.Json" preserve="all" />
+</linker>
