@@ -52,6 +52,8 @@ namespace Etherion.Core.Data
         public OrderedMap<string, OrderedMap<string, int>> STARTER_DECKS, HARD_DECKS;
         public Keywords KW;
         public Tables T;
+        // 메타 규칙의 표(Data/meta.json, 서버 계획 Task 5). 파일이 없으면 null — 대전 규칙은 이것 없이 돈다
+        public Etherion.Core.Meta.MetaTables Meta;
 
         // dataDir = Data/ 폴더
         public static GameData Load(string dataDir)
@@ -108,6 +110,13 @@ namespace Etherion.Core.Data
             }
             if (d.STARTER_DECKS == null) throw new DataException("decks.json: missing key 'STARTER_DECKS'");
             if (d.HARD_DECKS == null) throw new DataException("decks.json: missing key 'HARD_DECKS'");
+
+            // meta.json은 있으면 읽는다(readFile이 null을 주거나 파일이 없다고 던지면 없음). 있는데 어긋나면 다른 파일처럼 DataException
+            string meta = null;
+            try { meta = readFile("meta.json"); }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+            if (meta != null) d.Meta = Etherion.Core.Meta.MetaTables.Read(meta, d.CARDS);   // js-ok: 카드 수 · id 확인만(차례에 기대는 규칙 아님)
             return d;
         }
 

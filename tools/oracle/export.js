@@ -36,7 +36,7 @@ const SPLIT = ["WORDING"];   // js/wording.js: { changed(바꾼 글 기록), uni
 const SKIP = { ABIL_SLOT_CACHE: "WeakMap — js/cards.js abilSlotsOf의 메모(실행 중 상태, 데이터 아님)" };
 
 function main() {
-  assertBaseline(["js", "index.html"], "export.js");
+  assertBaseline(["js", "index.html", "server/rules.js"], "export.js");   // meta.json은 서버 규칙 문맥(server/rules.js)에서 뽑는다
   const args = process.argv.slice(2);
   const oi = args.indexOf("--out");
   const OUT = oi >= 0 && args[oi + 1] ? path.resolve(args[oi + 1]) : path.join(ROOT, "unity", "Packages", "com.etherion.core", "Data");
@@ -101,6 +101,7 @@ function main() {
     "tables.json": tables
   };
   for (const f in cardFiles) files[`cards/${f}.json`] = cardFiles[f];
+  files["meta.json"] = metaExport(chainOnly, Object.keys(CARDS), dropped);
 
   /* 쓰기 — cards/에 이번에 쓰지 않는 .json이 남아 있으면 지운다(없어진 깃발) */
   fs.mkdirSync(path.join(OUT, "cards"), { recursive: true });
@@ -116,6 +117,80 @@ function main() {
   console.log(`  카드 ${Object.keys(CARDS).length}장(active ${CARD_LIST.length}) · 함수 ${functions.length} · tables ${Object.keys(tables).length} · chainOnly ${chainOnly.length} · skipped ${Object.keys(skipped).join(", ") || "없음"}`);
   const d = Object.entries(dropped);
   if (d.length) console.log(`  undefined라 빠진 속성: ${d.map(([k, n]) => `${k} ×${n}`).join(" · ")}`);
+}
+
+/* ---------- meta.json (서버 계획 Task 5) ----------
+   메타 규칙(Store · 경제 · 교역 · 레벨 · 순례 · 원정 · 보상 · 합성 · 수첩)이 읽는 값. 서버가 쓰는 문맥 그대로(server/rules.js load() —
+   읽기만 한다, 파일 차례도 서버 차례: data.js ~ economy.js, 그다음 EXTRA)에서 뽑는다. 기존 Data/ 파일은 건드리지 않는다(바이트 그대로).
+     files      서버 문맥이 읽은 메타 파일 차례(grades.js 뒤). 덮어쓰기(level.js의 addGold · quests.js의 감싸기)가 이 차례로 쌓인다.
+     tables     메타 파일이 만든 전역 가운데 함수 · 코드 묶음이 아닌 것(파일 · 선언 차례). 값 안의 함수 칸은 빼고 functions에 경로를 적는다.
+     data       데이터 파일(data.js ~ grades.js)의 전역 중 manifest.chainOnly에 있지만(대전 규칙은 안 씀) 메타 파일이 이름으로 부르는 것.
+     cardFields · cards   카드마다 미리 계산한 값(CARDS 차례, 한 줄에 하나) — 규칙 함수의 결과를 표로(관리자 상점 설정이 없을 때의 값).
+     functions  메타 파일의 맨 위 함수 · 함수 값 칸(이름.칸 · 이름[id].칸) — 값을 쓰지 않는다. 옮길 코드 목록(Task 7~11).
+     code       코드 묶음 객체(Store · TradeLocal · TA …)마다 함수 이름(덮어쓰기가 다 끝난 뒤의 열쇠 차례).
+     skipped    쓰지 않은 전역과 까닭. */
+const META_CODE = ["Store", "ChatNet", "TA", "TradeLocal", "TradeAPI", "LevelUI", "Exp"];
+const META_SKIP = {
+  BOOK_POOL: "실행 중 캐시(quests.js questBookPool의 메모, 처음엔 null) — 데이터 아님",
+  ACH: "ACHIEVEMENTS를 id로 찾는 표(같은 객체) — ACHIEVEMENTS에서 만든다"
+};
+const META_CARD_FIELDS = [
+  ["grade", "gradeOf(c)"],
+  ["maxCopies", "maxCopiesOf(c)"],
+  ["cardPrice", "cardPrice(c)"],
+  ["shopPriceBase", "shopPriceBase(c)"],
+  ["stockMax", "stockMax(c)"],
+  ["tradable", "shopTradable(c)"]
+];
+function metaExport(chainOnly, cardIds, dropped) {
+  const { load: loadServerRules } = require(path.join(ROOT, "server", "rules.js"));
+  const R = loadServerRules();
+  const ev = s => vm.runInContext(s, R.ctx);
+  const at = R.files.indexOf("js/grades.js");
+  if (at < 0) throw new Error("meta: 서버 문맥에 js/grades.js가 없다");
+  const metaFiles = R.files.slice(at + 1);
+  const srcs = metaFiles.map(f => [f, fs.readFileSync(path.join(ROOT, f), "utf8")]);
+
+  /* 메타 파일의 맨 위 선언(줄 첫머리의 const · let · var · function · class) + globalThis.X = … */
+  const names = [];
+  for (const [f, src] of srcs) {
+    for (const m of src.matchAll(/^(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)|^(?:if\s*\([^\n]*\)\s*)?globalThis\.([A-Za-z_$][\w$]*)\s*=/gm)) {
+      const n = m[1] || m[2];
+      if (!names.some(x => x.n === n)) names.push({ n, f });
+    }
+  }
+  const tables = {}, functions = [], code = {}, skipped = {};
+  for (const { n, f } of names) {
+    if (ev(`typeof ${n}`) === "undefined") throw new Error(`meta: ${f}의 ${n}이 서버 문맥에 없다`);
+    const v = ev(n);
+    if (META_SKIP[n]) { skipped[n] = META_SKIP[n]; continue; }
+    if (typeof v === "function") { functions.push(n); continue; }
+    if (META_CODE.includes(n)) { code[n] = Object.keys(v).filter(k => typeof v[k] === "function"); continue; }
+    tables[n] = plain(dropFns(v, n, functions), n, "meta.json", dropped);
+  }
+  for (const n of META_CODE.concat(Object.keys(META_SKIP))) if (!names.some(x => x.n === n)) throw new Error(`meta: ${n}이 메타 파일의 맨 위 선언에 없다`);
+
+  /* 데이터 파일 전역 중 chainOnly인데 메타 코드가 부르는 것 */
+  const used = usedBy(srcs.map(([f, s]) => stripComments(s)));
+  const data = {};
+  for (const n of chainOnly) if (used(n)) data[n] = plain(ev(n), n, "meta.json", dropped);
+
+  const rows = JSON.parse(ev(`JSON.stringify(${JSON.stringify(cardIds)}.map(id => { const c = CARDS[id]; return [id, ${META_CARD_FIELDS.map(x => x[1]).join(", ")}]; }))`));
+  const cards = {};
+  for (const r of rows) cards[r[0]] = r.slice(1);
+
+  return { baseline: BASELINE, files: metaFiles, tables, data, cardFields: META_CARD_FIELDS.map(x => x[0]), cards, functions, code, skipped };
+}
+/* 값 안의 함수 칸을 뺀 복사본(열쇠 차례 유지). 뺀 칸의 경로는 fnPaths에 — 배열 원소에 문자열 id가 있으면 이름[id].칸, 없으면 이름[번호].칸 */
+function dropFns(v, where, fnPaths) {
+  if (v === null || typeof v !== "object" || tag(v) === "[object RegExp]") return v;
+  if (Array.isArray(v)) return v.map((x, i) => dropFns(x, `${where}[${x && typeof x === "object" && typeof x.id === "string" ? x.id : i}]`, fnPaths));
+  const out = {};
+  for (const k of Object.keys(v)) {
+    if (typeof v[k] === "function") { fnPaths.push(`${where}.${k}`); continue; }
+    out[k] = dropFns(v[k], `${where}.${k}`, fnPaths);
+  }
+  return out;
 }
 
 /* 설계 6.2 — 규칙이 한국어 글을 읽지 않도록, 글을 읽던 세 자리가 고르던 값을 gift · item 객체마다 미리 계산해 붙인다(열쇠는 맨 끝에).

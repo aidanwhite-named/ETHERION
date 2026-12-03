@@ -130,6 +130,38 @@ async function testExport() {
 
   await step("keywords.json", () => same(Object.keys(readJson(DATA, "keywords.json")), KEYWORDS, "keywords.json 열쇠"));
 
+  /* 서버 계획 Task 5: meta.json을 더해도 그 전의 Data/ 파일은 바이트 그대로(fixtures/data_sha256.json = meta.json을 더하기 전 커밋 e0981c6b의 해시).
+     Data/를 손으로 고치기 시작하면(Unity 이전 뒤) 이 지킴이도 "두 번 내보내기"처럼 끈다 */
+  await step("기존 Data/ 파일 바이트 그대로", () => {
+    const want = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "data_sha256.json"), "utf8"));
+    const sha = f => require("crypto").createHash("sha256").update(fs.readFileSync(path.join(DATA, f), "utf8").replace(/\r\n/g, "\n")).digest("hex");
+    same(listFiles(DATA).filter(f => f.endsWith(".json")), Object.keys(want).concat("meta.json").sort(), "Data/ 파일 목록 = 예전 파일 + meta.json");
+    for (const f in want) check(fs.existsSync(path.join(DATA, f)) && sha(f) === want[f], `Data/${f}가 meta.json을 더하기 전과 바이트가 다름`);
+  });
+
+  await step("meta.json", () => {
+    const m = readJson(DATA, "meta.json");
+    same(Object.keys(m), ["baseline", "files", "tables", "data", "cardFields", "cards", "functions", "code", "skipped"], "meta.json 열쇠");
+    same(m.baseline, "b7deed93", "meta.baseline");
+    same(m.files, ["store", "economy", "trade", "level", "pilgrim-rules", "expedition", "rewards", "fusion", "quests"].map(f => `js/${f}.js`), "meta.files(서버 차례)");
+    for (const k of ["ECON", "PRICE_OVERRIDE", "SHOP_FLAT", "SHOP_GRADE_PRICE", "SHOP_VALUE", "SHOP_STOCK", "SHOP_SELL_RATE", "UPGRADE_COST", "UPGRADE_SEALS", "TRADE", "LEVEL", "PILGRIM",
+      "REWARD", "RARE_FUSE", "ORB", "QUEST", "QUEST_DAILY", "QUEST_WEEKLY", "TITLES", "ACHIEVEMENTS", "ACH_TIER", "TRIAL", "DRAGONS", "VOID_SEAT", "EXP_LEN", "EXP_BONUS_GOLD",
+      "ADMIN_ID", "GUEST_ID", "REG_MAX_FLAGS", "OPEN_PLAY"]) check(k in m.tables, `meta.tables에 ${k} 없음`);
+    for (const k of ["UPGRADE_RETIRED", "GONE_SWAP", "DECK50_ADD", "DECK_LISTS"]) check(k in m.data, `meta.data에 ${k} 없음`);
+    same(m.tables.LEVEL.noXp, { $regex: "^(판매|거래)", flags: "" }, "LEVEL.noXp");
+    same(m.tables.LEVEL.table.length, 100, "LEVEL.table 길이");
+    same(m.tables.QUEST_DAILY.map(q => q.id), ["play", "win", "kill", "flag", "pil", "hard", "quick", "long", "wheel", "online"], "QUEST_DAILY id");
+    check(!("on" in m.tables.QUEST_DAILY[0]) && m.functions.includes("QUEST_DAILY[play].on") && m.functions.includes("ACHIEVEMENTS[m1].v") && m.functions.includes("LEVEL.of") && m.functions.includes("AC"), "함수 칸이 tables에서 빠지고 functions에 있어야 함");
+    for (const [o, f] of [["Store", "register"], ["Store", "matchEnd"], ["Store", "questClaim"], ["TradeLocal", "livePair"], ["TA", "clean"]]) check((m.code[o] || []).includes(f), `meta.code.${o}에 ${f} 없음`);
+    same(Object.keys(m.skipped).sort(), ["ACH", "BOOK_POOL"], "meta.skipped");
+    same(m.cardFields, ["grade", "maxCopies", "cardPrice", "shopPriceBase", "stockMax", "tradable"], "meta.cardFields");
+    const ids = [];
+    for (const f of listFiles(path.join(DATA, "cards"))) ids.push(...Object.keys(readJson(DATA, "cards/" + f)));
+    same(Object.keys(m.cards).sort(), ids.sort(), "meta.cards = 모든 카드");
+    for (const id in m.cards) check(Array.isArray(m.cards[id]) && m.cards[id].length === m.cardFields.length, `meta.cards.${id}: 칸 수`);
+    same(m.cards["B1-03"], ["uncommon", 4, 100, 200, 80, true], "meta.cards B1-03");
+  });
+
   await step("tables.json · chainOnly", () => {
     const t = readJson(DATA, "tables.json"), keys = Object.keys(t);
     for (const k of ["GROUPS", "FACTIONS", "ABYSS", "ELF_BOW_UNITS", "RETIRED_CARDS"]) check(k in t, `tables.json에 ${k} 없음`);

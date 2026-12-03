@@ -179,6 +179,7 @@ dotnet run --project dotnet/Etherion.Tools -c Release -- sim 200 B1 G2:elite har
 | `decks.json` | `{STARTER_DECKS, HARD_DECKS}`, 덱은 `[[id, n], …]`(JS 열쇠 차례) |
 | `keywords.json` | `ITEM_KW` · `ITEM_KW_SHORT` · `SPELL_KW` · `SPELL_BRIEF` · `UNIQUE_ABIL` · `RARE_AURA` · `ABIL_WHEN` · `ON_EQUIP_KW` |
 | `tables.json` | 데이터 파일이 만든 전역 중 함수가 아니고 위에 들지 않은 것 가운데 **옮길 코드가 이름으로 부르는 것**(파일 · 선언 차례) |
+| `meta.json` | 메타 규칙(서버 계획 Task 5)이 읽는 표 — 아래 "meta.json" |
 
 - **tables.json과 chainOnly**: 덮어쓰기 사슬(data.js의 `SIM_UNITS` → names.js `NAME_FIX` → rebalance.js `REBAL_*` …)은 옮기지 않는다. 그 마지막 결과는 이미 `cards/`에 있다. 그래서 사슬의 재료는 tables에 넣지 않는다(고쳐도 아무 일이 없으므로).
   - 옮길 코드 = `engine.js` · `game.js`(`/* ---------- 화면 ----------` 앞까지) · `aihard.js` · `aideck.js` · `manifest.functions`의 함수마다의 소스.
@@ -191,5 +192,23 @@ dotnet run --project dotnet/Etherion.Tools -c Release -- sim 200 B1 G2:elite har
   - 열쇠가 정확히 이 둘뿐인 객체가 표식이다. C# 로더는 이것을 정규식으로 되살린다.
     - 글은 JS 문법이다. .NET의 `\d`는 유니코드 숫자도 받으니 `RegexOptions.ECMAScript`로 JS와 맞춘다.
     - `g`는 JS `replace`의 "모두 바꾸기" 뜻이고 `Regex.Replace`가 원래 그렇다. `lastIndex` 상태는 옮기지 않는다.
+### meta.json (메타 규칙 표, 서버 계획 Task 5)
+
+`export.js`가 대전 데이터와 함께 쓴다. 대전 문맥(`load.js`)이 아니라 **서버 규칙 문맥**(`server/rules.js`의 `load()` — 읽어 부르기만 한다)에서 뽑는다. 그래서 파일 차례도 서버 차례다(data.js ~ economy.js, 그다음 EXTRA). meta.json을 더해도 그 전의 `Data/` 파일은 바이트 그대로다(`test.js export`의 "기존 Data/ 파일 바이트 그대로" — `fixtures/data_sha256.json` = 커밋 e0981c6b의 해시).
+
+| 열쇠 | 내용 |
+|---|---|
+| `baseline` | 기준 커밋 |
+| `files` | 서버 문맥이 읽은 메타 파일 차례(`js/grades.js` 뒤 — store · economy · trade · level · pilgrim-rules · expedition · rewards · fusion · quests). 덮어쓰기(level.js가 `Store.addGold`를 감쌈 · quests.js가 `upgradeCard` · `fuseRare` · `wheelSpin` · `pilgrimClaim`을 감쌈)가 이 차례로 쌓인다 |
+| `tables` | **표(값 그대로)**: 메타 파일이 줄 첫머리에 선언한 전역 가운데 함수 · 코드 묶음이 아닌 것, 파일 · 선언 차례 — `ADMIN_ID` · `ADMIN_PW`(store.js의 공개 시제품 값, 서버는 관리자 계정을 만들 때만 씀) · `GUEST_ID` · `GUEST_OLD` · `REG_MAX_FLAGS` · `OPEN_PLAY` · `ECON` · `PRICE_OVERRIDE` · `SHOP_*` · `UPGRADE_COST` · `UPGRADE_SEALS` · `TRADE` · `LEVEL`(`table`은 `build()`가 만든 누적 경험치 표, `noXp`는 `$regex` 표식) · `PILGRIM` · `DRAGONS` · `VOID_SEAT` · `EXP_LEN` · `EXP_BONUS_GOLD` · `REWARD` · `RARE_FUSE` · `ORB` · `QUEST` · `QUEST_DAILY` · `QUEST_WEEKLY` · `TITLES` · `ACHIEVEMENTS` · `ACH_TIER` · `TRIAL` …. 값 안의 함수 칸(`QUEST_DAILY[].on` · `ACHIEVEMENTS[].v` · `LEVEL.of` …)은 빼고 `functions`에 경로만 적는다 |
+| `data` | 데이터 파일(data.js ~ grades.js)의 전역 가운데 `manifest.chainOnly`인데(대전 규칙은 안 씀) 메타 파일이 이름으로 부르는 것 — `DECK50_ADD` · `DECK_LISTS` · `ELEMENTS` · `GONE_SWAP` · `UPGRADE_RETIRED`. 그러니 이 다섯은 "고쳐도 아무 일이 없는" chainOnly가 아니다(메타 규칙이 읽음) |
+| `cardFields` · `cards` | **미리 계산한 값(카드별)**: `cards[id] = [grade, maxCopies, cardPrice, shopPriceBase, stockMax, tradable]`(CARDS 차례, 모든 카드) = `gradeOf` · `maxCopiesOf` · `cardPrice` · `shopPriceBase` · `stockMax` · `shopTradable`의 결과. 이 함수들은 카드 데이터와 위 표만 읽는 순수 함수라 결과 표로 둔다. 관리자 상점 설정(`db.shop.c[id].price` · `max`)을 보는 `shopPrice` · `shopMax` · `shopSellPrice`는 **규칙**(Task 8에서 옮김) — 표의 `shopPriceBase` · `stockMax`는 설정이 없을 때의 값이다 |
+| `functions` | 메타 파일의 맨 위 함수와 값 안의 함수 칸(`이름.칸` · 배열 원소는 `이름[id].칸`) — 값은 쓰지 않는다. 옮길 코드 목록(Task 7~11) |
+| `code` | 코드 묶음 객체(`Store` · `ChatNet` · `TA` · `TradeLocal` · `TradeAPI` · `LevelUI` · `Exp`)마다 함수 이름(덮어쓰기가 다 끝난 뒤의 열쇠 차례). 화면 · 기기 쪽(`ChatNet` · `TradeAPI` · `LevelUI` · `Exp`)은 옮기지 않지만 목록에는 둔다 |
+| `skipped` | 쓰지 않은 전역과 까닭(`BOOK_POOL` 캐시 · `ACH` 찾기 표) |
+
+- manifest.json은 건드리지 않는다(계획 Task 5의 "`manifest.meta`에 적는다"는 기존 파일을 바이트 그대로 두라는 조건과 부딪혀, 표인지 미리 계산한 값인지는 meta.json 자체의 칸 나눔 · 이 절에 적는다).
+- C# `Runtime/Meta/MetaTables.cs`(`GameData.Meta` — `meta.json`이 없으면 null, 대전 규칙은 그대로 돈다). 표는 JObject 그대로(S1), 카드 값은 `MetaCard`. 시험 `Etherion.Core.Tests/Meta/MetaTablesTests`.
+
 - 값이 `undefined`인 속성은 JSON처럼 빠진다(지금은 마법 카드의 `e` · `eA` · `eB`).
 - 그 밖에 JSON으로 옮길 수 없는 값(함수 · Map · Set · 순환 · NaN …)을 만나면 내보내기가 멈춘다. 이름으로 정해 둔 예외만 `export.js`의 `SPLIT`(함수 칸은 `functions`에 `이름.칸`으로 · 나머지는 tables) · `SKIP`(→ `manifest.skipped`)에 있다.
