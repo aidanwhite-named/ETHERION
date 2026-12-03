@@ -30,34 +30,35 @@ namespace Etherion.Core.Flow
         // rand: JS cfg.rand(판 난수 — playHeadless가 startMatch에 그대로 넘긴다. server/matchwork.js는 HMAC 흐름). null이면 mulberry32(cfg.seed)
         public static Match Play(GameData D, MatchCfg cfg, IMoveSource s0, IMoveSource s1, Action<Match, HeadlessEv> watch, Func<double> rand)
         {
-            var m = MatchFlow.Start(D, cfg, rand);
+            // MatchDriver 위의 얇은 고리(Unity 3단계 Task 2) — 차례 · 알림 자리는 예전 그대로. 컴퓨터는 판에서 바로 생각한다(같은 스레드라 복제본이 필요 없다)
+            var d = new MatchDriver(D, cfg, rand);
+            var m = d.M;
             Func<Player, IMoveSource> src = p => p.idx == 0 ? s0 : s1;
             Func<Player, IMoveSource> need = p => src(p) ?? throw new ArgumentNullException(p.idx == 0 ? "s0" : "s1", "no move source for player " + p.idx);
             if (watch != null) watch(m, new HeadlessEv { t = "start" });
-            foreach (var p in m.players)
+            for (var n = d.Need; n.kind != NeedKind.Over; n = d.Need)
             {
-                if (p.isAI == true) need(p).Mulligan(m, p);
-                else if (cfg.replay != null) MatchFlow.ReplayMull(m, p);
-                else need(p).Mulligan(m, p);
-            }
-            while (m.phase != "over")
-            {
-                if (m.phase == "atkPrep" || m.phase == "defPrep")
+                var p = n.who >= 0 ? m.players[n.who] : null;
+                if (n.kind == NeedKind.Mulligan)
                 {
-                    var p = m.players[MatchFlow.PrepIdx(m)];
+                    if (p.isAI == true) need(p).Mulligan(m, p);
+                    else if (cfg.replay != null) MatchFlow.ReplayMull(m, p);
+                    else need(p).Mulligan(m, p);
+                    d.MulliganDone(p.idx);
+                }
+                else if (n.kind == NeedKind.Prep)
+                {
                     if (p.isAI == true) { need(p).Prep(m, p); if (watch != null) watch(m, new HeadlessEv { t = "ai", who = p.idx }); }
                     else if (cfg.replay != null) MatchFlow.ReplayPrep(m, p);
                     else need(p).Prep(m, p);
-                    if (m.phase == "over") break;
-                    MatchFlow.Ready(m, p);
+                    d.PrepDone(p.idx);
                 }
-                else if (m.phase == "combat")
+                else
                 {
                     int turn = m.turn;
                     var r = MatchFlow.RunCombat(m, m.players[0].isAI == true ? null : s0, m.players[1].isAI == true ? null : s1);
                     if (watch != null) watch(m, new HeadlessEv { t = "combat", turn = turn, combat = r });
                 }
-                else break;
             }
             if (watch != null) watch(m, new HeadlessEv { t = "end" });
             return m;

@@ -78,40 +78,17 @@ namespace Etherion.Core.Flow
         //   s0 · s1이 null인 쪽은 묻지 않는다(JS 헤드리스 판은 coinClash를 부르지 않아 컴퓨터가 다시 굴리지 않는다).
         public static CombatResult RunCombat(Match m, IMoveSource s0, IMoveSource s1)
         {
-            long seed = JsMath.ToUint32(m.GRand() * 4294967296.0);
-            var over = new OrderedMap<string, bool>();
-            var start = new Player[m.players.Length];
-            for (int i = 0; i < start.Length; i++) start[i] = CloneForCombat(m.players[i]);
-            Func<(List<Step> rec, CombatCtx X)> run = () =>
+            var r = new CombatRun(m, s0 != null, s1 != null);
+            while (r.Pending != null)
             {
-                var rec0 = new List<Step>();
-                var P = new Player[start.Length];
-                for (int i = 0; i < P.Length; i++) P[i] = CloneForCombat(start[i]);
-                var X0 = Engine.Ctx(m.D, P, m.attacker, m.turn, rec0, new CtxOpts { seed = seed, over = over, rules = m.rules, crules = Crules(m), gameRand = m.GRand });
-                Engine.RunCombatCore(X0);
-                Engine.ResetRng(X0);
-                return (rec0, X0);
-            };
-            var (rec, X) = run();
-            if (m.cfg.replay != null) (rec, X) = ReplayCoins(m, m.cfg.replayAll, rec, X, run, over);
-            else (rec, X) = AskCoins(m, rec, X, run, over, s0, s1);
-            if (rec.Count > 0) ApplySnap(m, rec[rec.Count - 1].snap);
-            // [영혼 강탈] 빼앗은 카드 · [돌아오는 물결] 소각장에서 꺼낸 카드는 핸드로(전투 복제본에 모아 둔 것)
-            for (int i = 0; i < X.P.Length; i++)
-            {
-                var q = X.P[i]; var p = m.players[i];
-                if (q.gain != null) foreach (var id in q.gain) p.hand.Add(MkInst(m, id));
-                if (q.back != null) foreach (var id in q.back) p.hand.Add(MkInst(m, id));
+                var src = r.PendingPlayer == 0 ? s0 : s1;
+                r.Answer(src.Reflip(m, r.PendingP, r.Pending));
             }
-            if (m.broken != null) foreach (var b in X.broken) m.broken.Add(b.id);
-            if (m.kills != null) foreach (var b in X.broken) if (b.how == "unit" && (b.p == 0 || b.p == 1)) m.kills[1 - b.p]++;
-            var res = new CombatResult { steps = rec, seed = seed, start = start };
-            CompactFields(m);   // 턴이 끝나면 전장을 항상 좌측부터 정렬한다
-            if (CheckEnd(m)) return res;
-            m.turn++; m.attacker = 1 - m.attacker;
-            BeginTurn(m);
-            return res;
+            return r.Finish();
         }
+
+        // 묻는 쪽을 골라 전투를 멈췄다 이어 가며 돌린다(Unity 화면 — 코인 다시 던지기를 사람에게 묻는다). RunCombat과 같은 결과
+        public static CombatRun BeginCombat(Match m, bool ask0, bool ask1) { return new CombatRun(m, ask0, ask1); }
 
         // 681–690 compactFields(): 양쪽 전장을 왼쪽부터 빈틈없이(움직였으면 true)
         public static bool CompactFields(Match m)

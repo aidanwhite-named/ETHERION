@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Etherion.Core.Canonical;
 using Etherion.Core.Data;
@@ -22,6 +23,15 @@ namespace Etherion.Core.State
         public List<string> back, gain;             // 전투 복제본에만: 덱으로 · 핸드로 돌아갈 카드(engine.js 1454 · 1539)
         public int? made, crysBank, spent, reloadNow, bonusNow, upkeepNow, light;
         public JsNullable<PlayerRec> rec;           // 깃발 명판 전적(화면용) — 정답 묶음에서는 늘 null
+
+        // 살아 있는 복제(MatchDriver.Snapshot): Clone과 같되 핸드 · 전장의 카드는 map이 준 것 — 판 안에서 같은 카드를 가리키던 곳이 복제본에서도 같은 카드를 가리킨다
+        internal Player CloneMapped(Func<CardInst, CardInst> map)
+        {
+            var c = Clone();
+            c.hand = hand == null ? null : hand.ConvertAll(x => x == null ? null : map(x));
+            c.field = field == null ? null : field.ConvertAll(x => x == null ? null : map(x));
+            return c;
+        }
 
         public Player Clone()
         {

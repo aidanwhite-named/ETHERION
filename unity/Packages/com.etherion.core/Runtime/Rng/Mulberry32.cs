@@ -8,6 +8,9 @@ namespace Etherion.Core.Rng
         int _a;
         public Mulberry32(int seed) { _a = seed; }
 
+        // 같은 상태에서 이어 뽑는 복제본(Unity MatchDriver.Snapshot — 컴퓨터가 판의 복제본에서 생각할 때). 규칙과 무관
+        public Mulberry32 Clone() { return new Mulberry32(_a); }
+
         public double Next()
         {
             unchecked

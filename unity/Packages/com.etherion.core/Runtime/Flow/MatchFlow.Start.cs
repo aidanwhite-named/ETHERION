@@ -13,7 +13,7 @@ namespace Etherion.Core.Flow
     public static partial class MatchFlow
     {
         // 70 vrec(e): 검산 기록이 켜진 판(m.vlog)에만 남긴다
-        static void Vrec(Match m, VlogEntry e) { if (m.vlog != null) m.vlog.Add(e); }
+        internal static void Vrec(Match m, VlogEntry e) { if (m.vlog != null) m.vlog.Add(e); }
 
         // 이 플레이어의 수를 vlog에 남기나: 기록이 켜졌고 사람 쪽(또는 cfg.vlogAI면 컴퓨터도) — 1120 감싸개의 (!p.isAI || G.cfg.vlogAI).
         //   JS는 0번 쪽만(p.idx === 0) — C#은 두 쪽 모두 p를 붙여 남긴다(QUIRKS 의도한 차이). 멀리건 · 행동 · 핸드 순서가 같이 쓴다
@@ -95,7 +95,7 @@ namespace Etherion.Core.Flow
         }
 
         // JS 전역 CRULES = setCombatRules(G.rules) — resetTurn · 전투가 읽는 판 규칙
-        static MatchRules Crules(Match m) { return Engine.SetCombatRules(m.rules); }
+        internal static MatchRules Crules(Match m) { return Engine.SetCombatRules(m.rules); }
 
         // 879–889 actMulligan(p, uids): 고른 카드를 덱에 되돌려 섞고 같은 장수를 뽑는다(생명 그대로)
         //   vlog: JS는 0번 사람 쪽만 { t: "mull", u } — C#은 사람 쪽 모두 p를 붙여 남긴다(QUIRKS 의도한 차이: 두 사람의 수를 한 기록으로 다시 둔다)

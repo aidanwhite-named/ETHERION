@@ -34,7 +34,7 @@ namespace Etherion.Core.Flow
         }
 
         // mkPlayer가 늘 넣는 수(reloadNow · spent · made · crysBank) — 판의 플레이어에서는 비지 않는다
-        static int P0(int? v) { return v ?? 0; }
+        internal static int P0(int? v) { return v ?? 0; }
 
         // 101 ether(p): 이번 턴에 쓸 수 있는 에테르
         public static int Ether(Match m, Player p) { return EtherTotal(m, p) - P0(p.reloadNow) - UpkeepDue(m, p) - P0(p.spent); }
@@ -232,7 +232,7 @@ namespace Etherion.Core.Flow
         }
 
         // G.players[i] — 없으면 undefined(null)
-        static Player Pl(Match m, int i) { return i >= 0 && i < m.players.Length ? m.players[i] : null; }
+        internal static Player Pl(Match m, int i) { return i >= 0 && i < m.players.Length ? m.players[i] : null; }
 
         // 252 actBurnField(p, slot) — REPLAY_ACTS.actBurnField
         static bool ActBurnFieldRaw(Match m, Player p, int slot)

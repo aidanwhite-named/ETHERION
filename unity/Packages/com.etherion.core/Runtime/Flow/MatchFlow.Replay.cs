@@ -106,7 +106,7 @@ namespace Etherion.Core.Flow
 
         // 1151–1164 replayCoins(rec, X, run, over): 기록한 코인 다시 던지기(이번 턴 것)를 같은 결과로 — 한 줄마다 전투를 다시 돌린다.
         //   같은 맞붙음 · 같은 유닛은 한 번만(done). 에테르가 1 아래면 건너뛴다.
-        static (List<Step> rec, CombatCtx X) ReplayCoins(Match m, List<VlogEntry> entries, List<Step> rec, CombatCtx X, Func<(List<Step> rec, CombatCtx X)> run, OrderedMap<string, bool> over)
+        internal static (List<Step> rec, CombatCtx X) ReplayCoins(Match m, List<VlogEntry> entries, List<Step> rec, CombatCtx X, Func<(List<Step> rec, CombatCtx X)> run, OrderedMap<string, bool> over)
         {
             var done = new HashSet<string>(StringComparer.Ordinal);
             if (entries == null) return (rec, X);

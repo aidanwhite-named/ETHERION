@@ -22,49 +22,7 @@ namespace Etherion.Core.Flow
             return Reflip.Rand(seed, m.turn, n, uid, idx);
         }
 
-        // 헤드리스에서 코인 주인에게 묻는다 — 기록기(record.js 125–147)의 replayCoins 감싸개와 같은 차례:
-        //   맞붙음 번호(n) 오름차순으로, 공격 쪽("a") → 방어 쪽("d"). 묻는 때마다 지금 기록에서 그 맞붙음을 다시 찾는다.
-        //   묻지 않는 쪽: 수를 둘 것이 없음(null — 컴퓨터) · 이미 정해진 방어 코인(keptD) · 에테르 1 아래.
-        //   물을 동전: 확률이 0과 1 사이이고 손해인 면(coinBad)인 것, 동전 번호 차례로 — 처음 "예"인 동전 하나만 다시 던진다(교전마다 한 번).
-        //   다시 던지면 vrec({ t: "coin", turn, n, p, uid, idx })(game.js 529)하고 그 한 줄로 replayCoins.
-        static (List<Step> rec, CombatCtx X) AskCoins(Match m, List<Step> rec, CombatCtx X, Func<(List<Step> rec, CombatCtx X)> run, OrderedMap<string, bool> over, IMoveSource s0, IMoveSource s1)
-        {
-            if (s0 == null && s1 == null) return (rec, X);
-            for (int lastN = 0; ;)
-            {
-                var first = rec.Find(z => z.fx.coin != null && z.fx.coin.n > lastN);
-                if (first == null) break;
-                int n = first.fx.coin.n;
-                foreach (var who in new[] { "a", "d" })
-                {
-                    var st = rec.Find(z => z.fx.coin != null && z.fx.coin.n == n);
-                    if (st == null) throw new InvalidOperationException("coin clash " + n + " vanished after a reflip (record.js 133 TypeError)");
-                    var c = st.fx.coin;
-                    int pi = who == "a" ? c.pa : c.pd;
-                    var src = pi == 0 ? s0 : pi == 1 ? s1 : null; var P = Pl(m, pi);
-                    if (src == null || P == null || (who == "d" && c.keptD) || Ether(m, P) < 1) continue;
-                    int uid = who == "a" ? c.a : c.d;
-                    var coins = who == "a" ? c.coinsA : c.coinsD;
-                    var groups = Engine.CoinGroups(X, coins);
-                    CoinGroup pick = null;
-                    foreach (var o in groups)
-                    {
-                        if (!(o.p > 0 && o.p < 1 && CoinBad(o, who))) continue;
-                        // kept는 늘 거짓 — 정해진 방어 코인(keptD)은 위에서 이미 건너뛰었다(묻지 않는다). 참은 화면 coinClash(1813)를 옮기는 쪽만 둔다
-                        var ask = new CoinAsk { turn = m.turn, n = n, uid = uid, idx = o.g, who = who, groups = groups, kept = false };
-                        if (src.Reflip(m, P, ask)) { pick = o; break; }
-                    }
-                    if (pick == null) continue;
-                    var e = new VlogEntry { t = "coin", turn = m.turn, n = n, p = pi, uid = uid, idx = pick.g };
-                    Vrec(m, e);
-                    int spent = P0(P.spent);
-                    (rec, X) = ReplayCoins(m, new List<VlogEntry> { e }, rec, X, run, over);
-                    if (P0(P.spent) != spent + 1) throw new InvalidOperationException("coin reflip " + n + ":" + uid + ":" + pick.g + " was not applied");
-                }
-                lastN = n;
-            }
-            return (rec, X);
-        }
+        // 헤드리스에서 코인 주인에게 묻는 길(기록기 record.js 125–147의 replayCoins 감싸개)은 CombatRun(Flow/CombatRun.cs) — RunCombat이 그 위의 고리다.
 
         // 1672 coinSwap(o): 한 동전에 + · − 가 함께(맞바꿈 코인)
         public static bool CoinSwap(CoinGroup o)

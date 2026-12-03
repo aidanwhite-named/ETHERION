@@ -57,6 +57,41 @@ namespace Etherion.Core.State
             return c;
         }
 
+        // 살아 있는 복제(Unity MatchDriver.Snapshot): 바로 이어 둘 수 있는 판. Clone(JSON 뜻)과 달리 같은 카드 객체를 가리키던 곳
+        //   (reg · 핸드 · 전장)이 복제본에서도 하나의 복제 카드를 가리킨다. rand는 부른 쪽이 준 것(복제한 난수 상태), cfg는 깊은 복사.
+        public Match CloneLive(Func<double> newRand)
+        {
+            var map = new Dictionary<CardInst, CardInst>(RefEq.Instance);
+            Func<CardInst, CardInst> one = x =>
+            {
+                CardInst y;
+                if (!map.TryGetValue(x, out y)) { y = x.Clone(); map[x] = y; }
+                return y;
+            };
+            var c = (Match)MemberwiseClone();
+            c.rand = newRand;
+            c.reg = JsonCopy.Map(reg, x => x == null ? null : one(x));
+            if (players != null)
+            {
+                c.players = new Player[players.Length];
+                for (int i = 0; i < players.Length; i++) c.players[i] = players[i] == null ? null : players[i].CloneMapped(one);
+            }
+            c.rules = rules == null ? null : rules.Clone();
+            c.cfg = cfg == null ? null : cfg.Clone();
+            c.vlog = JsonCopy.List(vlog, x => x.Clone());
+            c.broken = JsonCopy.Strs(broken);
+            c.kills = kills == null ? null : (int[])kills.Clone();
+            c.leave = JsonCopy.Map(leave, x => x);
+            return c;
+        }
+
+        sealed class RefEq : IEqualityComparer<CardInst>
+        {
+            public static readonly RefEq Instance = new RefEq();
+            public bool Equals(CardInst a, CardInst b) { return ReferenceEquals(a, b); }
+            public int GetHashCode(CardInst o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); }
+        }
+
         public void WriteCanon(CanonWriter w)
         {
             w.BeginObject();
