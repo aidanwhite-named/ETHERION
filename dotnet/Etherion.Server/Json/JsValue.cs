@@ -118,6 +118,9 @@ namespace Etherion.Server.Json
             return new JValue(d);
         }
 
+        // 글 또는 null → JToken (Newtonsoft의 (JToken)(string)null은 글 꼴의 빈 값이라 쓰기에서 깨진다)
+        public static JToken S(string s) { return s == null ? JValue.CreateNull() : new JValue(s); }
+
         public static bool Own(JObject o, string k) { return o != null && o.Property(k, StringComparison.Ordinal) != null; }
     }
 }

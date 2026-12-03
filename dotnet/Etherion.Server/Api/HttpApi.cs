@@ -134,7 +134,8 @@ namespace Etherion.Server.Api
                 res = ApiResult.Msg(500, MsgServerError);
             }
             if (res.Closed) return;
-            await Send(ctx, res.Status, res.Body);
+            try { await Send(ctx, res.Status, res.Body); }
+            catch (Exception e) { _s.Log.Error(e); throw; }
         }
 
         // 큐 안: 경로 찾기 · 세션 · 한도 · 처리

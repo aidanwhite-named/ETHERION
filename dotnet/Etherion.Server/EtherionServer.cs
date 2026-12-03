@@ -45,7 +45,12 @@ namespace Etherion.Server
         public readonly Serial Serial;
         public readonly Limits Limits;
         public readonly Sessions Sessions;
-        System.Threading.Timer _sweep;
+        public readonly IMetaRules Meta;
+        public readonly Mailer Mailer;
+        public readonly Auth Auth;
+        public readonly Billing Billing;
+        public readonly Accounts Accounts;
+        System.Threading.Timer _sweep, _prune;
         WebApplication _app;
 
         EtherionServer(ServerOptions o)
@@ -69,7 +74,32 @@ namespace Etherion.Server
             var gap = Cfg["codeGapSec"];
             Limits = new Limits(Clock, gap == null || gap.Type == JTokenType.Null || gap.Type == JTokenType.Undefined ? (double?)null : JsValue.Num(gap));
             Sessions = new Sessions(this);
+            Meta = o.Meta != null ? o.Meta(this) : new TempMetaRules(Data, () => Db.Root, Db.MarkDirty, Clock);
+            // server.js 켤 때의 차례: 없앤 카드 돌려주기 → 옛 원문 토큰 열쇠 옮기기 → 메일 · 계정 · 결제 → 계정 번호 채우기
+            {
+                int n = Meta.RefundAllRetiredUpgrades();
+                if (n > 0) { Log.Line("없앤 강화 카드 · 뺀 카드 " + n.ToString(CultureInfo.InvariantCulture) + "장을 돌려줌"); Db.MarkDirty(); }
+            }
+            Sessions.MigrateRawKeys();
+            Mailer = new Mailer(Mail, Log, Clock);
+            Auth = new Auth(this, Mailer);
+            Billing = new Billing(new Billing.Env
+            {
+                Db = () => Db.Root, BillingCfg = () => Cfg["billing"], MarkDirty = Db.MarkDirty, Log = a => Log.Log(a), Clock = Clock,
+                Grant = (u, give, why) => { if (give != null && JsValue.Num(give["gold"]) > 0) Meta.AddGold(u, JsValue.Num(give["gold"]), why); },
+                TakeBack = (u, give, why) =>
+                {
+                    double n = give != null && JsValue.Truthy(give["gold"]) ? JsValue.Num(give["gold"]) : 0;
+                    if (n == 0 || double.IsNaN(n)) return true;
+                    if (Meta.Gold(u) < n) return false;
+                    Meta.AddGold(u, -n, why); return true;
+                }
+            });
+            Auth.Migrate();
+            Accounts = new Accounts(this);
             Api = new HttpApi(this);
+            Accounts.Mount(Api);
+            Accounts.MountSession(Api);
         }
 
         public static EtherionServer Create(ServerOptions o) { return new EtherionServer(o ?? new ServerOptions()); }
@@ -124,10 +154,14 @@ namespace Etherion.Server
 
         public async Task StartAsync()
         {
+            // 켤 때 정리 · 관리자 로그인 끊기 (server.js setTimeout(pruneSessions, 0) · setTimeout(adminSweep, 0))
+            await Serial.Run(Sessions.Prune);
+            await Serial.Run(Accounts.AdminSweep);
             _app = BuildApp();
             await _app.StartAsync();
             Db.BackupDaily();
             _sweep = new System.Threading.Timer(_ => Serial.Post(Limits.Sweep), null, 10 * 60000, 10 * 60000);   // 10분마다 묵은 제한 기록 지우기
+            _prune = new System.Threading.Timer(_ => Serial.Post(Sessions.Prune), null, 6 * 3600000, 6 * 3600000);   // 6시간마다 로그인 정리
             PrintHeader();
             if (Cfg.OpenBrowser) OpenBrowser("http://localhost:" + BoundPort.ToString(CultureInfo.InvariantCulture));
         }
@@ -148,6 +182,7 @@ namespace Etherion.Server
         public async Task StopAsync()
         {
             if (_sweep != null) { _sweep.Dispose(); _sweep = null; }
+            if (_prune != null) { _prune.Dispose(); _prune = null; }
             if (_app == null) return;
             var a = _app; _app = null;
             await a.StopAsync();
@@ -171,6 +206,7 @@ namespace Etherion.Server
             foreach (var ip in LanAddrs()) Log.Line("  같은 와이파이  http://" + ip + ":" + port.ToString(CultureInfo.InvariantCulture));
             Log.Line("  데이터      " + Db.DbPath + "  (모험가 " + ((IUsers)Db).Count.ToString(CultureInfo.InvariantCulture) + "명)");
             Log.Line("  규칙        게임 데이터 " + GameDataDir + " · 카드 " + Data.CARD_LIST.Count.ToString(CultureInfo.InvariantCulture) + "종");
+            Log.Line(Accounts.HeaderLine());
             Log.Line("  메일        " + (Mail.Real ? Mail.Provider + " — 인증 코드를 메일로 보냄" : "시험(코드를 이 창에 찍음) — 바깥에 열 때는 config.json의 mail을 채우세요") + (EmailRequired ? " · 가입에 이메일 필수" : ""));
             Log.Line("  끄기        이 창에서 Ctrl + C\n");
         }
