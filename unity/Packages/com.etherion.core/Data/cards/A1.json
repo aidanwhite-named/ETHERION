@@ -35,7 +35,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "pact": 1
+      "pact": 1,
+      "slotKeys": ["pact"]
     },
     "limit": 0,
     "special": false,
@@ -540,7 +541,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "rob": true
+      "rob": true,
+      "slotKeys": ["rob"]
     },
     "limit": 0,
     "special": false,
@@ -1154,7 +1156,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "leech": true
+      "leech": true,
+      "slotKeys": ["leech"]
     },
     "limit": 0,
     "special": false,
@@ -1334,7 +1337,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "leech": true
+      "leech": true,
+      "slotKeys": ["leech"]
     },
     "limit": 0,
     "special": false,
@@ -1524,7 +1528,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "veil": true
+      "veil": true,
+      "slotKeys": ["veil"]
     },
     "limit": 0,
     "special": false,
@@ -1788,7 +1793,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "thorns": 1
+      "thorns": 1,
+      "slotKeys": ["thorns"]
     },
     "limit": 0,
     "special": false,
@@ -1899,7 +1905,8 @@
     "base": null,
     "gift": {
       "magic": true,
-      "chain": 1
+      "chain": 1,
+      "slotKeys": ["magic", "chain"]
     },
     "limit": 1,
     "special": true,
@@ -1939,7 +1946,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "brand"
+      "u": "brand",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1979,7 +1987,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "soul"
+      "u": "soul",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -2019,7 +2028,8 @@
     "base": null,
     "gift": {
       "crit": 1,
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic", "crit"]
     },
     "limit": 2,
     "special": false,
@@ -2059,7 +2069,8 @@
     "base": null,
     "gift": {
       "chain": 1,
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic", "chain"]
     },
     "limit": 2,
     "special": false,
@@ -2100,7 +2111,8 @@
     "base": null,
     "gift": {
       "chain": 1,
-      "ward": 1
+      "ward": 1,
+      "slotKeys": ["chain", "ward"]
     },
     "limit": 2,
     "special": false,
@@ -2178,7 +2190,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "veil": true
+      "veil": true,
+      "slotKeys": ["veil"]
     },
     "limit": 0,
     "special": false,
@@ -2254,7 +2267,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "pact": 1
+      "pact": 1,
+      "slotKeys": ["pact"]
     },
     "limit": 0,
     "special": false,
@@ -2295,7 +2309,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "rob": true
+      "rob": true,
+      "slotKeys": ["rob"]
     },
     "limit": 0,
     "special": false,
@@ -2335,7 +2350,8 @@
     "base": null,
     "gift": {
       "aura": 1,
-      "auraG": "A1"
+      "auraG": "A1",
+      "slotKeys": ["aura"]
     },
     "limit": 0,
     "special": false,
@@ -2377,7 +2393,8 @@
     "base": null,
     "gift": {
       "chain": 1,
-      "magic": 2
+      "magic": 2,
+      "slotKeys": ["magic", "chain"]
     },
     "limit": 2,
     "special": false,
@@ -3908,7 +3925,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.41
+      "ev9": 1.41,
+      "slotKeys": ["throw"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -3957,7 +3975,8 @@
         "set": null
       },
       "ev9": 1.13,
-      "pact": 2
+      "pact": 2,
+      "slotKeys": ["pact"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -4006,7 +4025,8 @@
         "set": null
       },
       "ev9": 1.05,
-      "bleed": 2
+      "bleed": 2,
+      "slotKeys": ["bleed"]
     },
     "cat": "무구·성물",
     "cls": ["무장", "기도"],
@@ -4055,7 +4075,8 @@
         "set": null
       },
       "ev9": 2.08,
-      "bleed": 1
+      "bleed": 1,
+      "slotKeys": ["bleed"]
     },
     "cat": "성물·촉매",
     "cls": ["기도", "마도"],
@@ -4104,7 +4125,8 @@
         "set": null
       },
       "ev9": 2.45,
-      "leech": true
+      "leech": true,
+      "slotKeys": ["leech"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -4153,7 +4175,8 @@
         "set": null
       },
       "ev9": 2.16,
-      "veil": true
+      "veil": true,
+      "slotKeys": ["veil"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -4202,7 +4225,8 @@
         "set": null
       },
       "ev9": 3.1,
-      "bleed": 2
+      "bleed": 2,
+      "slotKeys": ["bleed"]
     },
     "cat": "무구·성물",
     "cls": ["무장", "기도"],
@@ -4251,7 +4275,8 @@
         "set": null
       },
       "ev9": 3.13,
-      "pact": 2
+      "pact": 2,
+      "slotKeys": ["pact"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -4292,7 +4317,8 @@
       "desc": "심판자 하르간의 검. 단 한 번, 신을 벌할 때 뽑혔다고 한다. 판결 앞에서 갑옷은 의미가 없다.",
       "judge": true,
       "magic": true,
-      "abOrder": ["judge", "magic"]
+      "abOrder": ["judge", "magic"],
+      "slotKeys": ["judge", "magic"]
     },
     "cat": "무구·성물",
     "cls": ["무장", "기도"],
@@ -4329,7 +4355,8 @@
       "h": 4,
       "co": [],
       "desc": "심연 계약단의 처형인이 쓰는 가면. 쓴 자는 벤 상처에서 흐르는 피를 제 숨으로 들이킨다.",
-      "leech": true
+      "leech": true,
+      "slotKeys": ["leech"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -4370,7 +4397,8 @@
         "h": "D"
       },
       "desc": "침묵의 군주의 저울에서 떼어 낸 추. 쥔 자의 칼은 무거워지고, 저울이 첫 칼날의 무게를 덜어 준다. 그러나 쥔 동안 제 상처는 아물지 않는다. 대가의 법칙이다.",
-      "ward": 1
+      "ward": 1,
+      "slotKeys": ["ward"]
     },
     "cat": "성물",
     "cls": ["기도"],

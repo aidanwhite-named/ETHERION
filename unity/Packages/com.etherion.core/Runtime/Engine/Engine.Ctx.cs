@@ -87,7 +87,7 @@ namespace Etherion.Core.Combat
                 foreach (var b in n.by) { var x = "[" + b.nm + "]"; if (!names.Contains(x)) names.Add(x); }
                 var by = string.Join(" ", names);
                 var ft = AuraFloatText(n.d);
-                if (ft.StartsWith("오라 ", StringComparison.Ordinal)) ft = ft.Substring(3); else if (ft.StartsWith("오라", StringComparison.Ordinal)) ft = ft.Substring(2);
+                if (ft.StartsWith("오라 ", StringComparison.Ordinal)) ft = ft.Substring(3); else if (ft.StartsWith("오라", StringComparison.Ordinal)) ft = ft.Substring(2);   // ko-display 기록 글에서 떠오르는 글자의 "오라" 앞머리를 떼어 낸다(글 다듬기 — 규칙 값 아님)
                 parts.Add("◎ " + (by.Length > 0 ? by : "오라") + " → " + n.name + " " + ft);
             }
             Lg(X, string.Join(" · ", parts), "good");

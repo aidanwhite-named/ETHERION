@@ -163,11 +163,11 @@ namespace Etherion.Core.Combat
                     if (u.t.off.HasValue && u.t.off.Value != null) foreach (var n in u.t.off.Value) if (!off.Contains(n)) off.Add(n);
                     foreach (var n in abs) if (!off.Contains(n)) off.Add(n);
                     u.t.off = off;
-                    if (abs.Contains("보호막")) u.t.shield = false;
-                    if (abs.Contains("가시")) u.t.thorns = 0;
-                    if (abs.Contains("가호")) u.t.ward = 0;
-                    if (abs.Contains("저주 면역")) u.t.@lock = false;
-                    if (abs.Contains("수호")) u.t.taunt = false;
+                    if (abs.Contains("보호막")) u.t.shield = false;   // ko-key: STRIP_DEF의 능력 이름 — 정답 판 t.off에 그대로 쌓이는 한국어 식별자(열쇠 이전은 뒤 데이터 계획)
+                    if (abs.Contains("가시")) u.t.thorns = 0;   // ko-key: STRIP_DEF의 능력 이름 — 정답 판 t.off에 그대로 쌓이는 한국어 식별자(열쇠 이전은 뒤 데이터 계획)
+                    if (abs.Contains("가호")) u.t.ward = 0;   // ko-key: STRIP_DEF의 능력 이름 — 정답 판 t.off에 그대로 쌓이는 한국어 식별자(열쇠 이전은 뒤 데이터 계획)
+                    if (abs.Contains("저주 면역")) u.t.@lock = false;   // ko-key: STRIP_DEF의 능력 이름 — 정답 판 t.off에 그대로 쌓이는 한국어 식별자(열쇠 이전은 뒤 데이터 계획)
+                    if (abs.Contains("수호")) u.t.taunt = false;   // ko-key: STRIP_DEF의 능력 이름 — 정답 판 t.off에 그대로 쌓이는 한국어 식별자(열쇠 이전은 뒤 데이터 계획)
                     Fl(X, u.uid, "강화 해제", "debuff"); break;
                 }
                 case "def0":

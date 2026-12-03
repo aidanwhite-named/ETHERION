@@ -97,7 +97,7 @@ async function testExport() {
     same(active, 689, "cards/ active 카드 수");
     const c = readJson(DATA, "cards/B1.json")["B1-03"] || {};
     same(c.a, 4, "B1-03 a"); same(c.d, 0, "B1-03 d"); same(c.h, 1, "B1-03 h"); same(c.lv, 1, "B1-03 lv");
-    same(c.gift, { ignite: 1 }, "B1-03 gift");
+    same(c.gift, { ignite: 1, slotKeys: ["ignite"] }, "B1-03 gift");   // slotKeys: Task 19(설계 6.2) 내보낼 때 덧붙인 능력 칸 열쇠
     same(c.co, [["a", 1, 1], ["h", 1, 1]], "B1-03 co");
     same(c.active, true, "B1-03 active");
   });

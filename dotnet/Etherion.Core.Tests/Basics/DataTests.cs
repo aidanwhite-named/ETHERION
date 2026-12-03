@@ -137,7 +137,7 @@ namespace Etherion.Core.Tests.Basics
             var c = TestData.Load().CARDS["B1-03"];
             Assert.Equal(new[] { "id", "type", "name", "group", "faction" }, c.KeyOrder.Take(5));
             Assert.Equal("active", c.KeyOrder[c.KeyOrder.Count - 1]);
-            Assert.Equal(new[] { "ignite" }, c.gift.KeyOrder);
+            Assert.Equal(new[] { "ignite", "slotKeys" }, c.gift.KeyOrder);   // slotKeys = Task 19가 내보낼 때 덧붙인 열쇠(맨 끝)
             var op = TestData.Load().CARDS["MB-01"].ops[0];
             Assert.Equal(new[] { "op", "side", "area", "x", "coin" }, op.KeyOrder);
             Assert.Equal(new[] { "t", "n" }, op.area.KeyOrder);

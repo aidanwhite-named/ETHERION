@@ -21,8 +21,12 @@ namespace Etherion.Core.Tests.Legacy
 
         static (List<string> own, List<string> keep, List<string> cut) Slots(string id, string item)
         {
-            var s = CardFns.UnitAbilSlots(D, D.CARDS[id], item != null ? D.CARDS[item].item : null);
-            return (s.own.Select(x => x.raw).ToList(), s.keep.Select(x => x.raw).ToList(), s.cut.Select(x => x.raw).ToList());
+            // 칸의 순서 · 자름은 내보낸 slotKeys가 정한다. 화면 글(raw)은 옛 글 읽기 셈(OldTextRules — 시험에만 남음)으로 열쇠마다 붙여 JS 시험과 같은 글로 견준다
+            var c = D.CARDS[id]; var im = item != null ? D.CARDS[item].item : null;
+            var s = CardFns.UnitAbilSlots(D, c, im);
+            var ownRaw = Etherion.Core.Tests.Basics.OldTextRules.AbilSlots(D, AbSrc.Of(c.gift)).ToDictionary(x => x.k, x => x.raw);
+            var itemRaw = Etherion.Core.Tests.Basics.OldTextRules.AbilSlots(D, AbSrc.Of(im)).ToDictionary(x => x.k, x => x.raw);
+            return (s.own.Select(x => ownRaw[x.k]).ToList(), s.keep.Select(x => itemRaw[x.k]).ToList(), s.cut.Select(x => itemRaw[x.k]).ToList());
         }
 
         static string J(IEnumerable<string> l) { return string.Join(",", l); }
@@ -44,7 +48,7 @@ namespace Etherion.Core.Tests.Legacy
                 {
                     var t = (JObject)o["SP-A3"].DeepClone();
                     t["id"] = "T-3AB"; t["active"] = false;
-                    t["gift"] = new JObject { ["throw"] = 1, ["every"] = 1, ["ranged"] = 1, ["magic"] = 2 };
+                    t["gift"] = new JObject { ["throw"] = 1, ["every"] = 1, ["ranged"] = 1, ["magic"] = 2, ["slotKeys"] = new JArray("magic", "throw", "ranged") };   // slotKeys = JS abilSlotsOf 순서([방어무시] [사격 1] [원거리])
                     o["T-3AB"] = t;
                 }, 1));
 

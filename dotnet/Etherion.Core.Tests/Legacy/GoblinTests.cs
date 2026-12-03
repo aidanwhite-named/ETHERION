@@ -41,7 +41,7 @@ namespace Etherion.Core.Tests.Legacy
                     var unc = us.Where(u => Grade(u) == "uncommon").ToList(); var com = us.Where(u => Grade(u) == "common").ToList(); var lv = new SortedDictionary<int, int>();
                     foreach (var u in unc) { int had; lv.TryGetValue(u.lv, out had); lv[u.lv] = had + 1; }
                     Ok(unc.Count >= 6 && unc.Count <= 9 && lv.Values.All(n => n <= 2) && lv.Count == 7, $"고급 {unc.Count}장 · 레벨마다 {{{string.Join(",", lv.Select(kv => "\"" + kv.Key + "\":" + kv.Value))}}}");
-                    Ok(com.Count >= 21 && com.Count <= 24 && com.All(u => u.gift == null || u.gift.KeyOrder.Count == 0), $"일반 {com.Count}장 · 능력 없음");
+                    Ok(com.Count >= 21 && com.Count <= 24 && com.All(u => u.gift == null || u.gift.KeyOrder.Count(k => k != "slotKeys" && k != "evKind" && k != "evN") == 0), $"일반 {com.Count}장 · 능력 없음");
                     Ok(unc.Count(u => u.gift.ignite != 0) == 4 && unc.Count(u => u.gift.farmor != 0) == 3, "고급: [점화] 4 · [화염 갑주] 3");
                 }
                 Ok(Card("SP-B1").gift.ignite == 2 && Card("SP-B1").gift.@throw == 0 && Card("EP-B1-3").gift.ignite == 2 && Card("PN-B1-E").gift.ignite == 1, "고블린 [사격 N] → [점화 N]");

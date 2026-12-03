@@ -36,7 +36,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "arcane": 1
+      "arcane": 1,
+      "slotKeys": ["arcane"]
     },
     "limit": 0,
     "special": false,
@@ -163,7 +164,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "tidal": 1
+      "tidal": 1,
+      "slotKeys": ["tidal"]
     },
     "limit": 0,
     "special": false,
@@ -283,7 +285,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "swell": true
+      "swell": true,
+      "slotKeys": ["swell"]
     },
     "limit": 0,
     "special": false,
@@ -324,7 +327,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "arcane": 1
+      "arcane": 1,
+      "slotKeys": ["arcane"]
     },
     "limit": 0,
     "special": false,
@@ -412,7 +416,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "tidal": 1
+      "tidal": 1,
+      "slotKeys": ["tidal"]
     },
     "limit": 0,
     "special": false,
@@ -580,7 +585,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "swell": true
+      "swell": true,
+      "slotKeys": ["swell"]
     },
     "limit": 0,
     "special": false,
@@ -791,7 +797,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "arcane": 1
+      "arcane": 1,
+      "slotKeys": ["arcane"]
     },
     "limit": 0,
     "special": false,
@@ -833,7 +840,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "tidal": 1
+      "tidal": 1,
+      "slotKeys": ["tidal"]
     },
     "limit": 0,
     "special": false,
@@ -916,7 +924,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "swell": true
+      "swell": true,
+      "slotKeys": ["swell"]
     },
     "limit": 0,
     "special": false,
@@ -1043,7 +1052,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "tidal": 1
+      "tidal": 1,
+      "slotKeys": ["tidal"]
     },
     "limit": 0,
     "special": false,
@@ -1131,7 +1141,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "thorns": 1
+      "thorns": 1,
+      "slotKeys": ["thorns"]
     },
     "limit": 0,
     "special": false,
@@ -1259,7 +1270,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "tidal": 2
+      "tidal": 2,
+      "slotKeys": ["tidal"]
     },
     "limit": 0,
     "special": false,
@@ -1344,7 +1356,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "arcane": 3
+      "arcane": 3,
+      "slotKeys": ["arcane"]
     },
     "limit": 0,
     "special": false,
@@ -1432,7 +1445,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "thorns": 1
+      "thorns": 1,
+      "slotKeys": ["thorns"]
     },
     "limit": 0,
     "special": false,
@@ -1569,7 +1583,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "swell": true
+      "swell": true,
+      "slotKeys": ["swell"]
     },
     "limit": 0,
     "special": false,
@@ -1654,7 +1669,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "tidal": 2
+      "tidal": 2,
+      "slotKeys": ["tidal"]
     },
     "limit": 0,
     "special": false,
@@ -1739,7 +1755,8 @@
     "base": null,
     "gift": {
       "shred": true,
-      "swell": true
+      "swell": true,
+      "slotKeys": ["shred", "swell"]
     },
     "limit": 0,
     "special": false,
@@ -1815,7 +1832,8 @@
     "base": null,
     "gift": {
       "shield": 1,
-      "heal": 2
+      "heal": 2,
+      "slotKeys": ["heal", "shield"]
     },
     "limit": 1,
     "special": true,
@@ -1855,7 +1873,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "tide"
+      "u": "tide",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1895,7 +1914,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "siren"
+      "u": "siren",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1935,7 +1955,8 @@
     "base": null,
     "gift": {
       "arcane": 2,
-      "heal": 2
+      "heal": 2,
+      "slotKeys": ["arcane", "heal"]
     },
     "limit": 2,
     "special": false,
@@ -1977,7 +1998,8 @@
     "gift": {
       "ranged": 1,
       "shred": 1,
-      "swell": true
+      "swell": true,
+      "slotKeys": ["shred", "ranged", "swell"]
     },
     "limit": 2,
     "special": false,
@@ -2018,7 +2040,8 @@
     "base": null,
     "gift": {
       "shield": 1,
-      "thorns": 1
+      "thorns": 1,
+      "slotKeys": ["shield", "thorns"]
     },
     "limit": 2,
     "special": false,
@@ -2135,7 +2158,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "arcane": 2
+      "arcane": 2,
+      "slotKeys": ["arcane"]
     },
     "limit": 0,
     "special": false,
@@ -2215,7 +2239,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "arcane": 2
+      "arcane": 2,
+      "slotKeys": ["arcane"]
     },
     "limit": 0,
     "special": false,
@@ -2254,7 +2279,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "calm": 1
+      "calm": 1,
+      "slotKeys": ["calm"]
     },
     "limit": 0,
     "special": false,
@@ -2294,7 +2320,8 @@
     "base": null,
     "gift": {
       "shred": 1,
-      "heal": 2
+      "heal": 2,
+      "slotKeys": ["shred", "heal"]
     },
     "limit": 2,
     "special": false,
@@ -3763,7 +3790,8 @@
         "set": null
       },
       "ev9": 1.1,
-      "heal": 2
+      "heal": 2,
+      "slotKeys": ["heal"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -3814,7 +3842,10 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.39
+      "ev9": 1.39,
+      "slotKeys": [],
+      "evKind": "life",
+      "evN": 3
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -3863,7 +3894,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.14
+      "ev9": 1.14,
+      "slotKeys": ["throw"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -3914,7 +3946,10 @@
       "ev9": 2.35,
       "evName": "생명 +3",
       "evText": "장착할 때 내 생명 +3.",
-      "ev": 0.25
+      "ev": 0.25,
+      "slotKeys": [],
+      "evKind": "life",
+      "evN": 3
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -3963,7 +3998,8 @@
         "set": null
       },
       "ev9": 2.25,
-      "arcane": 2
+      "arcane": 2,
+      "slotKeys": ["arcane"]
     },
     "cat": "촉매·성물",
     "cls": ["마도", "기도"],
@@ -4012,7 +4048,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.28
+      "ev9": 2.28,
+      "slotKeys": ["shield"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -4064,7 +4101,10 @@
         "set": null
       },
       "ev9": 3.38,
-      "heal": 3
+      "heal": 3,
+      "slotKeys": ["heal"],
+      "evKind": "life",
+      "evN": 3
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -4113,7 +4153,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 3.4
+      "ev9": 3.4,
+      "slotKeys": ["shred"]
     },
     "cat": "무구·성물",
     "cls": ["무장", "기도"],
@@ -4150,7 +4191,8 @@
       "h": 2,
       "co": [],
       "desc": "물의 대정령 넬리아가 셀레네아 샘에 떨군 한 방울. 담긴 그릇의 상처부터 씻는다.",
-      "heal": 2
+      "heal": 2,
+      "slotKeys": ["heal"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -4193,7 +4235,8 @@
       },
       "desc": "물의 용이 맹약의 날 떨군 비늘 한 장. 지닌 자의 모습을 그날 그대로 지키고, 비늘에 비친 빛을 본 상대는 넋을 잃는다.",
       "limit": 1,
-      "mesmer": true
+      "mesmer": true,
+      "slotKeys": ["mesmer"]
     },
     "cat": "성물",
     "cls": ["기도", "무장"],
@@ -4234,7 +4277,8 @@
       "flow": true,
       "arcane": 2,
       "abOrder": ["flow", "arcane"],
-      "desc": "물의 용 마렌시아가 맹약의 날 흘린 눈물을 받은 성배. 싸움이 시작되면 밀물이 가장 깊이 베인 자에게 먼저 닿는다."
+      "desc": "물의 용 마렌시아가 맹약의 날 흘린 눈물을 받은 성배. 싸움이 시작되면 밀물이 가장 깊이 베인 자에게 먼저 닿는다.",
+      "slotKeys": ["flow", "arcane"]
     },
     "cat": "성물",
     "cls": ["기도"],

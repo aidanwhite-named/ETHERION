@@ -88,7 +88,9 @@ function main() {
     const c = CARDS[id];
     if ("active" in c) throw new Error(`${id}: 카드에 이미 active가 있다`);
     const f = !c.tok && groups.includes(c.group) ? c.group : "_misc";
-    cardFiles[f][id] = Object.assign(J(c, `CARDS[${id}]`, "cards"), { active: active.has(id) });
+    const out = Object.assign(J(c, `CARDS[${id}]`, "cards"), { active: active.has(id) });
+    for (const k of ["gift", "item"]) if (c[k] && out[k]) Object.assign(out[k], ruleFields(c[k], ev("abilSlotsOf")));
+    cardFiles[f][id] = out;
   }
 
   const files = {
@@ -114,6 +116,21 @@ function main() {
   console.log(`  카드 ${Object.keys(CARDS).length}장(active ${CARD_LIST.length}) · 함수 ${functions.length} · tables ${Object.keys(tables).length} · chainOnly ${chainOnly.length} · skipped ${Object.keys(skipped).join(", ") || "없음"}`);
   const d = Object.entries(dropped);
   if (d.length) console.log(`  undefined라 빠진 속성: ${d.map(([k, n]) => `${k} ×${n}`).join(" · ")}`);
+}
+
+/* 설계 6.2 — 규칙이 한국어 글을 읽지 않도록, 글을 읽던 세 자리가 고르던 값을 gift · item 객체마다 미리 계산해 붙인다(열쇠는 맨 끝에).
+   글(itemAbilities의 raw · evName)은 화면용으로 그대로 남는다. 값은 기준 JS의 식을 그대로 돌려 얻으므로 같음이 구성으로 지켜진다.
+     slotKeys  능력 칸 열쇠를 카드에 보이는 차례로(cards.js abilSlotsOf(src).map(s => s.k) — raw 글 위치로 정렬하고 ON_EQUIP_KW(장착할 때 한 번) 칸은 뺀 것). 모든 gift · item에 있다(빈 배열 가능).
+   evKind · evN  evName이 있는 것만. evKind "amp"(engine.js:42 /^증폭/) | "life"(game.js:189 /^생명 \+/), evN = parseInt(evName.replace(/\D/g, "")) || 0(숫자를 모두 이어 붙임).
+                 둘 다 아니면 두 열쇠 모두 없다(그 evName은 규칙이 읽지 않는다). */
+function ruleFields(src, abilSlotsOf) {
+  const out = { slotKeys: abilSlotsOf(src).map(s => s.k) };
+  const n = src.evName;
+  if (n) {
+    const kind = /^증폭/.test(n) ? "amp" : /^생명 \+/.test(n) ? "life" : null;
+    if (kind) { out.evKind = kind; out.evN = parseInt(n.replace(/\D/g, "")) || 0; }
+  }
+  return out;
 }
 
 /* 옮길 코드의 글(주석을 뺀 것): engine.js · game.js(화면 절 앞까지) · aihard.js · aideck.js · manifest.functions 함수마다의 소스.

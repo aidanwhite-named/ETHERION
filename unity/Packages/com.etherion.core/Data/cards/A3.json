@@ -33,7 +33,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -80,7 +81,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -293,7 +295,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -688,7 +691,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -867,7 +871,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -1496,7 +1501,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -1841,7 +1847,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "thorns": 1
+      "thorns": 1,
+      "slotKeys": ["thorns"]
     },
     "limit": 0,
     "special": false,
@@ -1883,7 +1890,8 @@
     "base": null,
     "gift": {
       "throw": 2,
-      "every": 1
+      "every": 1,
+      "slotKeys": ["throw"]
     },
     "limit": 1,
     "special": true,
@@ -1923,7 +1931,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "eye"
+      "u": "eye",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1963,7 +1972,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "absorb"
+      "u": "absorb",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -2005,7 +2015,8 @@
     "gift": {
       "throw": 1,
       "every": 1,
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic", "throw"]
     },
     "limit": 2,
     "special": false,
@@ -2046,7 +2057,10 @@
     "gift": {
       "ward": 1,
       "evName": "증폭 2",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +2(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +2(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["ward", "evName"],
+      "evKind": "amp",
+      "evN": 2
     },
     "limit": 2,
     "special": false,
@@ -2088,7 +2102,8 @@
     "gift": {
       "ranged": 1,
       "throw": 2,
-      "every": 1
+      "every": 1,
+      "slotKeys": ["throw", "ranged"]
     },
     "limit": 2,
     "special": false,
@@ -2205,7 +2220,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ranged": true
+      "ranged": true,
+      "slotKeys": ["ranged"]
     },
     "limit": 0,
     "special": false,
@@ -2283,7 +2299,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -2323,7 +2340,8 @@
     "base": null,
     "gift": {
       "aura": 1,
-      "auraG": "A3"
+      "auraG": "A3",
+      "slotKeys": ["aura"]
     },
     "limit": 0,
     "special": false,
@@ -2366,7 +2384,8 @@
     "gift": {
       "throw": 1,
       "every": 1,
-      "magic": true
+      "magic": true,
+      "slotKeys": ["magic", "throw"]
     },
     "limit": 2,
     "special": false,
@@ -4069,7 +4088,8 @@
         "magic": 3,
         "set": null
       },
-      "ev9": 1.41
+      "ev9": 1.41,
+      "slotKeys": ["magic"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4119,7 +4139,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.21
+      "ev9": 1.21,
+      "slotKeys": ["throw"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4168,7 +4189,8 @@
         "magic": 1,
         "set": null
       },
-      "ev9": 1.23
+      "ev9": 1.23,
+      "slotKeys": ["magic"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4218,7 +4240,8 @@
       },
       "ev9": 2.31,
       "throw": 1,
-      "every": 1
+      "every": 1,
+      "slotKeys": ["throw"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4267,7 +4290,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.36
+      "ev9": 2.36,
+      "slotKeys": ["ward"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4316,7 +4340,8 @@
         "magic": 3,
         "set": null
       },
-      "ev9": 2.2
+      "ev9": 2.2,
+      "slotKeys": ["magic"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4365,7 +4390,8 @@
         "set": null
       },
       "ev9": 3.26,
-      "ranged": 1
+      "ranged": 1,
+      "slotKeys": ["ranged"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4415,7 +4441,8 @@
       },
       "ev9": 3.27,
       "throw": 1,
-      "every": 1
+      "every": 1,
+      "slotKeys": ["throw"]
     },
     "cat": "촉매·각인",
     "cls": ["마도", "무도"],
@@ -4457,7 +4484,8 @@
       "mark": true,
       "throw": 1,
       "every": 1,
-      "abOrder": ["mark", "throw"]
+      "abOrder": ["mark", "throw"],
+      "slotKeys": ["mark", "throw"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4494,7 +4522,8 @@
       "h": 4,
       "co": [],
       "desc": "이사크가 해독한 별의 문자를 바늘탑 사수들이 화살대에 새겼다. 날아가는 동안 바람이 방향을 바꿔 과녁을 따라간다.",
-      "magic": true
+      "magic": true,
+      "slotKeys": ["magic"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4535,7 +4564,8 @@
         "a": "L"
       },
       "desc": "별을 읽는 신이 별빛을 꼬아 만든 시위. 당긴 자의 힘은 그 순간 그대로 굳고, 팽팽한 시위가 첫 화살을 튕겨 낸다.",
-      "ward": 1
+      "ward": 1,
+      "slotKeys": ["ward"]
     },
     "cat": "촉매",
     "cls": ["마도"],

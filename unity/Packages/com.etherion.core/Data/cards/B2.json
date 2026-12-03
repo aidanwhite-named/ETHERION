@@ -200,7 +200,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "bash": true
+      "bash": true,
+      "slotKeys": ["bash"]
     },
     "limit": 0,
     "special": false,
@@ -281,7 +282,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "bash": true
+      "bash": true,
+      "slotKeys": ["bash"]
     },
     "limit": 0,
     "special": false,
@@ -612,7 +614,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "firm": true
+      "firm": true,
+      "slotKeys": ["firm"]
     },
     "limit": 0,
     "special": false,
@@ -1365,7 +1368,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "bash": true
+      "bash": true,
+      "slotKeys": ["bash"]
     },
     "limit": 0,
     "special": false,
@@ -1733,7 +1737,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "shred": true
+      "shred": true,
+      "slotKeys": ["shred"]
     },
     "limit": 0,
     "special": false,
@@ -1809,7 +1814,8 @@
     "base": null,
     "gift": {
       "bash": true,
-      "taunt": true
+      "taunt": true,
+      "slotKeys": ["bash", "taunt"]
     },
     "limit": 1,
     "special": true,
@@ -1848,7 +1854,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "scrap"
+      "u": "scrap",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1887,7 +1894,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "link"
+      "u": "link",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1927,7 +1935,8 @@
     "base": null,
     "gift": {
       "thorns": 1,
-      "taunt": true
+      "taunt": true,
+      "slotKeys": ["thorns", "taunt"]
     },
     "limit": 2,
     "special": false,
@@ -1967,7 +1976,8 @@
     "base": null,
     "gift": {
       "firm": true,
-      "taunt": true
+      "taunt": true,
+      "slotKeys": ["taunt", "firm"]
     },
     "limit": 2,
     "special": false,
@@ -2007,7 +2017,8 @@
     "base": null,
     "gift": {
       "bash": true,
-      "taunt": true
+      "taunt": true,
+      "slotKeys": ["bash", "taunt"]
     },
     "limit": 2,
     "special": false,
@@ -2122,7 +2133,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "bash": true
+      "bash": true,
+      "slotKeys": ["bash"]
     },
     "limit": 0,
     "special": false,
@@ -2162,7 +2174,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "bash": true
+      "bash": true,
+      "slotKeys": ["bash"]
     },
     "limit": 0,
     "special": false,
@@ -2203,7 +2216,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "bash": true
+      "bash": true,
+      "slotKeys": ["bash"]
     },
     "limit": 0,
     "special": false,
@@ -2244,7 +2258,8 @@
     "base": null,
     "gift": {
       "aura": 1,
-      "auraG": "B2"
+      "auraG": "B2",
+      "slotKeys": ["aura"]
     },
     "limit": 0,
     "special": false,
@@ -2286,7 +2301,8 @@
     "base": null,
     "gift": {
       "bash": true,
-      "taunt": true
+      "taunt": true,
+      "slotKeys": ["bash", "taunt"]
     },
     "limit": 2,
     "special": false,
@@ -3755,7 +3771,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.14
+      "ev9": 1.14,
+      "slotKeys": []
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3803,7 +3820,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.17
+      "ev9": 1.17,
+      "slotKeys": []
     },
     "cat": "각인·무구",
     "cls": ["무도", "무장"],
@@ -3853,7 +3871,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.08
+      "ev9": 1.08,
+      "slotKeys": []
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3902,7 +3921,8 @@
         "set": null
       },
       "ev9": 2.23,
-      "bash": true
+      "bash": true,
+      "slotKeys": ["bash"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3950,7 +3970,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.4
+      "ev9": 2.4,
+      "slotKeys": []
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -4003,7 +4024,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.4
+      "ev9": 2.4,
+      "slotKeys": []
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -4057,7 +4079,8 @@
           "h": 6
         }
       },
-      "ev9": 3.16
+      "ev9": 3.16,
+      "slotKeys": []
     },
     "cat": "공용",
     "cls": ["공용"],
@@ -4106,7 +4129,8 @@
         "set": null
       },
       "ev9": 3.13,
-      "taunt": true
+      "taunt": true,
+      "slotKeys": ["taunt"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -4146,7 +4170,8 @@
         "d": 1
       },
       "desc": "잠든 거인의 뼈가 굳은 회색 금속을 두르크하임에서 얇게 편 것. 깨지지 않는다는 말이 과장이 아니다.",
-      "firm": true
+      "firm": true,
+      "slotKeys": ["firm"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -4188,7 +4213,8 @@
         "h": "U"
       },
       "desc": "철골 산맥에 드러난 광맥, 잠든 거인의 힘줄 한 가닥을 꼬아 몸에 감았다. 끊어진 적이 없고, 달아오르면 닿는 것마다 불이 붙는다.",
-      "ignite": 1
+      "ignite": 1,
+      "slotKeys": ["ignite"]
     },
     "cat": "각인",
     "cls": ["무도", "무장"],
@@ -4229,7 +4255,8 @@
       "riposte": true,
       "bash": true,
       "abOrder": ["riposte", "bash"],
-      "desc": "잠든 거인 소르그림의 갈비 마디를 그대로 떼어 낸 갑주. 내리친 칼은 막히는 순간 그 무게 그대로 친 자에게 돌아간다."
+      "desc": "잠든 거인 소르그림의 갈비 마디를 그대로 떼어 낸 갑주. 내리친 칼은 막히는 순간 그 무게 그대로 친 자에게 돌아간다.",
+      "slotKeys": ["riposte", "bash"]
     },
     "cat": "공용",
     "cls": ["공용"],

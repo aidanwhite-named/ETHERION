@@ -117,7 +117,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ranged": true
+      "ranged": true,
+      "slotKeys": ["ranged"]
     },
     "limit": 0,
     "special": false,
@@ -288,7 +289,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ranged": true
+      "ranged": true,
+      "slotKeys": ["ranged"]
     },
     "limit": 0,
     "special": false,
@@ -583,7 +585,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "shred": true
+      "shred": true,
+      "slotKeys": ["shred"]
     },
     "limit": 0,
     "special": false,
@@ -887,7 +890,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ranged": true
+      "ranged": true,
+      "slotKeys": ["ranged"]
     },
     "limit": 0,
     "special": false,
@@ -1092,7 +1096,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "shred": true
+      "shred": true,
+      "slotKeys": ["shred"]
     },
     "limit": 0,
     "special": false,
@@ -1226,7 +1231,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -1451,7 +1457,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -1859,7 +1866,8 @@
     "base": null,
     "gift": {
       "chain": 1,
-      "shred": 1
+      "shred": 1,
+      "slotKeys": ["shred", "chain"]
     },
     "limit": 1,
     "special": true,
@@ -1899,7 +1907,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "wolves"
+      "u": "wolves",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1939,7 +1948,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "loot"
+      "u": "loot",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1979,7 +1989,8 @@
     "base": null,
     "gift": {
       "crit": 1,
-      "shred": 1
+      "shred": 1,
+      "slotKeys": ["shred", "crit"]
     },
     "limit": 2,
     "special": false,
@@ -2019,7 +2030,8 @@
     "base": null,
     "gift": {
       "chain": 1,
-      "shred": 1
+      "shred": 1,
+      "slotKeys": ["shred", "chain"]
     },
     "limit": 2,
     "special": false,
@@ -2060,7 +2072,8 @@
     "base": null,
     "gift": {
       "crit": 1,
-      "shred": 1
+      "shred": 1,
+      "slotKeys": ["shred", "crit"]
     },
     "limit": 2,
     "special": false,
@@ -2101,7 +2114,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "shred": true
+      "shred": true,
+      "slotKeys": ["shred"]
     },
     "limit": 0,
     "special": false,
@@ -2255,7 +2269,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "shred": true
+      "shred": true,
+      "slotKeys": ["shred"]
     },
     "limit": 0,
     "special": false,
@@ -2295,7 +2310,8 @@
     "base": null,
     "gift": {
       "aura": 1,
-      "auraG": "G1"
+      "auraG": "G1",
+      "slotKeys": ["aura"]
     },
     "limit": 0,
     "special": false,
@@ -2336,7 +2352,8 @@
     "base": null,
     "gift": {
       "shred": 1,
-      "chain": 1
+      "chain": 1,
+      "slotKeys": ["shred", "chain"]
     },
     "limit": 2,
     "special": false,
@@ -3618,7 +3635,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.03
+      "ev9": 1.03,
+      "slotKeys": []
     },
     "cat": "무구",
     "cls": ["무장", "무도"],
@@ -3656,7 +3674,8 @@
       "co": [],
       "crit": 1,
       "desc": "첫 사냥감의 발톱을 손등에 꿰매 단다.",
-      "ev9": 1.45
+      "ev9": 1.45,
+      "slotKeys": ["crit"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3707,7 +3726,8 @@
         "set": null
       },
       "ev9": 1.44,
-      "shred": 1
+      "shred": 1,
+      "slotKeys": ["shred"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3755,7 +3775,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.09
+      "ev9": 2.09,
+      "slotKeys": []
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3803,7 +3824,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.04
+      "ev9": 2.04,
+      "slotKeys": []
     },
     "cat": "각인·무구",
     "cls": ["무도", "무장"],
@@ -3852,7 +3874,8 @@
         "set": null
       },
       "ev9": 2.28,
-      "ranged": 1
+      "ranged": 1,
+      "slotKeys": ["ranged"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -3901,7 +3924,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 3.52
+      "ev9": 3.52,
+      "slotKeys": ["crit"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3950,7 +3974,8 @@
         "set": null
       },
       "ev9": 2.95,
-      "chain": 1
+      "chain": 1,
+      "slotKeys": ["chain"]
     },
     "cat": "무구·각인",
     "cls": ["무장", "무도"],
@@ -3987,7 +4012,8 @@
       "h": 3,
       "co": [],
       "crit": 1,
-      "desc": "잿갈기 카르노의 결투를 지켜본 자만 새길 수 있는 문신. 새긴 날부터 칼끝이 급소를 찾는다."
+      "desc": "잿갈기 카르노의 결투를 지켜본 자만 새길 수 있는 문신. 새긴 날부터 칼끝이 급소를 찾는다.",
+      "slotKeys": ["crit"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -4029,7 +4055,8 @@
         "h": "U"
       },
       "desc": "잿갈기 카르노가 백 번째 결투에서 벗어 던진 장갑. 낀 손은 무슨 저주를 받아도 주먹이 작아지지 않고, 맞은 자리는 싸우는 사이 아문다.",
-      "regen": 1
+      "regen": 1,
+      "slotKeys": ["regen"]
     },
     "cat": "무구",
     "cls": ["무도"],
@@ -4070,7 +4097,8 @@
       "devour": true,
       "shred": true,
       "abOrder": ["devour", "shred"],
-      "desc": "대지의 용 고르바스가 첫 사냥에서 부러뜨린 송곳니. 지닌 자는 쓰러뜨린 것을 삼킬 때마다 용처럼 커진다."
+      "desc": "대지의 용 고르바스가 첫 사냥에서 부러뜨린 송곳니. 지닌 자는 쓰러뜨린 것을 삼킬 때마다 용처럼 커진다.",
+      "slotKeys": ["devour", "shred"]
     },
     "cat": "각인",
     "cls": ["무도"],

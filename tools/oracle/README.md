@@ -102,6 +102,7 @@ dotnet run --project dotnet/Etherion.Tools -c Release -- sim 200 B1 G2:elite har
   - `STATGUIDE_OFF`는 보지 않는다(statguide.js는 늘 읽는다).
   - `trackGlobals: true`면 데이터 파일마다 새로 생긴 전역 이름을 적어 둔다(`dataGlobals(ctx)`, V8 inspector로 `const` 전역까지 센다).
 - `export.js` — 브라우저 차례로 다 읽은 마지막 결과를 쓴다.
+  - **규칙이 읽는 미리 계산한 필드(Task 19 · 설계 6.2)**: 카드의 `gift` · `item` 객체마다 맨 끝에 `slotKeys`(능력 칸 열쇠를 카드에 보이는 차례로 — `abilSlotsOf(src).map(s => s.k)`, 장착할 때 한 번인 `[생명 +N]` 칸은 뺌, 빈 목록 가능)를, `evName`이 `/^증폭/` · `/^생명 \+/`인 것에는 `evKind`("amp" · "life")와 `evN`(`parseInt(evName.replace(/\D/g, "")) || 0`)을 덧붙인다. 규칙(C# 엔진)은 한국어 글(`raw` · `evName`) 대신 이것을 읽고, 글은 화면용으로 남는다. 모양 설명은 `Runtime/Data/Gift.cs` · `ItemDef.cs` 주석, 같음 시험은 `Basics/RuleFieldsTests`. 능력 열쇠를 손으로 고치면 `slotKeys`도 함께 고친다(불러올 때 어긋나면 멈춘다).
 - `canon.js` — `canon(value) -> string` 정규 JSON(아래). `fixtures/canon_cases.json`이 C# CanonWriter와 함께 쓰는 경우 목록.
 - `scenarios.js` — 경우 목록(무엇을 기록할지). `bot.js` — 사람 흉내 봇. `record.js` — 기록기. `fields.js` — 상태 열쇠 목록.
 - `test.js` — `node tools/oracle/test.js <이름>`. 묶음은 파일 끝 `SUITES`에 더한다.

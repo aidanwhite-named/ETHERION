@@ -207,7 +207,10 @@
     "base": null,
     "gift": {
       "evName": "증폭 1",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "limit": 0,
     "special": false,
@@ -561,7 +564,10 @@
     "base": null,
     "gift": {
       "evName": "증폭 1",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "limit": 0,
     "special": false,
@@ -1253,7 +1259,10 @@
     "base": null,
     "gift": {
       "evName": "증폭 1",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "limit": 0,
     "special": false,
@@ -1486,7 +1495,10 @@
     "base": null,
     "gift": {
       "evName": "증폭 2",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +2(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +2(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["evName"],
+      "evKind": "amp",
+      "evN": 2
     },
     "limit": 0,
     "special": false,
@@ -1576,7 +1588,10 @@
     "base": null,
     "gift": {
       "evName": "증폭 1",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "limit": 0,
     "special": false,
@@ -1836,7 +1851,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "thorns": 1
+      "thorns": 1,
+      "slotKeys": ["thorns"]
     },
     "limit": 0,
     "special": false,
@@ -1877,7 +1893,10 @@
     "base": null,
     "gift": {
       "evName": "증폭 2",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +2(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +2(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["evName"],
+      "evKind": "amp",
+      "evN": 2
     },
     "limit": 1,
     "special": true,
@@ -1917,7 +1936,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "charge"
+      "u": "charge",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1957,7 +1977,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "jam"
+      "u": "jam",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1999,7 +2020,10 @@
     "gift": {
       "evName": "증폭 1",
       "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
-      "conduct": true
+      "conduct": true,
+      "slotKeys": ["conduct", "evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "limit": 2,
     "special": false,
@@ -2041,7 +2065,10 @@
     "gift": {
       "chain": 1,
       "evName": "증폭 1",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["chain", "evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "limit": 2,
     "special": false,
@@ -2083,7 +2110,10 @@
     "gift": {
       "evName": "증폭 2",
       "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +2(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
-      "conduct": true
+      "conduct": true,
+      "slotKeys": ["conduct", "evName"],
+      "evKind": "amp",
+      "evN": 2
     },
     "limit": 2,
     "special": false,
@@ -2242,7 +2272,10 @@
     "base": null,
     "gift": {
       "evName": "증폭 1",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "limit": 0,
     "special": false,
@@ -2323,7 +2356,8 @@
     "base": null,
     "gift": {
       "aura": 1,
-      "auraG": "B3"
+      "auraG": "B3",
+      "slotKeys": ["aura"]
     },
     "limit": 0,
     "special": false,
@@ -2366,7 +2400,10 @@
     "gift": {
       "chain": 1,
       "evName": "증폭 2",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +2(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +2(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["chain", "evName"],
+      "evKind": "amp",
+      "evN": 2
     },
     "limit": 2,
     "special": false,
@@ -3900,7 +3937,10 @@
       },
       "ev9": 1.24,
       "evName": "증폭 1",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -3954,7 +3994,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.09
+      "ev9": 1.09,
+      "slotKeys": []
     },
     "cat": "촉매·각인",
     "cls": ["마도", "무도"],
@@ -4003,7 +4044,8 @@
         "set": null
       },
       "ev9": 1.16,
-      "conduct": true
+      "conduct": true,
+      "slotKeys": ["conduct"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4052,7 +4094,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.14
+      "ev9": 2.14,
+      "slotKeys": ["throw"]
     },
     "cat": "촉매·무구",
     "cls": ["마도", "무장"],
@@ -4102,7 +4145,10 @@
       },
       "ev9": 2.31,
       "evName": "증폭 1",
-      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감)."
+      "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1(물리 — 상대 방어를 이번 턴 먼저 깎고 넘긴 만큼만 들어감).",
+      "slotKeys": ["evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4150,7 +4196,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.48
+      "ev9": 2.48,
+      "slotKeys": []
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -4199,7 +4246,8 @@
         "set": null
       },
       "ev9": 3.31,
-      "chain": 1
+      "chain": 1,
+      "slotKeys": ["chain"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4248,7 +4296,8 @@
         "magic": 2,
         "set": null
       },
-      "ev9": 3.21
+      "ev9": 3.21,
+      "slotKeys": ["chain"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4285,7 +4334,8 @@
       "h": 2,
       "co": [],
       "desc": "볼타리움 피뢰탑의 끝을 잘라 만든 지팡이. 쥔 손이 아니라 겨눈 곳으로 번개가 떨어진다.",
-      "conduct": true
+      "conduct": true,
+      "slotKeys": ["conduct"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4327,7 +4377,8 @@
         ["a", 2, 2]
       ],
       "desc": "번개의 대정령이 갇혔다 달아난 병. 남은 번개가 들쭉날쭉 손끝에서 튀고, 병을 깨뜨리려 덤빈 자는 그 불꽃에 덴다.",
-      "shock": 1
+      "shock": 1,
+      "slotKeys": ["shock"]
     },
     "cat": "촉매",
     "cls": ["마도"],
@@ -4369,7 +4420,10 @@
       "evName": "증폭 1",
       "evText": "이 유닛이 전장에 있으면 내 마법이 상대 유닛에게 주는 피해 +1.",
       "abOrder": ["overload", "evName"],
-      "desc": "번개를 맞고도 멈추지 않은 거인 케라운의 심장 조각. 마법이 일 때마다 심장이 한 번씩 더 크게 뛰어 쥔 자의 팔에 벼락이 실린다."
+      "desc": "번개를 맞고도 멈추지 않은 거인 케라운의 심장 조각. 마법이 일 때마다 심장이 한 번씩 더 크게 뛰어 쥔 자의 팔에 벼락이 실린다.",
+      "slotKeys": ["overload", "evName"],
+      "evKind": "amp",
+      "evN": 1
     },
     "cat": "촉매",
     "cls": ["마도"],

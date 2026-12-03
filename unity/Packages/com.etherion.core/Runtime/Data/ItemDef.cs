@@ -44,7 +44,12 @@ namespace Etherion.Core.Data
         public JsNumBool crit, magic, ranged, shred;
         public double ev, ev9;
         public string cat, desc, evName, evText, g, icon, id, n;
-        public List<string> abOrder, cls;
+        // 규칙이 읽는 미리 계산한 값(tools/oracle/export.js ruleFields — 설계 6.2 "규칙은 한국어 글을 읽지 않는다"). 글(evName · 능력 글)은 화면용으로 남는다.
+        //   slotKeys: 능력 칸 열쇠를 카드에 보이는 차례로(js/cards.js abilSlotsOf의 결과 · 장착할 때 한 번인 칸은 이미 뺌). 모든 gift · item에 꼭 있다(빈 목록 가능).
+        //   evKind · evN: evName이 있고 "amp"(/^증폭/ — engine.js:42) 또는 "life"(/^생명 \+/ — game.js:189)일 때만. evN = parseInt(evName.replace(/\D/g, "")) || 0.
+        public string evKind;
+        public int evN;
+        public List<string> abOrder, cls, slotKeys;
         public List<CoinDef> co;
         public StatSet @lock, set, to;
         public PinDef pin;
@@ -77,6 +82,9 @@ namespace Etherion.Core.Data
                     case "ev9": r.ev9 = R.Num(v, a); break;
                     case "evName": r.evName = R.Str(v, a); break;
                     case "evText": r.evText = R.Str(v, a); break;
+                    case "evKind": r.evKind = R.Str(v, a); break;
+                    case "evN": r.evN = R.Int(v, a); break;
+                    case "slotKeys": r.slotKeys = R.StrList(v, a); break;
                     case "every": r.every = R.Int(v, a); break;
                     case "firm": r.firm = R.Bool(v, a); break;
                     case "flow": r.flow = R.Bool(v, a); break;
@@ -118,6 +126,7 @@ namespace Etherion.Core.Data
                     default: throw at.Unknown(k);
                 }
             }
+            if (r.slotKeys == null) throw at.Fail("missing key 'slotKeys' (tools/oracle/export.js ruleFields)");
             return r;
         }
     }

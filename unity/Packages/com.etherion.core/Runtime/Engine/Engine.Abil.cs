@@ -118,14 +118,8 @@ namespace Etherion.Core.Combat
             };
             Func<string, double> num = k => JsV.NumOr0(im[k]) + JsV.NumOr0(g(k));
             Func<string, bool> any = k => JsV.Truthy(im[k]) || JsV.Truthy(g(k));
-            Func<object, double> amp = evName =>
-            {
-                var s = evName as string;
-                if (!JsV.Truthy(evName) || s == null || !s.StartsWith("증폭", StringComparison.Ordinal)) return 0;
-                var digits = new System.Text.StringBuilder();
-                foreach (var ch in s) if (ch >= '0' && ch <= '9') digits.Append(ch);
-                return ParseIntOr0(digits.ToString());
-            };
+            // engine.js:42 amp(o) — evName이 /^증폭/이면 숫자를 모두 이어 붙인 값, 아니면 0. 내보낼 때 미리 계산한 evKind · evN을 읽는다(설계 6.2)
+            Func<object, object, double> amp = (evKind, evN) => evKind as string == "amp" ? JsV.NumOr0(evN) : 0;
             var au = it != null && it.t != null && it.t.au.HasValue ? it.t.au.Value : null;
             Func<string, int> I = k => JsV.Int(num(k), "abilRaw." + k);
             var r = new Abil
@@ -141,7 +135,7 @@ namespace Etherion.Core.Combat
             // au.snipe: 오라 eff에 snipe 열쇠가 없어(RARE_AURA · Aura) 늘 0
             double snipe = (JsV.Truthy(im["every"]) ? JsV.NumOr0(im["throw"]) : 0) + (JsV.Truthy(g("every")) ? JsV.NumOr0(g("throw")) : 0) + 0;
             JsNumBool gxAmp;
-            double ampSum = amp(im["evName"]) + amp(g("evName")) + (au != null && au.amp.HasValue ? au.amp.Value : 0)
+            double ampSum = amp(im["evKind"], im["evN"]) + amp(g("evKind"), g("evN")) + (au != null && au.amp.HasValue ? au.amp.Value : 0)
                 + (gx != null ? (gx.TryGetValue("amp", out gxAmp) ? JsV.NumOr0(JsV.Box(gxAmp)) : 0) : 0);
             r.snipe = JsV.Int(snipe, "abilRaw.snipe");
             r.amp = JsV.Int(ampSum, "abilRaw.amp");
@@ -153,15 +147,6 @@ namespace Etherion.Core.Combat
             r.pact = AbOn(D, "pact") ? I("pact") : 0;
             r.bleed = AbOn(D, "bleed") ? I("bleed") : 0;
             return r;
-        }
-
-        // parseInt(숫자만 남긴 글) || 0
-        static double ParseIntOr0(string digits)
-        {
-            if (digits.Length == 0) return 0;
-            double v = 0;
-            foreach (var ch in digits) v = v * 10 + (ch - '0');
-            return v;
         }
 
         // 56–69 itemKept(it): 장착 아이템에서 잘린 능력 열쇠를 뺀 모습.
@@ -181,7 +166,7 @@ namespace Etherion.Core.Combat
                 gone.Add(sl.k);
                 if (sl.k == "throw") gone.Add("every");
                 if (sl.k == "aura") gone.Add("auraG");
-                if (sl.k == "evName") gone.Add("evText");
+                if (sl.k == "evName") { gone.Add("evText"); gone.Add("evKind"); gone.Add("evN"); }
             }
             return AbSrc.Of(im, gone);
         }

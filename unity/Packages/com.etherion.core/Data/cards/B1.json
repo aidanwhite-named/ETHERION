@@ -71,7 +71,9 @@
     "cl": "무도",
     "anyItem": false,
     "base": null,
-    "gift": {},
+    "gift": {
+      "slotKeys": []
+    },
     "limit": 0,
     "special": false,
     "unique": false,
@@ -113,7 +115,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ignite": 1
+      "ignite": 1,
+      "slotKeys": ["ignite"]
     },
     "limit": 0,
     "special": false,
@@ -199,7 +202,9 @@
     "cl": "무장",
     "anyItem": false,
     "base": null,
-    "gift": {},
+    "gift": {
+      "slotKeys": []
+    },
     "limit": 0,
     "special": false,
     "unique": false,
@@ -321,7 +326,9 @@
     "cl": "무도",
     "anyItem": false,
     "base": null,
-    "gift": {},
+    "gift": {
+      "slotKeys": []
+    },
     "limit": 0,
     "special": false,
     "unique": false,
@@ -363,7 +370,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ranged": true
+      "ranged": true,
+      "slotKeys": ["ranged"]
     },
     "limit": 0,
     "special": false,
@@ -405,7 +413,9 @@
     "cl": "무장",
     "anyItem": false,
     "base": null,
-    "gift": {},
+    "gift": {
+      "slotKeys": []
+    },
     "limit": 0,
     "special": false,
     "unique": false,
@@ -530,7 +540,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ignite": 1
+      "ignite": 1,
+      "slotKeys": ["ignite"]
     },
     "limit": 0,
     "special": false,
@@ -654,7 +665,9 @@
     "cl": "무도",
     "anyItem": false,
     "base": null,
-    "gift": {},
+    "gift": {
+      "slotKeys": []
+    },
     "limit": 0,
     "special": false,
     "unique": false,
@@ -909,7 +922,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ignite": 2
+      "ignite": 2,
+      "slotKeys": ["ignite"]
     },
     "limit": 0,
     "special": false,
@@ -1032,7 +1046,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ranged": true
+      "ranged": true,
+      "slotKeys": ["ranged"]
     },
     "limit": 0,
     "special": false,
@@ -1291,7 +1306,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ignite": 2
+      "ignite": 2,
+      "slotKeys": ["ignite"]
     },
     "limit": 0,
     "special": false,
@@ -1387,7 +1403,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ranged": true
+      "ranged": true,
+      "slotKeys": ["ranged"]
     },
     "limit": 0,
     "special": false,
@@ -1722,7 +1739,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "farmor": 1
+      "farmor": 1,
+      "slotKeys": ["farmor"]
     },
     "limit": 0,
     "special": false,
@@ -1759,7 +1777,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "farmor": 1
+      "farmor": 1,
+      "slotKeys": ["farmor"]
     },
     "limit": 0,
     "special": false,
@@ -1796,7 +1815,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "farmor": 1
+      "farmor": 1,
+      "slotKeys": ["farmor"]
     },
     "limit": 0,
     "special": false,
@@ -1836,7 +1856,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ignite": 2
+      "ignite": 2,
+      "slotKeys": ["ignite"]
     },
     "limit": 1,
     "special": true,
@@ -1876,7 +1897,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "timebomb"
+      "u": "timebomb",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1916,7 +1938,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "ember"
+      "u": "ember",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1956,7 +1979,8 @@
     "base": null,
     "gift": {
       "ranged": true,
-      "ignite": 1
+      "ignite": 1,
+      "slotKeys": ["ignite", "ranged"]
     },
     "limit": 2,
     "special": false,
@@ -1996,7 +2020,8 @@
     "base": null,
     "gift": {
       "crit": 1,
-      "ranged": 1
+      "ranged": 1,
+      "slotKeys": ["crit", "ranged"]
     },
     "limit": 2,
     "special": false,
@@ -2037,7 +2062,8 @@
     "base": null,
     "gift": {
       "shred": 1,
-      "ignite": 2
+      "ignite": 2,
+      "slotKeys": ["shred", "ignite"]
     },
     "limit": 2,
     "special": false,
@@ -2193,7 +2219,9 @@
     "cl": "무장",
     "anyItem": false,
     "base": null,
-    "gift": {},
+    "gift": {
+      "slotKeys": []
+    },
     "limit": 0,
     "special": false,
     "unique": false,
@@ -2271,7 +2299,8 @@
     "base": null,
     "gift": {
       "aura": 1,
-      "auraG": "B1"
+      "auraG": "B1",
+      "slotKeys": ["aura"]
     },
     "limit": 0,
     "special": false,
@@ -2313,7 +2342,8 @@
     "base": null,
     "gift": {
       "crit": 1,
-      "ignite": 1
+      "ignite": 1,
+      "slotKeys": ["crit", "ignite"]
     },
     "limit": 2,
     "special": false,
@@ -3716,7 +3746,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.11
+      "ev9": 1.11,
+      "slotKeys": []
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -3764,7 +3795,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.21
+      "ev9": 1.21,
+      "slotKeys": []
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -3813,7 +3845,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.03
+      "ev9": 1.03,
+      "slotKeys": ["throw"]
     },
     "cat": "무구·각인",
     "cls": ["무장", "무도"],
@@ -3864,7 +3897,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.2
+      "ev9": 2.2,
+      "slotKeys": ["shred"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -3914,7 +3948,8 @@
       },
       "ev9": 2.24,
       "throw": 1,
-      "every": 1
+      "every": 1,
+      "slotKeys": ["throw"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -3963,7 +3998,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.18
+      "ev9": 2.18,
+      "slotKeys": ["crit"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -4018,7 +4054,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 3.27
+      "ev9": 3.27,
+      "slotKeys": ["shred"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -4067,7 +4104,8 @@
         "set": null
       },
       "ev9": 3.19,
-      "ranged": 1
+      "ranged": 1,
+      "slotKeys": ["ranged"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -4104,7 +4142,8 @@
       "h": 4,
       "co": [],
       "desc": "포르탄 포병단에서 백 발을 쏴 백 발을 맞힌 자에게만 내주는 총. 개머리판에 맞힌 수만큼 금이 그어져 있다.",
-      "ignite": 1
+      "ignite": 1,
+      "slotKeys": ["ignite"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -4148,7 +4187,8 @@
         "a": "L"
       },
       "desc": "화관 산맥 아래 거인의 식지 않은 심장불을 한 줌 떠 왔다. 쥔 자의 힘은 그날부터 그 불의 세기로 정해지고, 막아 낸 칼끝에도 불길이 되받아친다.",
-      "bash": true
+      "bash": true,
+      "slotKeys": ["bash"]
     },
     "cat": "촉매",
     "cls": ["무장"],
@@ -4189,7 +4229,8 @@
       "huntfire": true,
       "ignite": 2,
       "abOrder": ["huntfire", "ignite"],
-      "desc": "화관 산맥 밑에 누운 거인 도르마크의 갈비뼈 하나를 깎아 만든 화로. 안에서 식지 않는 심장불이 타고, 이미 불이 붙은 것을 보면 더 크게 일어난다."
+      "desc": "화관 산맥 밑에 누운 거인 도르마크의 갈비뼈 하나를 깎아 만든 화로. 안에서 식지 않는 심장불이 타고, 이미 불이 붙은 것을 보면 더 크게 일어난다.",
+      "slotKeys": ["huntfire", "ignite"]
     },
     "cat": "무구·각인",
     "cls": ["무장", "무도"],

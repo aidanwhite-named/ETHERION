@@ -84,6 +84,8 @@ namespace Etherion.Core.Data
                 {
                     if (d.CARDS.ContainsKey(prop.Name)) throw new DataException(prop.Name + ": duplicate card id (in " + rel + ")");
                     var c = CardDef.Read(prop.Value, prop.Name);
+                    CardFns.CheckSlotKeys(d, prop.Name + ".gift", AbSrc.Of(c.gift));
+                    CardFns.CheckSlotKeys(d, prop.Name + ".item", AbSrc.Of(c.item));
                     d.CARDS[prop.Name] = c;
                     if (c.active) list.Add(c);
                 }

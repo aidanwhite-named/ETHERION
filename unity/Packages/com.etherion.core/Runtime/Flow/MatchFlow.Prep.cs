@@ -151,21 +151,12 @@ namespace Etherion.Core.Flow
             Engine.ResetTurn(m.D, host, p.idx == m.attacker, Crules(m)); host.t.dmg = dmg; PrepAura(m);
             // 189 c.item.evName — 아이템이 아닌 카드를 장착하면 JS는 여기서 TypeError(판은 이미 바뀜)
             if (c.item == null) throw new InvalidOperationException("game.js:189 actEquip: card " + c.id + " has no item (JS TypeError)");
-            var ev = c.item.evName;
-            if (!string.IsNullOrEmpty(ev) && ev.StartsWith("생명 +", StringComparison.Ordinal))
+            // 장착할 때 한 번 생명을 얻는 아이템: evKind "life"(내보낼 때 evName /^생명 \+/로 가른 것), evN = 그 글의 숫자를 이어 붙인 값(설계 6.2)
+            if (c.item.evKind == "life")
             {
-                p.life = Math.Min(m.D.RULES.lifeCap, p.life + LifeDigits(ev));
+                p.life = Math.Min(m.D.RULES.lifeCap, p.life + c.item.evN);
             }
             return true;
-        }
-
-        // 189 parseInt(evName.replace(/\D/g, "")) || 0 — \D는 0–9가 아닌 글자
-        static int LifeDigits(string s)
-        {
-            var digits = new System.Text.StringBuilder();
-            foreach (var ch in s) if (ch >= '0' && ch <= '9') digits.Append(ch);
-            if (digits.Length == 0) return 0;
-            return JsV.Int(JsV.StrToNum(digits.ToString()), "game.js:189 evName life");
         }
 
         // 193 crysLeft(p): 이번에 더 결정화할 수 있는 장수

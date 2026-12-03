@@ -6,14 +6,13 @@ namespace Etherion.Core.Data
 {
     // 엔진 · 판 진행 · 컴퓨터가 부르는 cards.js 함수(기준 커밋 b7deed93): cardCost 143 · pinModesOf 156-164 · pinAbilities 166-175 · sgnNum 177 ·
     // isUniqueCard 181 · uniqueKinds 182 · uniqueBlock 183-187 · maxCopiesOf 189 ·
-    // itemAbilities 209-257 · abilSlotsOf 264-278 · unitAbilSlots 280-284 · isPinAb 316 · cardsOfGroup 673 · itemClasses 679 · isAllClass 680 · classFits 681 ·
+    // itemAbilities 209-257 · abilSlotsOf 264-278(slotKeys로 — 아래) · unitAbilSlots 280-284 · isPinAb 316 · cardsOfGroup 673 · itemClasses 679 · isAllClass 680 · classFits 681 ·
     // canEquip 682 · classTagText 684-688. 능력 묶음(gift · 아이템 · 이번 턴 grant)은 AbSrc로 열쇠 → JS 값을 읽는다.
     //   - ABIL_SLOT_CACHE(WeakMap)는 옮기지 않는다: 데이터가 판 동안 바뀌지 않아 결과가 같다(정적 가변 상태 금지).
-    //   - ON_EQUIP_KW(/^\[생명 \+/)는 글 앞머리 비교로(데이터 KW.ON_EQUIP_KW와 같은지 시험이 본다).
+    //   - abilSlotsOf가 하던 "각 칸의 한국어 글(raw)을 itemAbilities 안의 자리로 정렬하고 ON_EQUIP_KW 칸을 빼기"는 내보낼 때 미리 계산한다(설계 6.2):
+    //     gift · item의 slotKeys = 정렬을 마친 열쇠 목록. 규칙은 글을 읽지 않는다(Core_RulesDoNotReadKoreanText). 옛 글 읽기는 시험(Basics/OldTextRules)에만 남아 같음을 지킨다.
     public static class CardFns
     {
-        public const string OnEquipPrefix = "[생명 +";
-
         // 143 cardCost(c): 비용 = 레벨
         public static int CardCost(CardDef c) { return c.lv; }
 
@@ -173,27 +172,28 @@ namespace Etherion.Core.Data
             return o;
         }
 
-        // abilSlotsOf(src): 능력 칸 [{ k, v, raw }] (카드에 보이는 차례)
+        // abilSlotsOf(src): 능력 칸 [{ k, v }] (카드에 보이는 차례) — src.slotKeys(내보낼 때 미리 계산한 차례 · 장착할 때 한 번인 칸은 빠짐)를 그대로 따른다
         public static List<AbSlot> AbilSlotsOf(GameData D, AbSrc src)
         {
             var out_ = new List<AbSlot>();
-            if (src == null) return out_;
-            var order = ItemAbilities(D, src);
-            foreach (var k in D.T.ABIL_SLOT_KEYS)
-            {
-                var v = src[k];
-                if (!JsV.Truthy(v)) continue;
-                var one = new OrderedMap<string, object>();
-                if (k == "throw") { one["throw"] = src["throw"]; one["every"] = src["every"]; }
-                else if (k == "aura") { one["aura"] = src["aura"]; one["auraG"] = src["auraG"]; }
-                else one[k] = v;
-                string raw = null;
-                foreach (var r in ItemAbilities(D, AbSrc.Of(one))) if (!IsPinAb(D, r)) { raw = r; break; }
-                if (raw == null || raw.StartsWith(OnEquipPrefix, StringComparison.Ordinal)) continue;
-                out_.Add(new AbSlot { k = k, v = v, raw = raw });
-            }
-            JsSort.Stable(out_, (a, b) => order.IndexOf(a.raw) - order.IndexOf(b.raw));
+            var keys = src != null ? src["slotKeys"] as List<string> : null;
+            if (keys == null) return out_;
+            foreach (var k in keys) out_.Add(new AbSlot { k = k, v = src[k] });
             return out_;
+        }
+
+        // 불러올 때 slotKeys가 데이터와 어긋나지 않는지: 모든 열쇠가 ABIL_SLOT_KEYS 안이고 · 중복 없고 · src에서 참이다(손으로 능력을 고치고 slotKeys를 잊으면 멈춘다)
+        internal static void CheckSlotKeys(GameData D, string where, AbSrc src)
+        {
+            var keys = src != null ? src["slotKeys"] as List<string> : null;
+            if (keys == null) return;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var k in keys)
+            {
+                if (!D.T.ABIL_SLOT_KEYS.Contains(k)) throw new DataException(where + ": slotKeys has unknown slot key '" + k + "'");
+                if (!seen.Add(k)) throw new DataException(where + ": slotKeys repeats '" + k + "'");
+                if (!JsV.Truthy(src[k])) throw new DataException(where + ": slotKeys lists '" + k + "' but it is not set");
+            }
         }
 
         // unitAbilSlots(c, im): own = 유닛 칸, keep = 붙는 아이템 칸, cut = 잘린 아이템 칸
@@ -226,7 +226,7 @@ namespace Etherion.Core.Data
         public static bool IsAllClass(GameData D, CardDef itemCard)
         {
             var cs = ItemClasses(itemCard);
-            return cs.Contains("공용") || D.T.CLASS_NAMES.TrueForAll(cs.Contains);
+            return cs.Contains("공용") || D.T.CLASS_NAMES.TrueForAll(cs.Contains);   // ko-key: 아이템 cls 값 "공용" — 데이터가 한국어 열거값(cls · CLASS_NAMES)
         }
 
         // 681 classFits(itemCard, unitCard): 강화 카드(anyItem)는 어떤 아이템이든
@@ -247,12 +247,11 @@ namespace Etherion.Core.Data
         }
     }
 
-    // 능력 칸 하나 { k: 데이터 열쇠, v: 값, raw: "[가시 1]" }
+    // 능력 칸 하나 { k: 데이터 열쇠, v: 값 } — JS의 raw("[가시 1]") 글은 화면용이라 싣지 않는다(필요하면 ItemAbilities로 만든다)
     public sealed class AbSlot
     {
         public string k;
         public object v;
-        public string raw;
     }
 
     public sealed class UnitSlots
@@ -364,6 +363,9 @@ namespace Etherion.Core.Data
                 case "auraG": return g.auraG;
                 case "evName": return g.evName;
                 case "evText": return g.evText;
+                case "evKind": return g.evKind;
+                case "evN": return (double)g.evN;
+                case "slotKeys": return g.slotKeys;
                 case "u": return g.u;
             }
             throw new InvalidOperationException("gift key " + k + " has no reader");
@@ -419,6 +421,9 @@ namespace Etherion.Core.Data
                 case "desc": return m.desc;
                 case "evName": return m.evName;
                 case "evText": return m.evText;
+                case "evKind": return m.evKind;
+                case "evN": return (double)m.evN;
+                case "slotKeys": return m.slotKeys;
                 case "g": return m.g;
                 case "icon": return m.icon;
                 case "id": return m.id;

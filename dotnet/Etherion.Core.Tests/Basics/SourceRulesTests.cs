@@ -363,5 +363,148 @@ namespace Etherion.Core.Tests.Basics
             var bad = WholeListIn(RuntimeLines());
             Assert.True(bad.Count == 0, bad.Count + " line(s) use CARD_LIST/CARDS as a whole (R17 — filter that use with .group ==, or end the line with // js-ok <reason>):\n" + string.Join("\n", bad));
         }
+
+        // ---------- Core_RulesDoNotReadKoreanText (Task 19 · 설계 6.2) ----------
+
+        // 규칙(엔진 · 판 진행 · 카드 함수)은 한국어 글을 읽어 갈리지 않는다 — 번역가가 글을 바꿔도 규칙이 그대로여야 한다.
+        //   대상: Runtime/Engine/** · Runtime/Data/CardFns.cs · Runtime/Flow/**. 한글이 든 글 상수가
+        //     StartsWith( · EndsWith( · Contains( · IndexOf( · LastIndexOf( · CompareOrdinal( · Equals( · IsMatch( · Regex…( 의 인자이거나,
+        //     == · != 의 한쪽이거나, case 뒤에 오면 걸린다(한 줄 안에서 본다).
+        //   (한 줄 안의 보간 글 $"…{ x.Contains(\"한글\") }…" 속 따옴표는 읽지 못한다 — Runtime에는 그런 줄이 없다.)
+        //   걸리지 않는 것(R44):
+        //     ① 떠오르는 글자 · 기록 글을 만드는 자리 — Fl( · Lg( · LgDeath( 의 괄호 안(구조로 가른다), 그리고 그런 글을 다듬는 줄은 끝에 "// ko-display <이유>".
+        //     ② 한국어가 식별자인 자리(정답 판 상태 · 데이터 모양) — 줄 끝에 "// ko-key <이유>"(docs/unity/QUIRKS.md "한국어 식별자 유지" 행에 적는다).
+        //   두 표지 모두 이유가 있어야 받고, 걸릴 것이 없는 줄에 단 표지는 거짓 표지라 받지 않는다.
+        static readonly Regex Hangul = new Regex(@"[\u3131-\u318E\uAC00-\uD7A3]");
+        static readonly Regex KoKeyRe = new Regex(@"(?<!/)//\s*ko-key\b(?!-):?\s+\S");
+        static readonly Regex KoDisplayRe = new Regex(@"(?<!/)//\s*ko-display\b(?!-):?\s+\S");
+        static readonly Regex KoMarkerAny = new Regex(@"(?<!/)//\s*ko-(key|display)\b(?!-)");
+        static readonly Regex KoCall = new Regex(@"\b(StartsWith|EndsWith|Contains|IndexOf|LastIndexOf|CompareOrdinal|Equals|IsMatch|Regex\w*)\s*\(");
+        static readonly Regex KoDisplayCall = new Regex(@"\b(Fl|Lg|LgDeath)\s*\(");
+        static readonly Regex KoCompare = new Regex("\u0001\\s*[=!]=|[=!]=\\s*\u0001|\\bcase\\s+\u0001");
+
+        static readonly Regex KoRecv = new Regex("\u0001" + @"\s*\.\s*(Contains|ContainsKey|IndexOf|LastIndexOf|StartsWith|EndsWith|Equals)\s*\(");   // 한글 상수(목록 · 글)를 받는 쪽으로 쓴 것
+
+        static bool InKoScope(string rel)
+        {
+            return rel.StartsWith("Engine/", StringComparison.Ordinal) || rel.StartsWith("Flow/", StringComparison.Ordinal) || rel == "Data/CardFns.cs";
+        }
+
+        // 한글이 든 "…" 상수(와 한글 글을 담은 const · static readonly 이름)를 \u0001 한 글자로 바꾼 코드 줄(code와 raw는 글자 자리가 같다)
+        static string MaskKo(SrcLine l, Regex names)
+        {
+            var m = Regex.Replace(l.code, "\"[^\"]*\"", x => x.Index + x.Length <= l.raw.Length && Hangul.IsMatch(l.raw.Substring(x.Index, x.Length)) ? "\u0001" : x.Value);
+            return names == null ? m : names.Replace(m, "\u0001");
+        }
+
+        // 한글 글을 담은 이름: const · static readonly 선언(첫 ;까지 읽는다 — 글 상수가 몇 줄에 걸쳐도 됨)에 한글 글 상수가 있으면 그 이름. 이름이 글 상수처럼 읽히게 한다
+        static readonly Regex KoConstDecl = new Regex(@"\b(?:const|static\s+readonly)\s+[^=;(]*?\b(\w+)\s*=(?!=|>)");
+
+        static Regex KoNames(IReadOnlyList<SrcLine> lines)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var d = KoConstDecl.Match(lines[i].code);
+                if (!d.Success) continue;
+                for (int k = i; k < lines.Count && k < i + DeclLines && lines[k].file == lines[i].file; k++)
+                {
+                    if (MaskKo(lines[k], null).IndexOf('\u0001') >= 0) { names.Add(d.Groups[1].Value); break; }
+                    if (lines[k].code.Contains(";")) break;
+                }
+            }
+            return names.Count == 0 ? null : new Regex(@"\b(?:" + string.Join("|", names.Select(Regex.Escape)) + @")\b");
+        }
+
+        static List<string> KoReadsIn(IReadOnlyList<SrcLine> lines)
+        {
+            var bad = new List<string>();
+            var names = KoNames(lines);
+            foreach (var l in lines)
+            {
+                var m = MaskKo(l, names);
+                bool hasKo = m.IndexOf('\u0001') >= 0;
+                bool key = l.comment != null && KoKeyRe.IsMatch(l.comment), disp = l.comment != null && KoDisplayRe.IsMatch(l.comment);
+                bool anyMarker = l.comment != null && KoMarkerAny.IsMatch(l.comment);
+                if (anyMarker && !key && !disp) { bad.Add(l.file + ":" + l.no + ": ko-key / ko-display 표지에 이유가 없다\n    " + l.raw.Trim()); continue; }
+                int hits = 0;
+                if (hasKo)
+                {
+                    var shown = new List<(int s, int e)>();   // 글을 만드는 호출의 괄호 안
+                    foreach (Match d in KoDisplayCall.Matches(m)) { int o = d.Index + d.Length - 1, c = Close(m, o, '(', ')'); shown.Add((o, c < 0 ? m.Length : c)); }
+                    Func<int, bool> inShown = at => shown.Any(r => at > r.s && at < r.e);
+                    foreach (Match c in KoCall.Matches(m))
+                    {
+                        int o = c.Index + c.Length - 1, e = Close(m, o, '(', ')'); if (e < 0) e = m.Length;
+                        if (m.IndexOf('\u0001', o, e - o) >= 0 && !inShown(c.Index)) hits++;
+                    }
+                    foreach (Match c in KoCompare.Matches(m)) if (!inShown(c.Index)) hits++;
+                    foreach (Match c in KoRecv.Matches(m)) if (!inShown(c.Index)) hits++;
+                }
+                if (hits == 0) { if (key || disp) bad.Add(l.file + ":" + l.no + ": 걸릴 것이 없는 줄에 ko-key / ko-display 표지\n    " + l.raw.Trim()); continue; }
+                if (key || disp) continue;
+                bad.Add(l.file + ":" + l.no + ": 한국어 글 상수를 읽어 갈림 — 내보낸 필드를 읽거나(설계 6.2), 식별자면 // ko-key <이유>, 글 다듬기면 // ko-display <이유>\n    " + l.raw.Trim());
+            }
+            return bad;
+        }
+
+        [Fact]
+        public void Core_RulesDoNotReadKoreanText()
+        {
+            // 검사기 스스로: 잡아야 할 것
+            Assert.Single(KoReadsIn(Sample("if (s.StartsWith(\"증폭\", StringComparison.Ordinal)) n = 1;")));
+            Assert.Single(KoReadsIn(Sample("if (abs.Contains(\"보호막\")) u.t.shield = false;")));
+            Assert.Single(KoReadsIn(Sample("if (string.CompareOrdinal(a, \"가시\") == 0) x();")));
+            Assert.Single(KoReadsIn(Sample("var re = new Regex(\"^생명 \\\\+\");")));
+            Assert.Single(KoReadsIn(Sample("if (Regex.IsMatch(s, \"^증폭\")) x();")));
+            Assert.Single(KoReadsIn(Sample("if (tag == \"물리\") x();")));
+            Assert.Single(KoReadsIn(Sample("if (\"물리\" != tag) x();")));
+            Assert.Single(KoReadsIn(Sample("switch (k) { case \"물리\": x(); break; }")));
+            Assert.Single(KoReadsIn(Sample("if (list.Contains(a) && s.EndsWith(\"다\")) x();")));
+            Assert.Single(KoReadsIn(Sample("var n = s.IndexOf(\"장착\");")));
+            // 한글 글을 담은 const · static readonly 이름도 글 상수로 본다(선언 줄은 걸리지 않고 쓰는 줄이 걸린다)
+            One(KoReadsIn(Sample("const string P = \"[생명 +\";", "if (s.StartsWith(P, StringComparison.Ordinal)) x();")), "sample:2:");
+            One(KoReadsIn(Sample("static readonly HashSet<string> S = new HashSet<string> {", "    \"사격\", \"가시\" };", "bool b = S.Contains(tag);")), "sample:3:");
+            Assert.Empty(KoReadsIn(Sample("const string P = \"abc\";", "static readonly string Q = \"한글\";", "if (s.StartsWith(P)) x();", "return Q + \" 끝\";")));
+            // 호출 밖의 한글 · 한글 아닌 글 · 주석 · 글 조각은 넘긴다
+            Assert.Empty(KoReadsIn(Sample("if (!p.field.Contains(null)) return \"빈 전장이 없습니다.\";")));
+            Assert.Empty(KoReadsIn(Sample("if (o.field.Contains(tg)) Foo(\"포획\");")));
+            Assert.Empty(KoReadsIn(Sample("if (s.StartsWith(\"abs\", StringComparison.Ordinal)) x();", "if (k == \"rest\") y();")));
+            Assert.Empty(KoReadsIn(Sample("// if (s.StartsWith(\"증폭\")) x();", "var t = \"x.Contains(\\\"증폭\\\")\";", "/* tag == \"물리\" */ int a = 1;")));
+            Assert.Empty(KoReadsIn(Sample("var s = \"증폭 \" + n;", "x.Add(\"증폭\");", "return a == b ? \"증폭\" : \"없음\";")));
+            // ① 글을 만드는 호출(Fl · Lg · LgDeath)의 괄호 안은 글 짓기
+            Assert.Empty(KoReadsIn(Sample("Fl(X, u.uid, nm == \"정신 지배\" ? \"정신 돌아옴\" : \"돌아감\", \"heal\");")));
+            Assert.Empty(KoReadsIn(Sample("Lg(X, x.Contains(\"가시\") ? \"가시 해제\" : \"끝\", \"sys\");")));
+            Assert.Single(KoReadsIn(Sample("Fl(X, u.uid, \"끝\", \"heal\"); if (nm == \"정신 지배\") x();")));   // 괄호 밖은 그대로 읽는다
+            Assert.Single(KoReadsIn(Sample("x = Lg2(a == \"끝\");")));                                           // 글을 만드는 호출 이름이 아니다
+            // 글 다듬는 줄은 표지로
+            Assert.Empty(KoReadsIn(Sample("if (ft.StartsWith(\"오라 \")) ft = ft.Substring(3);   // ko-display 떠오르는 글자 앞머리 떼기")));
+            // ② 식별자는 표지로
+            Assert.Empty(KoReadsIn(Sample("if (abs.Contains(\"보호막\")) u.t.shield = false;   // ko-key: 정답 판 t.off 이름")));
+            // 표지는 이유와 함께만 · 줄 끝 주석에서만 · 걸릴 것이 있는 줄에서만
+            One(KoReadsIn(Sample("if (abs.Contains(\"보호막\")) x();   // ko-key")), "sample:1:");
+            One(KoReadsIn(Sample("if (abs.Contains(\"보호막\")) x();   // ko-key:")), "sample:1:");
+            One(KoReadsIn(Sample("if (abs.Contains(\"보호막\")) x();   // ko-display")), "sample:1:");
+            One(KoReadsIn(Sample("if (abs.Contains(\"보호막\")) x();   // ko-keys 이유")), "sample:1:");
+            One(KoReadsIn(Sample("if (abs.Contains(\"보호막\")) x();   /// ko-key 이유")), "sample:1:");
+            One(KoReadsIn(Sample("var t = \"// ko-key 이유\"; if (abs.Contains(\"보호막\")) x();")), "sample:1:");
+            One(KoReadsIn(Sample("int a = 1;   // ko-key 이유")), "sample:1:");
+            One(KoReadsIn(Sample("Fl(X, u.uid, a == \"끝\" ? \"x\" : \"y\", \"heal\");   // ko-display 이유")), "sample:1:");
+            // 줄 하나씩 읽으므로 여러 줄 @"…" 글은 읽지 못한다 — 대상 파일에 그런 글이 없다는 것을 아래에서 지킨다
+
+            // 대상 파일이 실제로 있다(경로가 어긋나 아무것도 안 읽는 일을 막는다)
+            var scope = RuntimeLines().Where(l => InKoScope(l.file)).ToList();
+            var files = scope.Select(l => l.file).Distinct().ToList();
+            Assert.Contains("Engine/Engine.Abil.cs", files); Assert.Contains("Data/CardFns.cs", files); Assert.Contains("Flow/MatchFlow.Prep.cs", files);
+            Assert.DoesNotContain("Data/GameData.cs", files);
+
+            Assert.True(!scope.Any(l => l.code.Contains("@\"") || l.code.Contains("@$\"")), "여러 줄 @\"…\" 글이 있으면 이 검사기는 그 줄을 읽지 못한다");
+            var bad = KoReadsIn(scope);
+            Assert.True(bad.Count == 0, bad.Count + " place(s) where a rule reads Korean text (use an exported field — see Data/ docs):\n" + string.Join("\n", bad));
+
+            // ko-key 자리는 QUIRKS.md의 한 행에 적혀 있다
+            var quirks = File.ReadAllText(Path.Combine(RepoPaths.Root, "docs", "unity", "QUIRKS.md"));
+            Assert.Contains("한국어 식별자 유지", quirks);
+        }
     }
 }

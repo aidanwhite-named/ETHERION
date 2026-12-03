@@ -124,7 +124,7 @@ namespace Etherion.Core.Combat
             if (at >= 0 && UHas(X, at + 1 < L.Count ? L[at + 1] : null, "link")) { chain = L[at + 1]; mate = u; }
             if (chain == null || mate == null) return x;
             int cs = JsMath.ToInt32(Math.Ceiling(x / 2.0)), ms = x - cs; var other = chain;
-            bool raw = X.casting != 0 ? !(tag == "물리" || tag == "환각") : (nd || (tag != null && LINK_NODEF.Contains(tag)));
+            bool raw = X.casting != 0 ? !(tag == "물리" || tag == "환각") : (nd || (tag != null && LINK_NODEF.Contains(tag)));   // ko-key: 피해 출처 이름(tag) · LINK_NODEF — 한국어 식별자(정답 판 기록의 출처 이름과 같음)
             int give = raw ? cs : Hit(cs, chain.t.d);
             if (give > 0)
             {

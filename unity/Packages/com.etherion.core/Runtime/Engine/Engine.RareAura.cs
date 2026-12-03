@@ -225,7 +225,7 @@ namespace Etherion.Core.Combat
             var st = new List<string>();
             foreach (var k in new[] { "a", "d" }) { JsNumBool v; if (d.TryGetValue(k, out v) && !v.IsBool) st.Add((k == "a" ? "⚔" : "⛨") + "+" + JsV.Str(v.Number)); }
             if (st.Count > 0) return "오라 " + string.Join(" ", st);
-            string key = null; foreach (var kv in d) if (AURA_FL_KO.ContainsKey(kv.Key)) { key = kv.Key; break; }
+            string key = null; foreach (var kv in d) if (AURA_FL_KO.ContainsKey(kv.Key)) { key = kv.Key; break; }   // ko-display 오라 떠오르는 글자 만들기 — 열쇠는 영어 데이터 열쇠고 한글은 값(AURA_FL_KO)
             if (key == null) return "오라";
             var dv = d[key];
             return "오라 · " + AURA_FL_KO[key] + (dv.IsBool && dv.Bool || key == "magic" ? "" : " +" + JsV.Str(JsV.Box(dv)));

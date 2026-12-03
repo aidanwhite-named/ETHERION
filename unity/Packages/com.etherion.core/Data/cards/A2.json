@@ -32,7 +32,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "purify": true
+      "purify": true,
+      "slotKeys": ["purify"]
     },
     "limit": 0,
     "special": false,
@@ -240,7 +241,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "purify": true
+      "purify": true,
+      "slotKeys": ["purify"]
     },
     "limit": 0,
     "special": false,
@@ -279,7 +281,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ward": 1
+      "ward": 1,
+      "slotKeys": ["ward"]
     },
     "limit": 0,
     "special": false,
@@ -534,7 +537,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "purify": true
+      "purify": true,
+      "slotKeys": ["purify"]
     },
     "limit": 0,
     "special": false,
@@ -1036,7 +1040,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "purify": true
+      "purify": true,
+      "slotKeys": ["purify"]
     },
     "limit": 0,
     "special": false,
@@ -1390,7 +1395,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ward": 1
+      "ward": 1,
+      "slotKeys": ["ward"]
     },
     "limit": 0,
     "special": false,
@@ -1516,7 +1522,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -1718,7 +1725,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "shred": true
+      "shred": true,
+      "slotKeys": ["shred"]
     },
     "limit": 0,
     "special": false,
@@ -1755,7 +1763,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "bleed": 1
+      "bleed": 1,
+      "slotKeys": ["bleed"]
     },
     "limit": 0,
     "special": false,
@@ -1792,7 +1801,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "purify": true
+      "purify": true,
+      "slotKeys": ["purify"]
     },
     "limit": 0,
     "special": false,
@@ -1832,7 +1842,8 @@
     "base": null,
     "gift": {
       "shield": 1,
-      "ward": 2
+      "ward": 2,
+      "slotKeys": ["ward", "shield"]
     },
     "limit": 1,
     "special": true,
@@ -1871,7 +1882,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "wings"
+      "u": "wings",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1911,7 +1923,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "dawn"
+      "u": "dawn",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1949,7 +1962,8 @@
     "base": null,
     "gift": {
       "shield": 1,
-      "ward": 1
+      "ward": 1,
+      "slotKeys": ["ward", "shield"]
     },
     "limit": 2,
     "special": false,
@@ -1989,7 +2003,8 @@
     "base": null,
     "gift": {
       "ward": 1,
-      "purify": true
+      "purify": true,
+      "slotKeys": ["ward", "purify"]
     },
     "limit": 2,
     "special": false,
@@ -2029,7 +2044,8 @@
     "base": null,
     "gift": {
       "shield": 1,
-      "ward": 1
+      "ward": 1,
+      "slotKeys": ["ward", "shield"]
     },
     "limit": 2,
     "special": false,
@@ -2181,7 +2197,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "purify": true
+      "purify": true,
+      "slotKeys": ["purify"]
     },
     "limit": 0,
     "special": false,
@@ -2222,7 +2239,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ward": 1
+      "ward": 1,
+      "slotKeys": ["ward"]
     },
     "limit": 0,
     "special": false,
@@ -2262,7 +2280,8 @@
     "base": null,
     "gift": {
       "aura": 1,
-      "auraG": "A2"
+      "auraG": "A2",
+      "slotKeys": ["aura"]
     },
     "limit": 0,
     "special": false,
@@ -2303,7 +2322,8 @@
     "base": null,
     "gift": {
       "ward": 1,
-      "shield": 1
+      "shield": 1,
+      "slotKeys": ["ward", "shield"]
     },
     "limit": 2,
     "special": false,
@@ -3674,7 +3694,8 @@
         "set": null
       },
       "ev9": 1.28,
-      "bleed": 1
+      "bleed": 1,
+      "slotKeys": ["bleed"]
     },
     "cat": "무구·성물",
     "cls": ["무장", "기도"],
@@ -3722,7 +3743,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.18
+      "ev9": 1.18,
+      "slotKeys": []
     },
     "cat": "무구·성물",
     "cls": ["무장", "기도"],
@@ -3773,7 +3795,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.06
+      "ev9": 1.06,
+      "slotKeys": ["ward"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -3825,7 +3848,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.03
+      "ev9": 2.03,
+      "slotKeys": []
     },
     "cat": "무구",
     "cls": ["무장", "기도"],
@@ -3876,7 +3900,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.49
+      "ev9": 2.49,
+      "slotKeys": []
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -3925,7 +3950,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.18
+      "ev9": 2.18,
+      "slotKeys": ["shield"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -3974,7 +4000,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 3.31
+      "ev9": 3.31,
+      "slotKeys": ["ward"]
     },
     "cat": "무구·성물",
     "cls": ["무장", "기도"],
@@ -4023,7 +4050,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 3.37
+      "ev9": 3.37,
+      "slotKeys": ["shield"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -4064,7 +4092,8 @@
       "desc": "문지기 세렌이 세계의 경계 너머를 겨누던 활. 넘어오려는 것은 닿기 전에 쓰러진다.",
       "sentry": true,
       "ranged": 1,
-      "abOrder": ["sentry", "ranged"]
+      "abOrder": ["sentry", "ranged"],
+      "slotKeys": ["sentry", "ranged"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -4101,7 +4130,8 @@
       "h": 3,
       "co": [],
       "shield": 1,
-      "desc": "새벽성 엘라드의 기사가 맹세를 마친 날 받는 방패. 맹세를 지키는 동안 첫 칼날은 빛에 미끄러진다."
+      "desc": "새벽성 엘라드의 기사가 맹세를 마친 날 받는 방패. 맹세를 지키는 동안 첫 칼날은 빛에 미끄러진다.",
+      "slotKeys": ["shield"]
     },
     "cat": "무구·성물",
     "cls": ["무장", "기도"],
@@ -4145,7 +4175,8 @@
         "d": "L"
       },
       "desc": "새벽의 어머니가 여섯 날개에서 뽑아 준 깃 하나. 두른 자의 방어는 그 깃의 두께가 되고, 깃 끝은 칼날처럼 베어 아물지 않는 상처를 남긴다.",
-      "bleed": 2
+      "bleed": 2,
+      "slotKeys": ["bleed"]
     },
     "cat": "무구·성물",
     "cls": ["무장", "기도"],

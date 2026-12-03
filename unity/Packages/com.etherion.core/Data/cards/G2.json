@@ -162,7 +162,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "thorns": 1
+      "thorns": 1,
+      "slotKeys": ["thorns"]
     },
     "limit": 0,
     "special": false,
@@ -1125,7 +1126,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -1471,7 +1473,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "magic": 1
+      "magic": 1,
+      "slotKeys": ["magic"]
     },
     "limit": 0,
     "special": false,
@@ -1716,7 +1719,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "shred": true
+      "shred": true,
+      "slotKeys": ["shred"]
     },
     "limit": 0,
     "special": false,
@@ -1753,7 +1757,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "shred": true
+      "shred": true,
+      "slotKeys": ["shred"]
     },
     "limit": 0,
     "special": false,
@@ -1790,7 +1795,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "shred": true
+      "shred": true,
+      "slotKeys": ["shred"]
     },
     "limit": 0,
     "special": false,
@@ -1831,7 +1837,8 @@
     "base": null,
     "gift": {
       "thorns": 2,
-      "regen": 1
+      "regen": 1,
+      "slotKeys": ["thorns", "regen"]
     },
     "limit": 1,
     "special": true,
@@ -1871,7 +1878,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "root"
+      "u": "root",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1911,7 +1919,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "u": "seed"
+      "u": "seed",
+      "slotKeys": ["u"]
     },
     "limit": 1,
     "special": false,
@@ -1951,7 +1960,8 @@
     "base": null,
     "gift": {
       "thorns": 2,
-      "regen": 1
+      "regen": 1,
+      "slotKeys": ["thorns", "regen"]
     },
     "limit": 2,
     "special": false,
@@ -1992,7 +2002,8 @@
     "gift": {
       "ranged": 1,
       "throw": 1,
-      "every": 1
+      "every": 1,
+      "slotKeys": ["throw", "ranged"]
     },
     "limit": 2,
     "special": false,
@@ -2032,7 +2043,8 @@
     "base": null,
     "gift": {
       "thorns": 2,
-      "regen": 1
+      "regen": 1,
+      "slotKeys": ["thorns", "regen"]
     },
     "limit": 2,
     "special": false,
@@ -2110,7 +2122,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "thorns": 1
+      "thorns": 1,
+      "slotKeys": ["thorns"]
     },
     "limit": 0,
     "special": false,
@@ -2188,7 +2201,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "ranged": true
+      "ranged": true,
+      "slotKeys": ["ranged"]
     },
     "limit": 0,
     "special": false,
@@ -2230,7 +2244,8 @@
     "anyItem": false,
     "base": null,
     "gift": {
-      "thorns": 1
+      "thorns": 1,
+      "slotKeys": ["thorns"]
     },
     "limit": 0,
     "special": false,
@@ -2270,7 +2285,8 @@
     "base": null,
     "gift": {
       "aura": 1,
-      "auraG": "G2"
+      "auraG": "G2",
+      "slotKeys": ["aura"]
     },
     "limit": 0,
     "special": false,
@@ -2312,7 +2328,8 @@
     "base": null,
     "gift": {
       "thorns": 2,
-      "regen": 1
+      "regen": 1,
+      "slotKeys": ["thorns", "regen"]
     },
     "limit": 2,
     "special": false,
@@ -3666,7 +3683,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.29
+      "ev9": 1.29,
+      "slotKeys": ["thorns"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3720,7 +3738,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 1.31
+      "ev9": 1.31,
+      "slotKeys": []
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3769,7 +3788,8 @@
         "set": null
       },
       "ev9": 1.52,
-      "regen": 1
+      "regen": 1,
+      "slotKeys": ["regen"]
     },
     "cat": "성물",
     "cls": ["기도"],
@@ -3818,7 +3838,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.01
+      "ev9": 2.01,
+      "slotKeys": ["ranged"]
     },
     "cat": "무구",
     "cls": ["무장"],
@@ -3867,7 +3888,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.23
+      "ev9": 2.23,
+      "slotKeys": ["thorns"]
     },
     "cat": "각인·무구",
     "cls": ["무도", "무장"],
@@ -3918,7 +3940,8 @@
         "magic": 0,
         "set": null
       },
-      "ev9": 2.11
+      "ev9": 2.11,
+      "slotKeys": []
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -3967,7 +3990,8 @@
         "set": null
       },
       "ev9": 3.23,
-      "shred": 1
+      "shred": 1,
+      "slotKeys": ["shred"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -4020,7 +4044,8 @@
         "set": null
       },
       "ev9": 3.42,
-      "regen": 1
+      "regen": 1,
+      "slotKeys": ["regen"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -4057,7 +4082,8 @@
       "h": 4,
       "co": [],
       "thorns": 2,
-      "desc": "실바니엘 첫 고목이 스스로 떨군 껍질. 베려는 칼날마다 가시가 되어 돌아온다."
+      "desc": "실바니엘 첫 고목이 스스로 떨군 껍질. 베려는 칼날마다 가시가 되어 돌아온다.",
+      "slotKeys": ["thorns"]
     },
     "cat": "각인",
     "cls": ["무도"],
@@ -4101,7 +4127,8 @@
         "h": "U"
       },
       "desc": "숲의 대정령이 품은 첫 씨앗. 심은 몸에 고목의 수명이 깃든다. 베어도 같은 키로 다시 자라고, 뻗은 가지는 숨통을 노린다.",
-      "crit": true
+      "crit": true,
+      "slotKeys": ["crit"]
     },
     "cat": "성물",
     "cls": ["무도", "기도"],
@@ -4142,7 +4169,8 @@
       "drain": true,
       "thorns": 2,
       "abOrder": ["drain", "thorns"],
-      "desc": "숲의 용 베르단이 처음 갈아 낸 뿔. 뿔에서 뻗은 뿌리가 덤벼든 자의 숨을 빨아 주인의 상처를 메운다."
+      "desc": "숲의 용 베르단이 처음 갈아 낸 뿔. 뿔에서 뻗은 뿌리가 덤벼든 자의 숨을 빨아 주인의 상처를 메운다.",
+      "slotKeys": ["drain", "thorns"]
     },
     "cat": "각인·무구",
     "cls": ["무도", "무장"],

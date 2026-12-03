@@ -110,14 +110,14 @@ namespace Etherion.Core.Tests.Parity
             Assert.True(r.passed == r.total, Why(r));
         }
 
-        // CardFns가 글 앞머리로 보는 ON_EQUIP_KW가 데이터의 정규식과 같다
+        // 옛 글 읽기 셈(OldTextRules — 시험에만 남음)의 글 앞머리가 데이터의 ON_EQUIP_KW 정규식과 같다(RuleFieldsTests가 내보낸 slotKeys와 옛 셈이 같음을 지킨다)
         [Fact]
         public void CardFns_OnEquipMatchesData()
         {
             var D = TestData.Load();
             Assert.Equal("^\\[생명 \\+", D.KW.ON_EQUIP_KW.Source);
             Assert.Equal("", D.KW.ON_EQUIP_KW.Flags);
-            Assert.Equal("[생명 +", CardFns.OnEquipPrefix);
+            Assert.Equal("[생명 +", OldTextRules.OnEquipPrefix);
         }
     }
 }
