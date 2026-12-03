@@ -52,8 +52,13 @@ namespace Etherion.Core.Tests.ParityKit
         {
             var dir = Path.Combine(Path.GetTempPath(), "etherion-sim-" + System.Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
+            var oldCulture = System.Globalization.CultureInfo.CurrentCulture;
             try
             {
+                // 마이너스가 U+2212인 문화권에서도 메시지의 수가 JSON 글자 그대로여야 한다
+                var minus = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
+                minus.NumberFormat.NegativeSign = "−";
+                System.Globalization.CultureInfo.CurrentCulture = minus;
                 foreach (var (name, n) in new[] { ("huge", "99999999999"), ("bigint", "123456789012345678901234567890"), ("zero", "0"), ("neg", "-3") })
                 {
                     var f = Path.Combine(dir, name + ".json");
@@ -66,7 +71,7 @@ namespace Etherion.Core.Tests.ParityKit
                 File.WriteAllText(ok, "[[\"B1-01\", 4]]");
                 Assert.Equal(0, Run("sim", "1", ok, "B2", "--jobs", "1").code);
             }
-            finally { Directory.Delete(dir, true); }
+            finally { System.Globalization.CultureInfo.CurrentCulture = oldCulture; Directory.Delete(dir, true); }
         }
 
         // parity를 smoke에: 문턱 없이(--no-threshold)는 PARITY OK(0). 문턱을 두면 판 20 < 10,000 · 덮개 미달로 PARITY FAILED(1) — 실패한 판 때문은 아니다

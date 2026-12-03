@@ -67,7 +67,7 @@ dotnet run --project dotnet/Etherion.Tools -c Release -- parity
 - 묶음마다 `total · passed · failed · skipped`를 한 줄씩 찍는다: `fights`(Ported 문 없이 모두) · `fights:crafted` · `matches:botbot` · `matches:botnormal` · `matches:normal` · `matches:hard` · `matches:crafted` · `aideck`(머리 줄 덱 점수 + 줄마다 aiDeckFor) · `online`(서버 판 — views · result). 견주기는 시험과 같은 틀이다(사건 · 걸음마다, 처음 갈라진 곳을 찍는다).
 - 문턱: 모든 묶음 `failed 0` · 건너뜀 0 · 판(matches 파일) ≥ 10,000 · 덮개 689 / 68(아래 R10). 넘으면 마지막 줄 `PARITY OK`(종료 코드 0), 아니면 `PARITY FAILED: <까닭>`(1). 정답 줄을 읽지 못하는 것도 1. `--no-threshold`는 `failed 0`만 본다(smoke 같은 작은 묶음).
 - `--jobs n`(기본 CPU 수)으로 줄 여럿을 함께 돌린다. 결과는 줄 차례로 모아 갈래 수와 상관없이 같다(`Par.Ordered` — Core에는 판끼리 나누는 가변 상태가 없다). smoke에서 `--jobs 1`과 `--jobs 16`의 출력이 시간 말고 같다.
-- 이 기계(16 갈래 · Release)에서 큰 묶음 전체(2026-12-03): fights 5,128 · 짠 전투 31 · 판 10,044(botbot 3,240 · botnormal 3,240 · normal 3,402 · hard 162 — 덮개 채우기 판 0) · 짠 판 14(지금은 15) · aideck 501 · online 500 모두 통과, 덮개 689 / 689 · 68 / 68(기록기 `coverage.json`과 같음) — 벽시계 253초(판 220초 · online 24초 · fights 8초, `dotnet run` 빌드를 넣으면 4분 18초).
+- 이 기계(16 갈래 · Release)에서 큰 묶음 전체(2026-12-03): fights 5,128 · 짠 전투 31 · 판 10,044(botbot 3,240 · botnormal 3,240 · normal 3,402 · hard 162 — 덮개 채우기 판 0) · 짠 판 15 · aideck 501 · online 500 모두 통과, 덮개 689 / 689 · 68 / 68(기록기 `coverage.json`과 같음) — 벽시계 253초(판 220초 · online 24초 · fights 8초, `dotnet run` 빌드를 넣으면 4분 18초).
 
 ### 덮개를 다시 세는 법 (R10)
 

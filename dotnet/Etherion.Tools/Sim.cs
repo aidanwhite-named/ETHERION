@@ -89,8 +89,9 @@ namespace Etherion.Tools
             {
                 if (!(t is JArray p) || p.Count != 2 || p[0].Type != JTokenType.String || p[1].Type != JTokenType.Integer) throw new Program.UsageException("sim: " + arg + ": 덱의 원소는 [id, n]");
                 var id = (string)p[0]; int c;
-                if (!int.TryParse(p[1].ToString(Newtonsoft.Json.Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out c) || c <= 0)   // int를 넘는 수(OverflowException 대신) · 0 이하
-                    throw new Program.UsageException("sim: " + arg + ": 카드 " + id + "의 장수 " + p[1].ToString(Newtonsoft.Json.Formatting.None) + "가 1 이상의 int가 아니다");
+                var raw = ((IFormattable)p[1]).ToString(null, CultureInfo.InvariantCulture);   // 현재 문화권의 마이너스 기호(U+2212 등)를 타지 않게
+                if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out c) || c <= 0)   // int를 넘는 수(OverflowException 대신) · 0 이하
+                    throw new Program.UsageException("sim: " + arg + ": 카드 " + id + "의 장수 " + raw + "가 1 이상의 int가 아니다");
                 if (!D.CARDS.ContainsKey(id)) throw new Program.UsageException("sim: " + arg + ": 모르는 카드 " + id);
                 if (cards.ContainsKey(id)) throw new Program.UsageException("sim: " + arg + ": 카드 " + id + "가 두 번 나온다");
                 cards[id] = c;

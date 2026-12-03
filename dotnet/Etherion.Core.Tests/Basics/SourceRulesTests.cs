@@ -15,8 +15,8 @@ namespace Etherion.Core.Tests.Basics
     {
         static string RuntimeDir { get { return Path.Combine(RepoPaths.Root, "unity", "Packages", "com.etherion.core", "Runtime"); } }
 
-        // 줄 끝 // 주석 안의 "// js-ok…" 뒤에 이유(빈칸 뒤 글자)가 있어야 한다 — 글 조각 · /* */ 안의 js-ok는 줄 끝 주석이 아니라 받지 않는다
-        static readonly Regex JsOkRe = new Regex(@"//\s*js-ok\S*\s+\S");
+        // 줄 끝 // 주석(/// 아님)의 "js-ok"(js-okay 같은 꼴은 받지 않음) 뒤에 이유(빈칸 뒤 글자)가 있어야 한다 — 글 조각 · /* */ 안의 js-ok는 줄 끝 주석이 아니라 받지 않는다
+        static readonly Regex JsOkRe = new Regex(@"(?<!/)//\s*js-ok\b(?!-):?\s+\S");
 
         // code: 주석 · 글 · 글자 조각을 빈칸으로 바꾼 줄(따옴표는 남김, 보간 글의 {구멍}은 코드 그대로). comment: 그 줄 끝의 // 주석(없으면 null)
         sealed class SrcLine { public string file; public int no; public string raw, code, comment; }
@@ -269,6 +269,8 @@ namespace Etherion.Core.Tests.Basics
             // js-ok: 줄 끝 // 주석에서 이유와 함께만
             One(ForbiddenIn(Sample("return (int)l;   // js-ok")), "sample:1:");
             One(ForbiddenIn(Sample("return (int)l;   // js-ok:")), "sample:1:");
+            One(ForbiddenIn(Sample("return (int)l;   // js-okay 이유")), "sample:1:");
+            One(ForbiddenIn(Sample("return (int)l;   /// js-ok 이유")), "sample:1:");
             One(ForbiddenIn(Sample("var s = \"// js-ok: 글 안\"; int a = (int)b;")), "sample:1:");
             One(ForbiddenIn(Sample("int a = (int)b; /* // js-ok: 막힌 주석 */ int c = 1;")), "sample:1:");
             // 보간 글의 {구멍}은 코드 · 글 · 형식 지정은 글
