@@ -34,6 +34,8 @@ namespace Etherion.Core.State
         // JS GRand(): 판 결과를 바꾸는 난수는 모두 이것만 쓴다
         public double GRand() { return rand(); }
 
+        // JSON 글자 그대로의 복사본이다 — 바로 둘 수 있는 판이 아니다(rand가 null이고 JS에서 JSON을 거치면 사라지는 것은 사라진다).
+        //   AI 모의 · 전투 모의는 JS가 Player · CardInst · UnitTurn을 복사하는 자리에서 그것들만 복사한다(Match.Clone이 아니다).
         // JSON.parse(JSON.stringify(G))와 같게: reg의 카드도 players와 따로 복사된다(같은 객체를 가리키던 것이 갈라짐).
         // 함수(rand)는 JSON에서 빠지므로 복사본의 rand는 null. 데이터 D는 JSON 밖의 읽기 전용 값이라 함께 쓴다.
         public Match Clone()

@@ -16,5 +16,6 @@
   <ItemGroup>
     <!-- 시험이 내부 함수(ServerMatch.ReflipSeed · ServerMove.ToVlog …)를 베끼지 않고 그대로 부른다 — Unity asmdef에는 없다(dotnet 빌드만) -->
     <InternalsVisibleTo Include="Etherion.Core.Tests" />
+    <InternalsVisibleTo Include="Etherion.Parity" />   <!-- 정답 읽기(StateJson · StepJson)는 시험 · 도구 전용 — Core 밖 공개 면이 아니다 -->
   </ItemGroup>
 </Project>

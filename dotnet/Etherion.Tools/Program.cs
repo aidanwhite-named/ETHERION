@@ -24,6 +24,7 @@ namespace Etherion.Tools
       덮개(R10): C#이 실제로 둔 판(matches, 통과한 판만)에서 활성 카드 689장 · 활성 카드가 쓰는 SPELL_OPS op 68개를 다시 센다.
       문턱: 모든 묶음 failed 0, 판(matches) ≥ 10,000, 덮개 689 / 68(코드에 못 박은 수) — 넘으면 마지막 줄 PARITY OK(종료 코드 0), 아니면 PARITY FAILED(1).
         늘(--no-threshold여도): 짠 전투 · 짠 판의 줄 수 = spec 수(specs.json · match-specs.json), 활성 카드 689 · 부를 수 있는 op 68.
+      기준 지킴(R47): js · index.html · server · tools/balance/harness.js가 기준 커밋(b7deed93)과 다르면 PARITY FAILED: js changed since baseline …(1). git · .git이 없으면 건너뜀(그 줄을 찍는다).
       --golden <폴더>  정답 묶음 폴더(상대 길은 저장소 뿌리에서). 없으면 환경 변수 ETHERION_GOLDEN, 그것도 없으면 tools/oracle/golden(큰 묶음)
       --jobs n         함께 돌릴 갈래 수(기본 CPU 수). 결과는 갈래 수와 상관없이 같다(줄 차례로 모은다)
       --no-threshold   판 수 · 덮개 문턱은 찍기만(smoke 같은 작은 묶음) — failed 0과 위의 '늘'은 본다
@@ -99,6 +100,9 @@ namespace Etherion.Tools
             var D = GameData.Load(RepoPaths.DataDir);
             string label = dir + " (" + source + ")";
             o.WriteLine("parity: golden " + label + " · jobs " + jobs);
+            var baseline = BaselineGuard.Check();   // R47: 같음이 기댄 JS가 기준 그대로인가(시험 Baseline_JsUnchanged와 같은 검사)
+            o.WriteLine(BaselineGuard.Describe(baseline));
+            if (baseline.outcome == BaselineGuard.Outcome.Changed) o.WriteLine("  " + baseline.detail.Replace("\n", "\n  ") + "\n  " + BaselineGuard.Procedure);
             var rows = new List<(string name, Report r)>();
             void Row(string name, Func<Report> run)
             {
@@ -153,6 +157,7 @@ namespace Etherion.Tools
             o.WriteLine(string.Format(CultureInfo.InvariantCulture, "total {0} · failed {1} · matches {2} · wall {3:0.0} s", rows.Sum(x => x.r.total), rows.Sum(x => x.r.failedCount), matches, wall.Elapsed.TotalSeconds));
 
             var why = new List<string>();
+            if (baseline.outcome == BaselineGuard.Outcome.Changed) why.Add("js changed since baseline " + baseline.baseline);
             if (rows.Any(x => x.r.failedCount > 0)) why.Add("failed " + rows.Sum(x => x.r.failedCount));
             if (rows.Any(x => x.r.total == 0)) why.Add("empty set " + string.Join(" ", rows.Where(x => x.r.total == 0).Select(x => x.name)));
             // 짠 전투 · 짠 판은 spec 수와 꼭 같아야 한다(crafted.js가 spec마다 한 줄 — 빠진 줄이 없다)

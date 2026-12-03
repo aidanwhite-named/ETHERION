@@ -21,6 +21,8 @@ namespace Etherion.Core.Flow
     //   cfg.replay가 있으면 사람 쪽의 수는 모두 기록에서 온다(s0 · s1은 컴퓨터 쪽에만 쓰인다 — 둘 다 사람이면 null이어도 된다).
     public static class Headless
     {
+        // 주의: cfg.replay는 이 안에서 소비된다(MatchFlow.ReplayMull · ReplayPrep가 줄을 꺼낸다). ReplayPrep의 false(기록이 끝났거나 다음 줄이 다른 사람의 것)는 여기서 버려진다 — 그대로 다음 단계로 간다(남은 줄은 cfg.replay에 남는다).
+        //   기록이 남김없이 쓰였는지는 부른 쪽이 남은 줄을 직접 확인해야 한다(MatchParityTests가 그렇게 한다).
         public static Match Play(GameData D, MatchCfg cfg, IMoveSource s0, IMoveSource s1) { return Play(D, cfg, s0, s1, null); }
 
         public static Match Play(GameData D, MatchCfg cfg, IMoveSource s0, IMoveSource s1, Action<Match, HeadlessEv> watch) { return Play(D, cfg, s0, s1, watch, null); }

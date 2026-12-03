@@ -163,6 +163,11 @@ namespace Etherion.Core.Tests.Basics
             (new Regex(@"\bConvert\.ToInt(16|32|64)\("), "Convert.ToInt — 은행가 반올림, JsMath를 쓴다"),
             (new Regex(@"\bUnityEngine\b"), "UnityEngine — Core는 Unity 없이 돈다"),
             (new Regex(@"\bSystem\.Reflection\b"), "리플렉션 — Core 금지"),
+            (new Regex(@"\bnew\s+Random\s*\("), "new Random( — 난수는 판의 Rng(mulberry32 · HMAC)만(R47)"),
+            (new Regex(@"\bDateTime\.(Now|UtcNow)\b"), "DateTime.Now · UtcNow — 규칙은 시계에 기대지 않는다(R47)"),
+            (new Regex(@"\bEnvironment\.TickCount"), "Environment.TickCount — 규칙은 시계에 기대지 않는다(R47)"),
+            (new Regex(@"\bGuid\.NewGuid\b"), "Guid.NewGuid — 규칙은 무작위 값에 기대지 않는다(R47)"),
+            (new Regex(@"\bStopwatch\b"), "Stopwatch — 규칙은 시계에 기대지 않는다(R47)"),
         };
 
         const int DeclLines = 60;   // static 선언을 따라 읽는 줄 수(Allman — { get; set; } · = … 이 다음 줄에)
@@ -259,6 +264,13 @@ namespace Etherion.Core.Tests.Basics
             Assert.Single(ForbiddenIn(Sample("list.Sort((a, b) => a - b);")));
             Assert.Single(ForbiddenIn(Sample("var n = Convert.ToInt32(s);")));
             Assert.Single(ForbiddenIn(Sample("using UnityEngine;")));
+            Assert.Single(ForbiddenIn(Sample("var r = new Random(5);")));
+            Assert.Single(ForbiddenIn(Sample("var t = DateTime.Now;")));
+            Assert.Single(ForbiddenIn(Sample("var t = System.DateTime.UtcNow;")));
+            Assert.Single(ForbiddenIn(Sample("var t = Environment.TickCount;")));
+            Assert.Single(ForbiddenIn(Sample("var g = Guid.NewGuid();")));
+            Assert.Single(ForbiddenIn(Sample("var w = Stopwatch.StartNew();")));
+            Assert.Empty(ForbiddenIn(Sample("var r = new Rng(5);", "var d = DateTime.MinValue;", "// new Random(5)", "var s = \"DateTime.Now\";")));
             Assert.Single(ForbiddenIn(Sample("static int counter;")));
             Assert.Single(ForbiddenIn(Sample("public static List<int> Cache = new List<int>();")));
             Assert.Single(ForbiddenIn(Sample("public static int Hits { get; set; }")));

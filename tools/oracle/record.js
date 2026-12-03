@@ -4,7 +4,7 @@
      --jobs n   경우를 n개의 자식 프로세스로 나눠 돌린다. 출력은 늘 정해진 차례(묶음 · id)라 --jobs 1과 바이트가 같다
      --limit n  묶음마다 앞의 n개만(명령이 끝까지 도는지 빨리 볼 때)
      시험용: --mathseed n(판마다 ctx.seed(n), 기본 1) · --wording off(판을 서버 검산의 파일 목록으로) · --fill-rounds n(덮개 채우기 상한)
-   all = rng · fights · matches · aideck · online · coverage.json. --smoke · --limit 없는 all은 덮개 채우기까지(몇 시간 걸린다).
+   all = rng · fights · matches · aideck · online · coverage.json. --smoke · --limit 없는 all은 덮개 채우기까지(큰 묶음 전체는 --jobs 6에서 15~20분 — README).
    형식은 README "정답 묶음"과 .superpowers/sdd/…/golden-formats.md. 모든 줄은 canon.js의 정규 JSON.
 
    경우마다 vm 문맥을 새로 읽는다(판 · 전투 사이에 남는 전역이 없게 — --jobs로 경우가 다른 차례로 돌아도 같은 줄).
@@ -16,7 +16,6 @@
    require("./record")는 시험이 쓰는 다시 두기(replayMatch · replayFight · replayAideck)를 준다. */
 "use strict";
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 const zlib = require("zlib");
 const crypto = require("crypto");

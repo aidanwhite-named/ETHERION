@@ -7,7 +7,7 @@ namespace Etherion.Core.State
 {
     // 정답 묶음의 state JSON → 판(시험 · 도구가 쓴다). 엄격하다: 모르는 열쇠 · 틀린 형 · 빠진 필수 열쇠는 DataException(길을 적는다).
     //   예: "state: unknown key 'players[0].field[2].t.keep.zzz'"
-    public static class StateJson
+    internal static class StateJson
     {
         public static Match ReadMatchState(string json, GameData d)
         {

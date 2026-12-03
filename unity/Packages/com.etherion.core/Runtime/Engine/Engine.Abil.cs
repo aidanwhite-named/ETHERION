@@ -72,7 +72,7 @@ namespace Etherion.Core.Combat
         }
 
         // 26 STRIP_DEF
-        public static readonly IReadOnlyList<string> STRIP_DEF = new[] { "보호막", "가시", "저주 면역", "수호" };
+        public static readonly IReadOnlyList<string> STRIP_DEF = Array.AsReadOnly(new[] { "보호막", "가시", "저주 면역", "수호" });
         // 27–31 ABIL_KEY: 능력 이름 → abilOf 열쇠. JS 객체 글자의 차례 그대로 — Object.keys(ABIL_KEY)(천족 A2_ALL_ABS)와
         //   Object.values(ABIL_KEY)(a2HasAbil · a2Scale — "arcane"이 두 번 나온다)가 이 차례를 따른다
         static readonly (string name, string key)[] ABIL_KEY_LIST =
@@ -85,8 +85,8 @@ namespace Etherion.Core.Combat
             ("경계의 화살", "sentry"), ("표식", "mark"), ("너울", "swell"), ("물때", "tidal"),
         };
         public static readonly IReadOnlyDictionary<string, string> ABIL_KEY = AbilKeyMap();
-        public static readonly IReadOnlyList<string> ABIL_KEY_NAMES = Array.ConvertAll(ABIL_KEY_LIST, e => e.name);    // Object.keys(ABIL_KEY)
-        public static readonly IReadOnlyList<string> ABIL_KEY_VALUES = Array.ConvertAll(ABIL_KEY_LIST, e => e.key);    // Object.values(ABIL_KEY)
+        public static readonly IReadOnlyList<string> ABIL_KEY_NAMES = Array.AsReadOnly(Array.ConvertAll(ABIL_KEY_LIST, e => e.name));    // Object.keys(ABIL_KEY)
+        public static readonly IReadOnlyList<string> ABIL_KEY_VALUES = Array.AsReadOnly(Array.ConvertAll(ABIL_KEY_LIST, e => e.key));    // Object.values(ABIL_KEY)
 
         static IReadOnlyDictionary<string, string> AbilKeyMap()
         {

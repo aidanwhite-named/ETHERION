@@ -66,14 +66,14 @@ namespace Etherion.Core.Tests.Basics
         }
 
         [Fact]
-        public void JsSort_Stable_ManyTies_AndNaNComparator()
+        public void JsSort_Stable_ManyTies_AndZeroComparator()
         {
             var l = new List<(int k, int i)>();
             for (int i = 0; i < 200; i++) l.Add((i % 3, i));
             JsSort.Stable(l, (x, y) => x.k - y.k);
             for (int i = 1; i < l.Count; i++)
                 Assert.True(l[i - 1].k < l[i].k || (l[i - 1].k == l[i].k && l[i - 1].i < l[i].i));
-            // NaN 비교는 0(같음)으로 본다 — 순서 그대로
+            // 비교가 늘 0(같음)이면 순서 그대로(비교 함수가 int라 NaN은 나오지 않는다 — JS의 NaN 비교는 호출하는 쪽이 0으로 바꾸는 자리)
             var m = new List<int> { 3, 1, 2 };
             JsSort.Stable(m, (x, y) => 0);
             Assert.Equal(new[] { 3, 1, 2 }, m);

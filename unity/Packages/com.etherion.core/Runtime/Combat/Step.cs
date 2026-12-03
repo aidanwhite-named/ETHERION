@@ -145,7 +145,7 @@ namespace Etherion.Core.Combat
 
     // 정답 묶음의 전투 기록 JSON → 모델(시험 · 도구가 쓴다). 엄격하다: 모르는 열쇠 · 틀린 형 · 빠진 필수 열쇠는 DataException(길을 적는다).
     //   예: "fight vanilla-0000: unknown key 'steps[2].fx.zzz'"
-    public static class StepJson
+    internal static class StepJson
     {
         // fights 한 줄(또는 steps를 가진 객체 — matches timeline의 combat 사건)의 steps. 다른 열쇠는 보지 않는다.
         public static List<Step> ReadSteps(string fightLineJson)

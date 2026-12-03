@@ -90,13 +90,13 @@ namespace Etherion.Core.Combat
             public readonly Func<int, string> tip;
             public A1CurseKind(string kind, string ko, Func<int, string> tip) { this.kind = kind; this.ko = ko; this.tip = tip; }
         }
-        public static readonly IReadOnlyList<A1CurseKind> A1_CURSE = new[]
+        public static readonly IReadOnlyList<A1CurseKind> A1_CURSE = Array.AsReadOnly(new[]
         {
             new A1CurseKind("fear", "공포", n => "공포 " + n + "\n다음 턴 전투가 시작될 때 공격 −" + n + " · 방어 −" + JsV.Int(Math.Ceiling(n / 3.0), "A1_CURSE.fear tip")
                 + " (드워프는 방어 −1 더). 그 뒤 꺼진다.\n[저주] — [저주 면역]이면 걸리지 않고 [정화]로 씻긴다."),
             new A1CurseKind("plague", "역병", n => "역병 " + n + "\n다음 턴 전투가 시작될 때 이번 턴 특수능력이 모두 꺼진다." + (n >= 2 ? "\n꺼지면서 양옆 유닛에게 [역병 " + (n - 1) + "]이 옮는다." : "")
                 + "\n[저주] — [저주 면역]이면 걸리지 않고 [정화]로 씻긴다."),
-        };
+        });
         // A1_CURSE[kind] — 없으면 null
         public static A1CurseKind A1CurseOf(string kind)
         {

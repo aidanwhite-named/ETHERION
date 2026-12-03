@@ -62,7 +62,7 @@ namespace Etherion.Core.Tests.Parity
             Assert.True(r.passed >= 1, GoldenPlay.Why(r));
         }
 
-        // R6: Core에 나눠 쓰는 가변 static 상태가 없다 — GameData를 따로 읽은 두 스레드가 함께 돈다.
+        // R6: Core에 나눠 쓰는 가변 static 상태가 없다 — 한 GameData를 나눠 쓰는 두 스레드가 함께 돈다(서버와 같게).
         //   A: smoke online 판 하나를 ServerMatch.Replay로(멀리건 · 준비 · 코인을 받은 전투 · 끝 자리의 views와 result) · B: smoke botbot 판 하나를 Headless.Play로(사건마다 견줌).
         //   둘 다 50번 되풀이하고 매번 정답과 같아야 한다
         [Fact]
@@ -82,9 +82,9 @@ namespace Etherion.Core.Tests.Parity
             var errs = new List<string>();
             var start = new Barrier(2);
             var span = new (DateTime a, DateTime b)[2];
+            var D = GameData.Load(TestData.DataDir);   // 서버처럼 한 GameData를 두 스레드가 함께 쓴다(읽기 전용이어야 한다)
             ThreadStart A = () =>
             {
-                var D = GameData.Load(TestData.DataDir);
                 start.SignalAndWait();
                 span[0].a = DateTime.UtcNow;
                 for (int k = 0; k < N; k++)
@@ -98,7 +98,6 @@ namespace Etherion.Core.Tests.Parity
             };
             ThreadStart B = () =>
             {
-                var D = GameData.Load(TestData.DataDir);
                 start.SignalAndWait();
                 span[1].a = DateTime.UtcNow;
                 for (int k = 0; k < N; k++)

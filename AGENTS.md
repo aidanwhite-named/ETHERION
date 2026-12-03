@@ -2,6 +2,11 @@
 
 브라우저 카드 대전 게임 ETHERION의 폴더다. 설명은 `README.md`, 버전 기록은 `docs/CHANGELOG.md`.
 
+## Unity 이전 중의 JS 규칙 (2026-12-02, 사용자)
+- Unity 이전이 끝날 때까지 **JS 규칙과 카드 수치는 `b7deed93`에서 얼어 있다**(`js/` · `index.html` · `server/` · `tools/balance/harness.js`). 고쳐야 하면 `docs/superpowers/specs/2026-12-02-unity-migration-design.md` §7 "기준이 움직이면"을 따른다. 시험 `Baseline_JsUnchanged`와 `parity`가 기준과 다르면 실패한다.
+- C# Core(`unity/Packages/com.etherion.core/Runtime`) 확인: 빠른 고리 `dotnet test dotnet/Etherion.sln --filter "Category!=Slow"`, 전부 `dotnet test dotnet/Etherion.sln`, 큰 정답 묶음 전체는 `dotnet run --project dotnet/Etherion.Tools -c Release -- parity`(마지막 줄 `PARITY OK`). 규칙을 건드린 뒤에는 parity까지.
+- JS의 이상한 동작은 **그대로 옮기고 고치지 않는다** — `docs/unity/QUIRKS.md`에 적는다. 결정 기록은 `docs/unity/RULINGS.md`.
+
 ## 깃발 그림 = 일러스트 (2026-12-01, 사용자)
 - 깃발(단체) 문장은 **일러스트만** — `img/ui/emblem/<깃발>.png`(문장) · `faction_<진영>.png`(진영) · `img/ui/banner/<깃발>.png`(명판 천). 화면에 깃발을 그릴 때는 `groupEmblem(g)`(span.emblem.pic) · `groupFlagPic(g)`(svg 틀에 그림, `js/view.js`) · `flagArt(k, g)`(`js/game.js` `FLAG_ART`)를 쓰고 `glyphSVG(GROUPS[g].glyph)`를 깃발 자리에 새로 쓰지 않는다(그림이 없는 깃발의 대체로만). 카드 그림이 없을 때의 카드 문양은 깃발이 아니라 그대로.
 

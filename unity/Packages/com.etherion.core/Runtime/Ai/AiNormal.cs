@@ -22,7 +22,7 @@ namespace Etherion.Core.Ai
         public const double AI_SPELL_BONUS = 3, AI_SPELL_MIN = 0.1;
         // 776 AI_NEGATE { v, more, ahead }
         public const double AI_NEGATE_V = 0.9, AI_NEGATE_MORE = 0.25;
-        public static readonly IReadOnlyList<double> AI_NEGATE_AHEAD = new[] { 1, 0.55, 0.3, 0.15 };
+        public static readonly IReadOnlyList<double> AI_NEGATE_AHEAD = Array.AsReadOnly(new[] { 1, 0.55, 0.3, 0.15 });
 
         public void Mulligan(Match m, Player p) { AiMulligan(m, p); }
         public void Prep(Match m, Player p) { AiPrep(m, p); }
