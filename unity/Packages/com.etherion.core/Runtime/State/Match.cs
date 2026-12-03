@@ -32,6 +32,8 @@ namespace Etherion.Core.State
         public string reason;
         // 판 기록 글을 받는 곳(G.log) — null이면 글을 만들지 않는다. 복사본(Clone)에는 넘기지 않는다(모의 판이 진짜 기록에 쓰지 않게)
         public Etherion.Core.Flow.IMatchLog mlog;
+        // 둔 수를 받는 곳(서버 봇 생각 — Online.ServerBot): (플레이어, 행동 이름, 인자, 장착 · 소각 대상 칸의 카드 uid). 유지비 정산 직전에도 ("settleUpkeep", null, null). null이면 아무 일 없음. 복사본에는 넘기지 않는다
+        public Action<Player, string, object[], int?> actTap;
 
         // JS GRand(): 판 결과를 바꾸는 난수는 모두 이것만 쓴다
         public double GRand() { return rand(); }
@@ -45,6 +47,7 @@ namespace Etherion.Core.State
             var c = (Match)MemberwiseClone();
             c.rand = null;
             c.mlog = null;
+            c.actTap = null;
             c.reg = JsonCopy.Map(reg, x => x == null ? null : x.Clone());
             if (players != null)
             {

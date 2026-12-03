@@ -300,6 +300,7 @@ namespace Etherion.Core.Flow
         // 270–278 settleUpkeep(p): 준비를 마칠 때 유지비를 낼 수 없으면 유지비가 큰 유닛부터 소각
         public static void SettleUpkeep(Match m, Player p)
         {
+            if (m.actTap != null) m.actTap(p, "settleUpkeep", null, null);   // 정산 전 전장 순서를 받는 곳(서버 봇 생각 — brain.js settleUpkeep 감싸개)
             while (Ether(m, p) < 0)
             {
                 int best = -1, up = 0;
@@ -325,17 +326,21 @@ namespace Etherion.Core.Flow
         }
 
         // 1116–1121 REPLAY_ACTS 감싸개: 둔 수가 되면 vlog에 { t: "act", fn, a } — JS는 0번 쪽만, C#은 사람 쪽 모두 p를 붙여(QUIRKS 의도한 차이)
-        static bool ActLog(Match m, Player p, bool r, string fn, params object[] a)
+        static bool ActLog(Match m, Player p, bool r, string fn, params object[] a) { return ActLogAt(m, p, r, null, fn, a); }
+        //   host: 장착 · 전장 소각의 대상 칸에 있던 카드 uid(행동 전) — 둔 수를 받는 곳(Match.actTap — 서버 봇 생각)에 넘긴다
+        static bool ActLogAt(Match m, Player p, bool r, int? host, string fn, params object[] a)
         {
             if (r && p != null && VlogOf(m, p)) m.vlog.Add(new VlogEntry { t = "act", p = p.idx, fn = fn, a = new List<object>(a) });
+            if (r && p != null && m.actTap != null) m.actTap(p, fn, a, host);
             return r;
         }
+        static int? HostAt(Match m, Player p, int slot) { return m.actTap != null && slot >= 0 && slot < p.field.Count && p.field[slot] != null ? p.field[slot].uid : (int?)null; }
 
         public static bool ActPlace(Match m, Player p, int uid, int? slot) { return ActLog(m, p, ActPlaceRaw(m, p, uid, slot), "actPlace", uid, slot); }
-        public static bool ActEquip(Match m, Player p, int uid, int slot) { return ActLog(m, p, ActEquipRaw(m, p, uid, slot), "actEquip", uid, slot); }
+        public static bool ActEquip(Match m, Player p, int uid, int slot) { var h = HostAt(m, p, slot); return ActLogAt(m, p, ActEquipRaw(m, p, uid, slot), h, "actEquip", uid, slot); }
         public static bool ActCrystal(Match m, Player p, int uid) { return ActLog(m, p, ActCrystalRaw(m, p, uid), "actCrystal", uid); }
         public static bool ActBurnHand(Match m, Player p, int uid) { return ActLog(m, p, ActBurnHandRaw(m, p, uid), "actBurnHand", uid); }
-        public static bool ActBurnField(Match m, Player p, int slot) { return ActLog(m, p, ActBurnFieldRaw(m, p, slot), "actBurnField", slot); }
+        public static bool ActBurnField(Match m, Player p, int slot) { var h = HostAt(m, p, slot); return ActLogAt(m, p, ActBurnFieldRaw(m, p, slot), h, "actBurnField", slot); }
         public static bool ActMove(Match m, Player p, int from, int to) { return ActLog(m, p, ActMoveRaw(m, p, from, to), "actMove", from, to); }
         public static bool ActShuffle(Match m, Player p) { return ActLog(m, p, ActShuffleRaw(m, p), "actShuffle"); }
     }

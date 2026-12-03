@@ -43,6 +43,12 @@ namespace Etherion.Server.Features
         JObject TrialDeckOf(JObject u);
         // Store.matchSrvEnd(u0, u1, { winner, turns, broken, kills, decks, id }) — 서버가 갖는 판이 끝났을 때(server.js 533–538 onEnd). 모험가가 없으면 null
         void MatchSrvEnd(JObject u0, JObject u1, JObject r);
+        // 서버 봇(server/bots/index.js): starterCollection(g) · R.freshDeck(g) · Store.saveDeck(u, g, cards, name) → { ok } · { ok: false, msg } ·
+        //   Store.matchStart(u, { mode: "online", group }) — 사람 기기가 판을 시작할 때 하는 일(보상 · 전적이 맞물리게)
+        JObject StarterCollection(string g);
+        JObject FreshDeck(string g);
+        JObject SaveDeck(JObject u, string g, JObject cards, string name);
+        void MatchStart(JObject u, JObject info);
     }
 
     // ※ 임시 구현 — Core Meta(Store · Economy · Trade · Level · Quests)가 들어오면 이것을 지우고 그 구현으로 바꾼다.
@@ -105,7 +111,7 @@ namespace Etherion.Server.Features
         }
 
         // store.js 16–21 starterCollection(g)
-        JObject StarterCollection(string g)
+        public JObject StarterCollection(string g)
         {
             var col = new JObject();
             foreach (var kv in _d.STARTER_DECKS[g]) col[kv.Key] = kv.Value;
@@ -427,6 +433,23 @@ namespace Etherion.Server.Features
         public int MatchSrvEnds;
         public (JObject u0, JObject u1, JObject r) LastMatchSrvEnd;
         public void MatchSrvEnd(JObject u0, JObject u1, JObject r) { MatchSrvEnds++; LastMatchSrvEnd = (u0, u1, r); }
+
+        // store.js 148–156 saveDeck
+        public JObject SaveDeck(JObject u, string g, JObject cards, string name)
+        {
+            string why = ValidateDeck(u, g, cards);
+            if (why != null) return new JObject { ["ok"] = false, ["msg"] = why };
+            var clean = new JObject(); foreach (var kv in CleanCards(cards)) clean[kv.Key] = kv.Value;
+            string nm = JsValue.Trim(name ?? ""); if (nm.Length > 40) nm = nm.Substring(0, 40);
+            Decks(u)[g] = new JObject { ["name"] = nm.Length > 0 ? nm : _d.T.GROUPS[g].name + " 덱", ["cards"] = clean, ["savedAt"] = Now };
+            if (u["drafts"] is JObject dr) dr.Remove(g);
+            _save();
+            return new JObject { ["ok"] = true };
+        }
+
+        // ※ 임시: 판 시작 기록(store.js matchStart — 보상 · 전적)은 Core Meta가 들어오면 그것으로. 지금은 부른 수만 센다
+        public int MatchStarts;
+        public void MatchStart(JObject u, JObject info) { MatchStarts++; }
 
         double[] _lvTable;
         public int LevelOf(double xp)
