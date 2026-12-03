@@ -50,6 +50,7 @@ namespace Etherion.Server
         public readonly Auth Auth;
         public readonly Billing Billing;
         public readonly Accounts Accounts;
+        public readonly StaticFiles Static;
         System.Threading.Timer _sweep, _prune;
         WebApplication _app;
 
@@ -100,6 +101,8 @@ namespace Etherion.Server
             Api = new HttpApi(this);
             Accounts.Mount(Api);
             Accounts.MountSession(Api);
+            Static = new StaticFiles(WebRoot, () => Now, e => Log.Error(e));   // 전환 기간 어댑터 (S6)
+            Api.Static = ctx => Static.Serve(ctx, HttpApi.RawUrl(ctx));
         }
 
         public static EtherionServer Create(ServerOptions o) { return new EtherionServer(o ?? new ServerOptions()); }

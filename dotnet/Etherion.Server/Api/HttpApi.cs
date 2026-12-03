@@ -159,7 +159,7 @@ namespace Etherion.Server.Api
         static JObject Fail(string msg) { return new JObject { ["ok"] = false, ["msg"] = msg }; }
 
         // req.url 그대로(경로 + ?질의)
-        static string RawUrl(HttpContext ctx)
+        public static string RawUrl(HttpContext ctx)
         {
             var f = ctx.Features.Get<IHttpRequestFeature>();
             string raw = f != null ? f.RawTarget : null;
