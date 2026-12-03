@@ -14,6 +14,11 @@ namespace Etherion.Parity
             "Store.grantCard", "Store.grantGroup", "Store.revokeGroup", "Store.grantAllCards"
         });
 
+        public static readonly IReadOnlyList<string> Economy8 = Array.AsReadOnly(new[]
+        {
+            "Store.addGold", "Store.buyCard", "Store.sellCard", "Store.restock", "Store.shopSet", "Store.shopStock", "Store.refundAllRetiredUpgrades"
+        });
+
         // 정답 파일: ETHERION_GOLDEN(있으면, 그 폴더의 meta.jsonl.gz) → 없으면 smoke
         public static string GoldenFile { get { return GoldenReader.PathOf("meta.jsonl.gz"); } }
 

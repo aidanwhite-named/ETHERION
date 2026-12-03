@@ -38,6 +38,29 @@ namespace Etherion.Core.Tests.Meta
             Check(rep, MetaFeatures.Store7.ToArray());
         }
 
+        // Task 8: economy.js · level.js 함수 줄(addGold는 level.js가 감싼 뜻 — 경험치까지)
+        [Fact]
+        public void Meta_Economy_MatchesGolden()
+        {
+            var rep = Run(MetaFeatures.Only(MetaFeatures.Economy8));
+            Check(rep, MetaFeatures.Economy8.ToArray());
+        }
+
+        // Task 8: level.js LEVEL 셈(표는 meta.json) — 경험치가 붙는 길은 addGold 정답 줄이 지킨다
+        [Fact]
+        public void Meta_Level_Table()
+        {
+            var md = _md.Value;
+            Assert.Equal(99, md.LevelMax);
+            Assert.Equal(1, Level.Of(md, 0));
+            Assert.Equal(1, Level.Of(md, 179999));
+            Assert.Equal(2, Level.Of(md, 180000));
+            for (int L = 1; L <= md.LevelMax; L++) { Assert.Equal(L, Level.Of(md, md.LevelTable[L])); if (L > 1) Assert.Equal(L - 1, Level.Of(md, md.LevelTable[L] - 1)); }
+            Assert.Equal(99, Level.Of(md, 1e12));
+            Assert.Equal("{\"xp\":90000,\"lv\":1,\"top\":false,\"need\":180000,\"into\":90000,\"left\":90000,\"p\":0.5}", JsJson.Stringify(Level.Info(md, 90000.7)));
+            Assert.True(Level.NoXp("판매 x") && Level.NoXp("거래 받음") && !Level.NoXp("구매 판매") && !Level.NoXp(""));
+        }
+
         // 옮긴 함수 전부(MetaApi.Functions) — 아직 안 옮긴 fn의 줄은 건너뛰고 수를 보고한다(Ported 틀)
         [Fact]
         public void Meta_PortedSet()

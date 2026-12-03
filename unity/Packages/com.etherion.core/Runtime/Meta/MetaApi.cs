@@ -67,6 +67,14 @@ namespace Etherion.Core.Meta
             t["Store.grantGroup"] = (x, g, a) => { Store.GrantGroup(x, U(x, g), A(x, a, 0)); return null; };
             t["Store.revokeGroup"] = (x, g, a) => { Store.RevokeGroup(x, U(x, g), A(x, a, 0)); return null; };
             t["Store.grantAllCards"] = (x, g, a) => { Store.GrantAllCards(x, U(x, g)); return null; };
+            // ---- economy.js · level.js (Task 8)
+            t["Store.addGold"] = (x, g, a) => Store.AddGold(x, U(x, g), A(x, a, 0), A(x, a, 1));
+            t["Store.buyCard"] = (x, g, a) => Store.BuyCard(x, U(x, g), A(x, a, 0), A(x, a, 1), A(x, a, 2));
+            t["Store.sellCard"] = (x, g, a) => Store.SellCard(x, U(x, g), A(x, a, 0));
+            t["Store.restock"] = (x, g, a) => { Store.Restock(x, A(x, a, 0)); return null; };
+            t["Store.shopSet"] = (x, g, a) => Store.ShopSet(x, A(x, a, 0), A(x, a, 1));
+            t["Store.shopStock"] = (x, g, a) => Store.ShopStock(x, A(x, a, 0), A(x, a, 1));
+            t["Store.refundAllRetiredUpgrades"] = (x, g, a) => Js.N(Store.RefundAllRetiredUpgrades(x));
             return t;
         }
     }
