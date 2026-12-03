@@ -2,6 +2,7 @@
    이름마다 검사 묶음 하나. 모두 맞으면 "<이름>: all ok", 틀리면 틀린 것을 적고 끝 코드 1.
      export   카드 데이터 내보내기(export.js)와 로더(load.js)
      record   정답 기록기(canon.js · record.js · fields.js)와 커밋한 golden/smoke/ (몇 분 걸린다 — smoke를 네 번 새로 기록한다)
+     meta     메타 정답 기록기(meta_record.js · meta_scenarios.js)와 커밋한 golden/smoke/meta.jsonl.gz (1분 안팎 — 앞 시나리오 몇 개만 두 번 새로 기록)
    새 묶음은 SUITES에 더한다. */
 "use strict";
 const fs = require("fs");
@@ -278,6 +279,7 @@ async function testExport() {
 
 /* ---------- record ---------- */
 const SMOKE = path.join(__dirname, "golden", "smoke");
+const META_FILES = ["meta.jsonl.gz", "meta_coverage.json"];   // meta_record.js가 쓴다(meta 묶음)
 const RECORDED = ["rng.jsonl", "fights.jsonl.gz", "matches.jsonl.gz", "aideck.jsonl", "online.jsonl.gz", "coverage.json"];
 const REPLAY_FNS = ["actPlace", "actEquip", "actCrystal", "actBurnHand", "actBurnField", "actMove", "actShuffle"];
 const EV_KEYS = { start: ["state", "t"], mull: ["state", "t", "u", "who"], act: ["a", "fn", "state", "t", "who"], order: ["hand", "state", "t", "who"],
@@ -351,7 +353,7 @@ async function testRecord() {
     });
 
     await step("커밋한 golden/smoke/ = 지금 기록", () => {
-      same(listFiles(SMOKE).sort(), listFiles(A), "golden/smoke/ 파일 목록");
+      same(listFiles(SMOKE).filter(f => !META_FILES.includes(f)).sort(), listFiles(A), "golden/smoke/ 파일 목록(메타 기록기 파일은 meta 묶음이 본다)");
       for (const f of listFiles(A)) {
         const p = path.join(SMOKE, f);
         check(fs.existsSync(p) && goldenText(p) === goldenText(path.join(A, f)), `golden/smoke/${f}가 지금 기록과 다름 — node tools/oracle/record.js all --smoke && node tools/oracle/fields.js --smoke`);
@@ -569,7 +571,91 @@ function firstPath(a, b, p = "") {
 }
 
 /* ---------- 실행 ---------- */
-const SUITES = { export: testExport, record: testRecord };
+/* ---------- meta (서버 계획 Task 6) ---------- */
+/* after 적용(README "meta.jsonl" — C#도 같게): 지우기 먼저, 그다음 차례대로 값 넣기 */
+function applyAfter(db, after) {
+  const get = p => p.reduce((o, k) => o[k], db);
+  for (const [p, ...v] of after) if (!v.length) { const o = get(p.slice(0, -1)); delete o[p[p.length - 1]]; }
+  for (const [p, ...v] of after) {
+    if (!v.length) continue;
+    if (!p.length) { db = JSON.parse(JSON.stringify(v[0])); continue; }
+    get(p.slice(0, -1))[p[p.length - 1]] = JSON.parse(JSON.stringify(v[0]));   // 있던 열쇠는 그 자리, 새 열쇠는 끝에
+  }
+  return db;
+}
+async function testMeta() {
+  const M = require("./meta_record"), { N_SMOKE, scenarioList } = require("./meta_scenarios");
+
+  await step("diffDb → applyAfter = 뒤 DB(열쇠 차례까지)", () => {
+    const cases = [
+      [{ users: { a: { x: 1, y: [1] } }, stock: {} }, { users: { a: { x: 2, y: [1], z: 3 } }, stock: { c: 1 } }],
+      [{ users: { a: { x: 1 }, b: { x: 1 } } }, { users: { b: { x: 1 }, a: { x: 1 } } }],             // 차례 바뀜 → 그 층 통째로
+      [{ users: { a: { x: 1, y: 2 } } }, { users: { a: { y: 2 } } }],                                   // 지움
+      [{ trade: null, shop: null }, { trade: { listings: { T1: { a: 1 } }, seq: 2 }, shop: null }],
+      [{ trade: { listings: { T1: { a: 1, b: 1 } } } }, { trade: { listings: { T1: { b: 2, a: 1 } } } }],
+      [{ v: 1 }, { v: 1 }]
+    ];
+    for (const [a, b] of cases) {
+      const d = M.diffDb(JSON.parse(JSON.stringify(a)), b);
+      same(applyAfter(JSON.parse(JSON.stringify(a)), d), b, `diffDb(${JSON.stringify(a)})`);
+    }
+    same(M.diffDb({ v: 1 }, { v: 1 }), [], "바뀐 것 없음 = []");
+    same(M.diffDb(null, { v: 1 }), [[[], { v: 1 }]], "$init = [[[], db]]");
+    same(M.diffDb({ users: { a: { q: { s: 1 } } } }, { users: { a: { q: { s: 2 } } } }), [[["users", "a"], { q: { s: 2 } }]], "users는 모험가마다 통째로(깊이 2)");
+    same(M.diffDb({ trade: { listings: { T1: { a: 1 } }, seq: 1 } }, { trade: { listings: { T1: { a: 2 } }, seq: 1 } }), [[["trade", "listings", "T1"], { a: 2 }]], "trade는 거래마다(깊이 3)");
+  });
+
+  await step("outcome(성공 · 실패 · 없음)", () => {
+    same(M.outcome("Store.buyCard", { ok: false, msg: "x" }), ["fail", "x"], "ok:false");
+    same(M.outcome("Store.buyCard", { ok: true }), ["ok"], "ok:true");
+    same(M.outcome("Store.register", null), ["ok"], "register null = 성공");
+    same(M.outcome("Store.register", "이미 있는 이름"), ["fail", "이미 있는 이름"], "register 글 = 실패");
+    same(M.outcome("TradeLocal.sweep", 0), ["fail", "0"], "sweep 0");
+    same(M.outcome("TradeLocal.liveResult", null), ["fail", "null"], "liveResult null");
+    same(M.outcome("Store.setDraft", undefined), ["void"], "undefined");
+  });
+
+  /* 커밋한 smoke: 모양 · 덮개 */
+  const smokeText = goldenText(path.join(SMOKE, "meta.jsonl.gz")), lines = smokeText.split("\n").filter(Boolean).map(l => JSON.parse(l));
+  await step("커밋한 golden/smoke/meta.jsonl.gz 모양", () => {
+    const ids = scenarioList(N_SMOKE).map(x => x.id);
+    same([...new Set(lines.map(l => l.scn))], ids, "시나리오 차례");
+    const KEYS = ["scn", "i", "now", "fn", "target", "cur", "args", "rng", "result", "after"];
+    let prev = null, db = null, okApply = true;
+    for (const l of lines) {
+      const ks = Object.keys(l);
+      if (!check(JSON.stringify(ks) === JSON.stringify(KEYS.filter(k => k !== "result" || "result" in l)), `${l.scn}#${l.i} 열쇠 ${ks}`)) break;
+      const first = !prev || prev.scn !== l.scn;
+      if (!check(first ? l.i === 0 && l.fn === "$init" && l.rng === 0 : l.i === prev.i + 1 && l.now >= prev.now - 0 && l.rng >= prev.rng, `${l.scn}#${l.i} 번호 · 시계 · rng 차례`)) break;
+      check(Array.isArray(l.args) && Array.isArray(l.after) && l.after.every(x => Array.isArray(x[0]) && x.length <= 2), `${l.scn}#${l.i} args · after 모양`);
+      try { db = applyAfter(first ? null : db, l.after); } catch (e) { okApply = false; fails.push(`${l.scn}#${l.i} after 적용: ${e.message}`); break; }
+      prev = l;
+    }
+    check(okApply && db && db.users, "after를 차례로 적용한 DB");
+    check(fs.statSync(path.join(SMOKE, "meta.jsonl.gz")).size < 2 << 20, "meta.jsonl.gz < 2MB");
+  });
+  await step("커밋한 meta_coverage.json — 모든 함수 성공 · 실패", () => {
+    const cov = readJson(SMOKE, "meta_coverage.json");
+    same(cov.missing, [], "덮개 모자람");
+    same([cov.scenarios, cov.lines, cov.tz], [N_SMOKE, lines.length, "Asia/Seoul"], "시나리오 · 줄 · 시간대");
+    same(cov.cover, M.COVER, "COVER 목록");
+    for (const fn of M.COVER) { const c = cov.fns[fn] || {}; check(c.ok + c.void > 0 && (c.fail > 0 || M.NO_FAIL[fn]), `${fn} 성공 ${c.ok} · 없음 ${c.void} · 실패 ${c.fail}`); }
+  });
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "oracle-meta-"));
+  try {
+    await step("meta_record.js --smoke --limit 3 두 번(--jobs 1 · --jobs 3) — 바이트가 같고 커밋한 smoke의 앞부분", () => {
+      const run = (d, j) => execFileSync(process.execPath, [path.join(__dirname, "meta_record.js"), "--smoke", "--limit", "3", "--jobs", j, "--out", d], { stdio: "pipe" });
+      const A = path.join(tmp, "a"), B = path.join(tmp, "b");
+      run(A, "1"); run(B, "3");
+      for (const f of ["meta.jsonl.gz", "meta_coverage.json"]) check(fs.readFileSync(path.join(A, f)).equals(fs.readFileSync(path.join(B, f))), `두 번 기록한 ${f}의 바이트가 다름`);
+      const now = goldenText(path.join(A, "meta.jsonl.gz"));
+      check(now.length > 0 && smokeText.startsWith(now), "golden/smoke/meta.jsonl.gz가 지금 기록과 다름 — node tools/oracle/meta_record.js --smoke");
+    });
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+const SUITES = { export: testExport, record: testRecord, meta: testMeta };
 (async () => {
   const name = process.argv[2];
   if (!SUITES[name]) { console.error(`쓰는 법: node tools/oracle/test.js <${Object.keys(SUITES).join("|")}>`); process.exit(2); }

@@ -13,6 +13,8 @@ node tools/oracle/test.js export             # 시험 → "export: all ok"
 node tools/oracle/record.js <rng|fights|matches|aideck|online|all> [--smoke] [--out <폴더>] [--jobs n] [--limit n]
 node tools/oracle/fields.js [--smoke] [--dir <폴더>]
 node tools/oracle/test.js record             # 시험 → "record: all ok" (smoke를 네 번 새로 기록 · 다시 두기 — 2분쯤)
+node tools/oracle/meta_record.js [--smoke] [--out <폴더>] [--jobs n] [--limit n]   # 메타 정답(아래 "메타 정답 묶음")
+node tools/oracle/test.js meta               # 시험 → "meta: all ok" (앞 시나리오 3개를 두 번 새로 기록 — 20초쯤)
 node tools/oracle/crafted.js                 # 짠 전투 · 짠 판(아래 "짠 판") — golden/crafted/(커밋)
                                              #   specs.json → fights.jsonl.gz(C# Fights_Crafted_MatchGolden이 Ported 문 없이 모두 돈다)
                                              #   match-specs.json → matches.jsonl.gz(C# Matches_Crafted_MatchGolden — 15판)
@@ -46,6 +48,27 @@ dotnet run --project dotnet/Etherion.Tools -c Release -- sim <판 수> <A> <B> [
 
 - smoke는 all의 부분 집합이다(같은 id = 같은 줄). 경우마다 덱 · 전장 · 시드는 id에서 정한다(`scenarios.js`, FNV-1a + mulberry32).
 - 경우마다 vm 문맥을 새로 읽는다(판 · 전투 사이에 남는 전역이 없게).
+
+### 메타 정답 묶음 (meta_record.js, 서버 계획 Task 6 · S8)
+
+Store · TradeLocal(메타 규칙)을 시나리오대로 불러 한 호출에 한 줄씩 적는다. C# 서버 규칙(Task 7~11)이 같은 입력에서 같은 결과 · 같은 DB 변화를 내는지 견주는 정답이다.
+
+- **문맥**: 시나리오마다 `server/rules.js`의 `load()`를 새로 부른다(읽어 부르기만). server.js처럼 `Store.data = DB` · `Store.user = () => 지금 사람` · `Store.save` 없음 · `TradeLocal.server = true`.
+  vm 문맥 안의 `Date.now`는 시나리오 시계, `Math.random`은 시드 mulberry32(`bot.js`, 시드 = FNV-1a(id))로 바꿔 끼운다. 시간대는 `TZ=Asia/Seoul`로 못 박는다(날 · 주 · 시즌 열쇠가 지역 시각). 같은 id = 같은 줄, `--jobs`와 상관없이 바이트가 같다.
+- **시나리오**(`meta_scenarios.js`): `meta-0000` …, 맛 7가지(mixed · shop · match · trade · online · notebook · admin)를 돌아가며. 새 DB(`$init`) → (관리자) → 일반 모험가 2~6명(잘못된 등록 섞어) → (필멸자) → 오래된 계정 손질(거래 조건: 만든 지 24시간 · 3판) → 동작을 무게대로 골라 90줄까지.
+  동작: 덱 · 초안, 상점 사고팔기 · 관리자 상점, 카드 주기, 컴퓨터 판(시작 · 아케이드 · 끝 · 검산 반영), 서버 판, 바퀴, 순례, 강화 · 합성, 수첩(퀘스트 · 별 · 업적 · 도감 · 칭호 · 시즌 보상), 교역(올림 · 참여 · 거둠 · 받음 · 내림 · 지금 마감 · 실시간 거래 · 결과 묻기), 시계 작업(sweep · matchSweep), 은퇴 강화 되돌림, 초대, 로그인 · 등록.
+  시계는 보통 몇 초 ~ 몇 분, 가끔 자정 · 수요일(주) · 달(시즌) 경계 앞뒤, 1 · 6 · 25시간 건너뜀, 거래 마감 넘기기. 성공 길과 실패 길(없는 카드 · 모자란 돈 · 관리자 · 필멸자 · 새 계정 · 닫힌 거래 · 이상한 인자 "1.2" · "constructor" …)을 함께 고른다.
+- **줄** = `{ scn, i, now, fn, target, cur, args, rng, result?, after }`(JSON.stringify 그대로). 칸 설명은 `meta_record.js` 머리 주석.
+  - `after` = 호출 전후 DB의 차이 `[[길, 값] | [길]]`. `users` · `matches` · `stock`는 항목마다 통째로, `trade`는 `listings` · `notices` · `live` · `livePend`의 항목마다, 나머지 맨 위 열쇠는 통째로. 열쇠 차례가 "남은 것은 그대로 · 새 것은 끝에"로 안 되면 그 층을 통째로.
+    적용: 지우기 먼저, 그다음 차례대로 넣기(`test.js`의 `applyAfter` — 커밋한 smoke를 처음부터 끝까지 적용해 본다).
+  - `fn`이 `$`로 시작하는 줄은 기록기 자신(새 DB · 필멸자 · 관리자 손질 · `$set` = 운영 DB에서 읽어 온 상태 흉내)이다. C#은 규칙을 부르지 않고 `after`만 받는다.
+- **판의 검산 결과**(matchEnd → matchSettle): 진짜로 다시 둔다. 사람 쪽은 `tools/balance/harness.js` 문맥(읽기만) + 무작위 없는 사람 흉내(`HUMAN_PREP`, replay_check의 humanPrep을 넓힘 — 보통 컴퓨터를 상대로 반쯤 이긴다)로 matchStart가 준 시드의 판을 두어 `vlog` · 승패를 matchEnd에 넘긴다.
+  검산은 `server/replay.js`와 똑같이(harness 문맥 · `seed(1)` · `playHeadless({ seed, verify: true, replay, replayAll, p0, p1, rules })`) DB의 `m.job`을 다시 두어 matchSettle에 넘긴다. 서버 판(matchSrvEnd)은 두 사람의 저장한 덱을 보통 컴퓨터끼리 둔 결과. 어려움 판은 한 판 13초쯤이라 드물게만.
+- **덮개**(`meta_coverage.json`): 함수마다 성공 · 실패 · 값 없음 횟수와 실패 글. 문턱 = `COVER`의 52개 함수마다 성공 1번 이상, 실패 1번 이상 — 단 실패를 돌려주지 않는 함수(`NO_FAIL`, 16개: setDraft · clearDraft · grantGroup · revokeGroup · grantAllCards · restock · addGold · shopSet · shopStock · matchSrvEnd · TradeLocal board · mine · held · notices · readAll · prune — 까닭은 코드에)는 성공만.
+  성공 · 실패 판단(`outcome`): `{ ok: false }` · `skip` · `null` · `false` · sweep류의 0 · register/login의 글 = 실패.
+- **smoke**: `node tools/oracle/meta_record.js --smoke` → `golden/smoke/meta.jsonl.gz`(시나리오 40 · 3,628줄 · 풀면 7MB, 압축 0.5MB — 커밋) · `meta_coverage.json`. 1~2분.
+- **큰 묶음**: `node tools/oracle/meta_record.js --jobs 6` → `golden/meta.jsonl.gz`(gitignore, 시나리오 2,000 — smoke는 그 앞 40개). CPU 1시간 안팎, 풀면 350MB쯤.
+- 시험 `test.js meta`: `diffDb` → `applyAfter` 왕복 · `outcome` · 커밋한 smoke의 모양과 after 적용 · 덮개 문턱 · `--limit 3`을 `--jobs 1` · `--jobs 3`으로 두 번 기록해 바이트가 같고 커밋한 smoke의 앞부분인지.
 
 ## C# 시험이 쓰는 정답 묶음 (R36)
 
@@ -104,6 +127,7 @@ dotnet run --project dotnet/Etherion.Tools -c Release -- sim 200 B1 G2:elite har
 - `export.js` — 브라우저 차례로 다 읽은 마지막 결과를 쓴다.
   - **규칙이 읽는 미리 계산한 필드(Task 19 · 설계 6.2)**: 카드의 `gift` · `item` 객체마다 맨 끝에 `slotKeys`(능력 칸 열쇠를 카드에 보이는 차례로 — `abilSlotsOf(src).map(s => s.k)`, 장착할 때 한 번인 `[생명 +N]` 칸은 뺌, 빈 목록 가능)를, `evName`이 `/^증폭/` · `/^생명 \+/`인 것에는 `evKind`("amp" · "life")와 `evN`(`parseInt(evName.replace(/\D/g, "")) || 0`)을 덧붙인다. 규칙(C# 엔진)은 한국어 글(`raw` · `evName`) 대신 이것을 읽고, 글은 화면용으로 남는다. 모양 설명은 `Runtime/Data/Gift.cs` · `ItemDef.cs` 주석, 같음 시험은 `Basics/RuleFieldsTests`. 능력 열쇠를 손으로 고치면 `slotKeys`도 함께 고친다(불러올 때 어긋나면 멈춘다).
 - `canon.js` — `canon(value) -> string` 정규 JSON(아래). `fixtures/canon_cases.json`이 C# CanonWriter와 함께 쓰는 경우 목록.
+- `meta_record.js` · `meta_scenarios.js` — 메타 정답 기록기 · 시나리오(위 "메타 정답 묶음").
 - `scenarios.js` — 경우 목록(무엇을 기록할지). `bot.js` — 사람 흉내 봇. `record.js` — 기록기. `fields.js` — 상태 열쇠 목록.
 - `test.js` — `node tools/oracle/test.js <이름>`. 묶음은 파일 끝 `SUITES`에 더한다.
 - `.gitattributes` — `golden/**`는 줄 끝을 바꾸지 않는다(`core.autocrlf`여도 커밋한 정답이 기록기 출력과 바이트가 같게).
