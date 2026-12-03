@@ -75,8 +75,11 @@ function fieldIds(P) {
 }
 
 /* ---------- 판 ---------- */
-/* spec: { seed, verify, p0, p1 } (온라인이면 { key }) · deciders: [봇 | null(컴퓨터)] → { timeline, result, log?, cov } */
-async function playMatch(V, spec, deciders, { online = false } = {}) {
+/* spec: { seed, verify, p0, p1, rules? } (온라인이면 { key }) · deciders: [봇 | null(컴퓨터)] → { timeline, result, log?, cov, g }
+   hooks(짠 판 — crafted.js만): 봇의 수 { look: true } → timeline에 hooks.look(p) · { quit: true } → hooks.quit(p) 뒤 { t: "surrender", who, state }(준비를 끝낸다)
+     · hooks.refused가 있으면 둘 수 없는 수도 { t: "act", who, fn, a, ok: false, why?, state }로 남긴다(why = hooks.refused(p, 수)).
+   spec.rules가 있으면 판 cfg.rules(원정 판 규칙 — startMatch 850 rules: cfg.rules || {}). 정답 묶음(scenarios.js)의 경우에는 없다 */
+async function playMatch(V, spec, deciders, { online = false, hooks = null } = {}) {
   const A = V.api, tl = [], log = online ? [] : null, cov = { cards: {}, ops: {} };
   const O = { actMulligan: V.actMulligan, aiPrep: V.aiPrep, aiPrepHard: V.aiPrepHard, runCombat: V.runCombat, ctx: V.ctx, castHand: V.castHand, replayCoins: V.replayCoins };
   let cur = null;
@@ -95,6 +98,13 @@ async function playMatch(V, spec, deciders, { online = false } = {}) {
     for (let k = 0; ; k++) {
       const m = d.prep(p, A, k);
       if (m.ready) { tl.push({ t: "ready", who: p.idx }); if (log) log.push({ t: "ready", p: p.idx }); return true; }
+      if (m.look || m.quit) {
+        if (!hooks) throw new Error("봇이 look · quit을 냈는데 hooks가 없다(짠 판만)");
+        if (m.look) { tl.push(hooks.look(p)); continue; }
+        hooks.quit(p);
+        tl.push({ t: "surrender", who: p.idx, state: st() });
+        return true;   // loop가 G.phase === "over"를 보고 멈춘다(game.js 985)
+      }
       if (m.order) {
         applyOrder(p, m.order);
         tl.push({ t: "order", who: p.idx, hand: m.order.slice(), state: st() });
@@ -105,7 +115,8 @@ async function playMatch(V, spec, deciders, { online = false } = {}) {
       const before = canon(V.__st());
       if (!A.REPLAY_ACTS[m.fn](p, ...m.a)) {
         if (canon(V.__st()) !== before) throw new Error(`${m.fn}(${JSON.stringify(m.a)})이 false를 돌려주고도 판을 바꿨다 — 실패한 수를 기록에서 뺄 수 없다`);
-        continue;   // 둘 수 없는 수(판은 그대로) — 기록하지 않는다
+        if (hooks && hooks.refused) tl.push({ t: "act", who: p.idx, fn: m.fn, a: m.a.slice(), ok: false, why: hooks.refused(p, m), state: st() });
+        continue;   // 둘 수 없는 수(판은 그대로) — 기록하지 않는다(짠 판은 위에서 ok: false로 남긴다)
       }
       tl.push({ t: "act", who: p.idx, fn: m.fn, a: m.a.slice(), state: st() });
       if (log) log.push({ t: "act", p: p.idx, fn: m.fn, a: m.a.slice() });
@@ -159,6 +170,7 @@ async function playMatch(V, spec, deciders, { online = false } = {}) {
   };
   const side = c => ({ name: c.name, group: c.group, cards: Object.fromEntries(c.cards), isAI: c.isAI, ai: c.ai });
   const cfg = { mode: "ai", speed: 0, headless: true, seed: spec.seed, verify: !!spec.verify, replay: [], replayAll: [], p0: side(spec.p0), p1: side(spec.p1) };
+  if (spec.rules) cfg.rules = JSON.parse(JSON.stringify(spec.rules));
   if (online) { const key = Buffer.from(spec.key, "hex"); Object.assign(cfg, { rand: stream(key), seed: reflipSeedOf(key), verify: true }); }
   const g = V.startMatch(cfg);
   tl.push({ t: "start", state: st() });
@@ -167,7 +179,7 @@ async function playMatch(V, spec, deciders, { online = false } = {}) {
   tl.push({ t: "end", state: st() });
   const result = { winner: g.winner, turn: g.turn, broken: Array.from(g.broken), kills: Array.from(g.kills) };
   if (online) result.reason = g.reason;
-  return { timeline: tl, result, log, cov };
+  return { timeline: tl, result, log, cov, g };
 }
 function applyOrder(p, uids) {
   const by = new Map(p.hand.map(x => [x.uid, x])), nh = uids.map(u => by.get(u));
