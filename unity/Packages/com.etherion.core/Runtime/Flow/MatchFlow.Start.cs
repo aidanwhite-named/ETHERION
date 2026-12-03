@@ -12,6 +12,9 @@ namespace Etherion.Core.Flow
     //   화면 · 연출 · 기록 글(log · toast · FX · BLog)은 옮기지 않는다. JS 전역 G · UID는 Match 필드(m.uid · m.reg …).
     public static partial class MatchFlow
     {
+        // 108 log(text, cls): 판 기록 글 — 받는 곳(m.mlog)이 있을 때만. 글을 만드는 쪽도 m.mlog를 먼저 본다(없으면 글을 만들지 않는다)
+        static void Log(Match m, string text, string cls = "") { if (m.mlog != null) m.mlog.Line(text, cls ?? ""); }
+
         // 70 vrec(e): 검산 기록이 켜진 판(m.vlog)에만 남긴다
         static void Vrec(Match m, VlogEntry e) { if (m.vlog != null) m.vlog.Add(e); }
 
@@ -75,7 +78,10 @@ namespace Etherion.Core.Flow
         //   vlog: (verify || keepLog) && !replay ? [] : null — cfg.resume(이어하기)은 옮기지 않는다.
         public static Match Start(GameData D, MatchCfg cfg) { return Start(D, cfg, null); }
 
-        public static Match Start(GameData D, MatchCfg cfg, Func<double> rand)
+        public static Match Start(GameData D, MatchCfg cfg, Func<double> rand) { return Start(D, cfg, rand, null); }
+
+        // log: 판 기록 글을 받는 곳(IMatchLog — null이면 글 없음). 시작 글(861–864)부터 받는다
+        public static Match Start(GameData D, MatchCfg cfg, Func<double> rand, IMatchLog log)
         {
             rand = rand ?? (cfg.seed != null ? Engine.Mulberry32Of(cfg.seed.Value) : null);
             if (rand == null) throw new ArgumentException("MatchFlow.Start: cfg.seed or rand is required (JS would fall back to Math.random)");
@@ -83,13 +89,22 @@ namespace Etherion.Core.Flow
             {
                 D = D, mode = cfg.mode, turn = 1, rand = rand, phase = "setup", reg = new OrderedMap<int, CardInst>(), cfg = cfg,
                 winner = null, reason = "", leave = new OrderedMap<int, string>(), rules = cfg.rules ?? new MatchRules(),
-                broken = new List<string>(), kills = new[] { 0, 0 }, uid = 0,
+                broken = new List<string>(), kills = new[] { 0, 0 }, uid = 0, mlog = log,
             };
             m.attacker = rand() < 0.5 ? 0 : 1;   // G 글자 안에서 mkPlayer보다 먼저 뽑는다
             m.vlog = (cfg.verify == true || cfg.keepLog == true) && cfg.replay == null ? new List<VlogEntry>() : null;
             // setCombatRules(G.rules): C#은 전역 대신 m.rules를 Crules(m)로 넘긴다
             m.players = new[] { MkPlayer(m, 0, cfg.p0), MkPlayer(m, 1, cfg.p1) };
             foreach (var p in m.players) Draw(m, p, D.RULES.handSize, false);
+            if (m.mlog != null)
+            {   // 860–864 시작 글
+                Func<Player, string> gname = p => p.group != null ? D.T.GROUPS[p.group].name : D.T.FACTIONS[p.faction].name;
+                var a0 = m.players[0]; var a1 = m.players[1]; var at = m.players[m.attacker];
+                Log(m, a0.name + "(" + gname(a0) + ") vs " + a1.name + "(" + gname(a1) + ")", "sys");
+                Log(m, "선공: " + at.name + " (무작위)", "sys");
+                if (!string.IsNullOrEmpty(m.rules.text)) Log(m, "판 규칙 · " + JsStr(m.rules.name) + ": " + m.rules.text, "turn");
+                Log(m, "── 라운드 1 · 턴 1 · " + at.name + "의 공격 ──", "turn");
+            }
             m.phase = "atkPrep";
             return m;
         }
@@ -109,6 +124,10 @@ namespace Etherion.Core.Flow
             foreach (var it in back) { p.deck.Add(it.id); if (m.leave != null) m.leave[it.uid] = "deck" + p.idx; }
             ShuffleG(m, p.deck);
             Draw(m, p, back.Count, true);
+            if (m.mlog != null) Log(m, p.name + ": 멀리건 — " + back.Count + "장을 바꿈", "sys");
         }
+
+        // 템플릿 글의 ${x}: undefined · null도 글로
+        static string JsStr(string s) { return s ?? "undefined"; }
     }
 }

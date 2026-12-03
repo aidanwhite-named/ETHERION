@@ -486,5 +486,57 @@ namespace Etherion.Core.Tests.Parity
             Assert.Equal(Canon.Write(sp), Canon.WriteValue(ServerMatch.MView(m, 0).players[1].field[0]));
             Assert.Equal("eye", D.CARDS["UN-A3"].gift.u);
         }
-    }
+    
+        // ---------- 판 기록 글(서버 계획 Task 16 — mLog) ----------
+
+        // smoke online 판 모두: 멈춘 자리마다 out.log(G.log 판 기록 글 [{ text, cls }])가 진짜 matchwork.js의 것과 같다(views · result도 함께)
+        [Fact]
+        public void Online_LogText_MatchesGolden()
+        {
+            var D = TestData.Load();
+            int n = 0, lines = 0;
+            foreach (var (_, text) in GoldenReader.Lines(Path.Combine(SmokeDir, "online.jsonl.gz")))
+            {
+                var g = GoldenOnline.Read(text);
+                Assert.True(g.logs != null, g.id + ": smoke online has no logs (node tools/oracle/record.js online --smoke)");
+                var d = GoldenServer.Check(D, g);
+                Assert.True(d == null, g.id + ": " + d);
+                n++; lines += g.logs.Count;
+            }
+            Assert.True(n >= 5 && lines > 100, n + " matches · " + lines + " log points");
+        }
+
+        // 받는 곳이 없으면(null — 기본) 판은 받는 곳이 있을 때와 한 걸음도 다르지 않다(글은 판을 바꾸지 않는다)
+        [Fact]
+        public void Parity_UnchangedWithNullSink()
+        {
+            var D = TestData.Load();
+            foreach (var id in new[] { "online-0000", "online-0100" })
+            {
+                var g = Smoke(id);
+                Func<MatchLogList, List<string>> play = sink =>
+                {
+                    var cfg = new MatchCfg
+                    {
+                        mode = "ai", speed = 0, headless = true, verify = true, seed = ServerMatch.ReflipSeed(g.Key),
+                        p0 = new SideCfg { name = g.p0.name, group = g.p0.group, cards = g.p0.cards, isAI = false },
+                        p1 = new SideCfg { name = g.p1.name, group = g.p1.group, cards = g.p1.cards, isAI = false },
+                        replay = g.log.Select(e => e.ToVlog()).ToList(), replayAll = g.log.Select(e => e.ToVlog()).ToList(),
+                    };
+                    var snaps = new List<string>();
+                    var m = Headless.Play(D, cfg, null, null, (mm, ev) =>
+                    {
+                        if (ev.t == "start") { mm.mlog = sink; Assert.Null(mm.Clone().mlog); }
+                        snaps.Add(ev.t + " " + Canon.Write(mm));
+                    }, new HmacStream(g.Key).Next);
+                    snaps.Add(m.winner + " " + m.reason);
+                    return snaps;
+                };
+                var sink = new MatchLogList();
+                var a = play(null); var b = play(sink);
+                Assert.Equal(a, b);
+                Assert.True(sink.Lines.Count > 50, id + " log lines " + sink.Lines.Count);
+            }
+        }
+}
 }

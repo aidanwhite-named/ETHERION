@@ -222,7 +222,8 @@ async function replayMatch(text, opt = {}) {
 }
 
 /* ---------- 온라인(서버가 갖는 판) ---------- */
-/* 살아 있는 판: wording 끔 문맥에서 server/matchwork.js와 같은 cfg(HMAC 판 난수 · reflip 시드 · verify · 둘 다 사람)로 봇 둘이 두고
+/* online 줄: { id, key, p0, p1, log, views: [{ after, who, view }], logs: [{ after, log: G.log }], textOff: { 카드 id: wording 끔 글 }, result }
+   살아 있는 판: wording 끔 문맥에서 server/matchwork.js와 같은 cfg(HMAC 판 난수 · reflip 시드 · verify · 둘 다 사람)로 봇 둘이 두고
    match.js가 쌓는 것과 같은 수 기록(log)을 만든다. 보일 판(views)과 결과는 진짜 server/matchwork.js를 띄워 log 앞부분마다 물어 얻는다. */
 let MW = null;
 function matchwork() {
@@ -237,15 +238,26 @@ function matchwork() {
   return MW;
 }
 function stopMatchwork() { if (MW) { MW.w.kill(); MW = null; } }
+/* 판 기록 글의 카드 글(c.text): 진짜 서버(matchwork.js — harness, wording 끔)와 C#의 데이터(wording 켬, export.js)가 다른 카드가 있다(js/wording.js).
+   logs가 있는 줄에 그 판의 글에 나온 카드만 { id: wording 끔 글 }로 남긴다(textOff) — C# 견줌이 제 데이터 글을 이 글로 바꿔 읽는다 */
+let TEXT_DIFF = null;
+function textDiff() {
+  if (TEXT_DIFF) return TEXT_DIFF;
+  const A = loadRules({ wording: true }).ev("CARDS"), B = loadRules({ wording: false }).ev("CARDS");
+  TEXT_DIFF = [];
+  for (const id of Object.keys(A)) if (B[id] && A[id].text !== B[id].text && B[id].text) TEXT_DIFF.push([id, B[id].text]);
+  return TEXT_DIFF;
+}
 const mwDeck = c => ({ name: c.name, group: c.group, cards: Object.fromEntries(c.cards) });
 async function runOnline(spec, opt) {
   const r = await playMatch(context({ wording: false, mathseed: opt.mathseed }), spec, randomDeciders(spec), { online: true });
-  const mw = matchwork(), views = [];
+  const mw = matchwork(), views = [], logs = [];
   for (let after = -1; after < r.log.length; after++) {
     if (after === 0) continue;   // 두 멀리건은 함께 들어간다(server/match.js mullGo) — 하나만 든 자리는 서버에 없다
     const a = await mw.ask({ key: spec.key, p0: mwDeck(spec.p0), p1: mwDeck(spec.p1), log: r.log.slice(0, after + 1), try: null });
     if (!a.views || a.bad != null || a.error) throw new Error(`${spec.id}: matchwork가 log ${after}까지를 받지 않았다 ${JSON.stringify({ bad: a.bad, error: a.error, why: a.why })}`);
     for (const who of [0, 1]) views.push({ after, who, view: a.views[who] });
+    logs.push({ after, log: a.log });   // 서버 계획 Task 16: 판 기록 글(mLog — G.log)도 멈춘 자리마다
     if (after === r.log.length - 1) {
       if (a.wait !== "over") throw new Error(`${spec.id}: 끝난 판의 log를 matchwork가 끝나지 않았다고 한다(${a.wait})`);
       const want = Object.assign({ reason: a.result.reason }, r.result);
@@ -254,7 +266,9 @@ async function runOnline(spec, opt) {
     }
   }
   const p = c => ({ name: c.name, group: c.group, cards: c.cards, isAI: false, ai: null });
-  return { lines: [canon({ id: spec.id, key: spec.key, p0: p(spec.p0), p1: p(spec.p1), log: r.log, views, result: r.result })], cov: r.cov };
+  const said = logs.map(x => x.log.map(l => l.text).join("\n")).join("\n"), textOff = {};
+  for (const [id, t] of textDiff()) if (said.includes(t)) textOff[id] = t;
+  return { lines: [canon({ id: spec.id, key: spec.key, p0: p(spec.p0), p1: p(spec.p1), log: r.log, views, logs, textOff, result: r.result })], cov: r.cov };
 }
 
 /* ---------- 전투 ---------- */

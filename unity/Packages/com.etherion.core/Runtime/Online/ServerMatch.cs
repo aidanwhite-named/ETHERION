@@ -19,7 +19,8 @@ namespace Etherion.Core.Online
     //   vm 안에 덧붙이는 EXTRA(23–99)의 replayMull · replayPrep · runCombat 감싸개 · mCoin* · mEye · mView · mCombat이 이 클래스의 메서드이고,
     //   그 밖의 판 규칙은 game.js를 옮긴 MatchFlow(Task 13)를 그대로 부른다. JS 문맥의 전역(G · UID · RNG · CRULES)은 이 인스턴스의 판(Match)에만 있다
     //   (JS 일꾼은 문맥 하나를 판마다 돌려 써서 판을 하나씩만 둔다 — 139 chain. C#은 판끼리 나누는 것이 없어 함께 둬도 된다).
-    //   옮기지 않는 것: mLog(75 — G.log, 화면에 보이는 글 기록. Core는 글 기록을 두지 않는다 — Task 13), 일꾼 프로세스 · 메시지(138–143),
+    //   mLog(75 — G.log, 두 사람에게 보내는 판 기록 글)는 MatchFlow가 IMatchLog로 넘기는 줄을 모은 Log(서버 계획 Task 16).
+    //   옮기지 않는 것: 일꾼 프로세스 · 메시지(138–143),
     //   ctx.seed(1)(115 — vm의 Math.random 씨앗: 이 길에서 Math.random을 쓰는 곳이 없다), 판 난수 stream(103–106 — Rng.HmacStream, Task 4).
     public sealed class ServerMatch
     {
@@ -31,6 +32,7 @@ namespace Etherion.Core.Online
         public int? P { get; private set; }                 // out.p: 준비를 기다리는 사람(prep만, 아니면 null)
         public ServerCombat Combat { get; private set; }    // out.combat: 전투를 기다릴 때(mCombat)
         public MatchResult Result { get; private set; }     // out.result: 판이 끝났을 때
+        public List<(string text, string cls)> Log { get; private set; }   // out.log: 판 기록 글 G.log(views와 같이 — bad · error면 null)
 
         Match m;               // G
         List<Line> L;          // G.cfg.replay — 아직 두지 않은 수(앞에서부터 먹는다)
@@ -156,7 +158,7 @@ namespace Etherion.Core.Online
             };
         }
 
-        // 75 mLog(): JSON.stringify(G.log) — 옮기지 않는다(G.log는 화면에 보이는 글 기록 · Core는 두지 않는다 — 머리 주석)
+        // 75 mLog(): JSON.stringify(G.log) — 판을 다시 두는 동안 MatchLogList에 모은 줄(Replay가 out.log로)
 
         // 77–97 mCombat(): 전투를 기다리는 자리 — 전투 시작 그림(start) · 전투 시드 · 지금까지 받은 코인 다시 던지기(하나씩 규칙을 보고, 결과는 서버가 정한다).
         //   전투는 공개된 전장만으로 계산된다(cloneForCombat에 손패 · 덱이 없다) — 기기는 start · seed · over로 같은 전투를 그린다.
@@ -259,6 +261,7 @@ namespace Etherion.Core.Online
             var lines = new List<Line>();                                   // 111 줄마다 i(번호)를 붙인 복사본 — null 줄도 { i }
             if (log != null) for (int i = 0; i < log.Count; i++) lines.Add(new Line(i, log[i] ?? new ServerMove()));
             Thrown paused;
+            var mlog = new MatchLogList();
             try
             {
                 var cfg = new MatchCfg
@@ -270,7 +273,7 @@ namespace Etherion.Core.Online
                     p0 = Side(p0), p1 = Side(p1),
                 };
                 s.L = new List<Line>(lines);                                // G.cfg.replay — 아직 두지 않은 수(줄 번호와 함께)
-                s.m = MatchFlow.Start(D, cfg, new HmacStream(key).Next);    // rand: stream(key)
+                s.m = MatchFlow.Start(D, cfg, new HmacStream(key).Next, mlog);    // rand: stream(key) · 기록 글은 mlog로
                 s.Loop();
                 paused = Thrown.Pause("over", null);
             }
@@ -293,7 +296,7 @@ namespace Etherion.Core.Online
                 }
                 if (paused.pause != "over" && @try != null && s.L.Exists(x => x.e.t != "coin")) { s.Bad = @try; s.Wait = null; return s; }   // 멈춘 자리 뒤에 남은 수 = 차례가 아닌 수
                 s.views = new[] { MView(s.m, 0), MView(s.m, 1) };
-                // 134 out.log = mLog() — 옮기지 않는다(머리 주석)
+                s.Log = mlog.Lines;   // 134 out.log = mLog()
                 if (paused.pause == "over")
                     s.Result = new MatchResult
                     {

@@ -103,7 +103,9 @@ namespace Etherion.Core.Flow
             int size = m.rules != null && m.rules.handSize != null && m.rules.handSize != 0 ? m.rules.handSize.Value : m.D.RULES.handSize;
             int need = Math.Max(0, size - p.hand.Count);
             int k = Draw(m, p, need, true);
-            p.life -= Math.Max(1, k);
+            int loss = Math.Max(1, k);
+            p.life -= loss;
+            if (m.mlog != null) Log(m, p.name + ": " + k + "장 보충 · 생명 −" + loss, "sys");
         }
 
         // 146 prepAura(): 준비 단계에도 레어 오라를 지금 칸 그대로 센다(rareAuraSync({ P: G.players }, true))
@@ -132,8 +134,22 @@ namespace Etherion.Core.Flow
             p.field[free] = it;
             if (slot != null && slot >= 0 && slot < free) p.field = MoveField(p.field, free, slot.Value);
             if (c.type == "unit") { it.item = JsNullable<ItemInst>.Null; Engine.ResetTurn(m.D, it, false, Crules(m)); }
+            if (m.mlog != null)
+            {   // 168 · 170 (slot = 놓인 칸)
+                int at = p.field.IndexOf(it);
+                if (c.type == "unit") Log(m, p.name + ": " + c.name + " 소환 (" + (at + 1) + "번 전장)" + (c.co != null && c.co.Count > 0 ? " · 코인 " + CoinList(m, c.co) + " (맞붙을 때 던짐 · 방어할 때는 전투마다 한 번)" : ""));
+                else Log(m, p.name + ": 마법 카드를 " + (at + 1) + "번 전장에 뒷면으로 놓음");
+            }
             PrepAura(m);
             return true;
+        }
+
+        // cards.js 192 coinList(co): "공+1×2 방−1" 꼴
+        static string CoinList(Match m, List<CoinDef> co)
+        {
+            var parts = new List<string>(co.Count);
+            foreach (var x in co) parts.Add(m.D.T.STAT_KO[x.stat].Substring(0, 1) + CardFns.SgnNum(x.v) + (x.n > 1 ? "×" + x.n : ""));
+            return string.Join(" ", parts);
         }
 
         // 175–191 actEquip(p, uid, slot) — REPLAY_ACTS.actEquip. 아이템 장착: 유닛의 턴 값을 다시 세되 받은 피해는 그대로
@@ -149,12 +165,15 @@ namespace Etherion.Core.Flow
             host.item = JsNullable<ItemInst>.Of(new ItemInst { id = c.id, equipped = m.turn });
             int dmg = host.t != null ? host.t.dmg : 0;
             Engine.ResetTurn(m.D, host, p.idx == m.attacker, Crules(m)); host.t.dmg = dmg; PrepAura(m);
+            if (m.mlog != null) Log(m, p.name + ": " + Engine.C(m.D, host).name + "에게 「" + c.name + "」 장착");
             // 189 c.item.evName — 아이템이 아닌 카드를 장착하면 JS는 여기서 TypeError(판은 이미 바뀜)
             if (c.item == null) throw new InvalidOperationException("game.js:189 actEquip: card " + c.id + " has no item (JS TypeError)");
             // 장착할 때 한 번 생명을 얻는 아이템: evKind "life"(내보낼 때 evName /^생명 \+/로 가른 것), evN = 그 글의 숫자를 이어 붙인 값(설계 6.2)
             if (c.item.evKind == "life")
             {
+                int b = p.life;
                 p.life = Math.Min(m.D.RULES.lifeCap, p.life + c.item.evN);
+                if (p.life > b && m.mlog != null) Log(m, "[" + c.item.evName + "] " + p.name + " 생명 +" + (p.life - b), "good");
             }
             return true;
         }
@@ -175,6 +194,7 @@ namespace Etherion.Core.Flow
             var it = p.hand[i]; p.hand.RemoveAt(i);
             p.crystals.Add(it.id); p.burn.Add(it.id); p.made = P0(p.made) + 1; p.crysBank = CrysLeft(p) - 1;
             if (m.leave != null) m.leave[it.uid] = "crys" + p.idx;
+            if (m.mlog != null) Log(m, p.name + ": 「" + Engine.C(m.D, it).name + "」 결정화 (결정 " + p.crystals.Count + ") — 카드는 소각장으로");
             return true;
         }
 
@@ -185,6 +205,7 @@ namespace Etherion.Core.Flow
             int i = p.hand.FindIndex(x => x.uid == uid); if (i < 0) return false;
             var it = p.hand[i]; p.hand.RemoveAt(i); p.burn.Add(it.id); p.committed = true;
             if (m.leave != null) m.leave[it.uid] = "burn" + p.idx;
+            if (m.mlog != null) Log(m, p.name + ": 핸드 「" + Engine.C(m.D, it).name + "」 소각");
             return true;
         }
 
@@ -212,11 +233,14 @@ namespace Etherion.Core.Flow
             ShuffleG(m, p.deck);
             Draw(m, p, n, true);
             p.life -= 1; p.shuffled = true;
+            if (m.mlog != null) Log(m, p.name + ": 셔플 — 핸드 " + n + "장을 덱에 섞고 " + p.hand.Count + "장 다시 뽑음 · 생명 −1", "sys");
             return true;
         }
 
         // 244–251 burnFieldAt(p, slot, why): 넘어온 유닛 · 빼앗은 아이템은 원래 주인의 소각장
-        public static bool BurnFieldAt(Match m, Player p, int slot)
+        public static bool BurnFieldAt(Match m, Player p, int slot) { return BurnFieldAt(m, p, slot, null); }
+
+        public static bool BurnFieldAt(Match m, Player p, int slot, string why)
         {
             var it = slot >= 0 && slot < p.field.Count ? p.field[slot] : null; if (it == null) return false;
             p.field[slot] = null;
@@ -226,6 +250,7 @@ namespace Etherion.Core.Flow
                 var im = it.item.Value;
                 (im.from != null && Pl(m, im.from.Value) != null ? Pl(m, im.from.Value) : p).burn.Add(im.id);
             }
+            if (m.mlog != null) Log(m, p.name + ": 전장의 「" + (Engine.IsUnit(m.D, it) ? Engine.C(m.D, it).name : "마법 카드") + "」 소각" + (!string.IsNullOrEmpty(why) ? " — " + why : ""));
             Engine.PackField(m.D, p);   // 빈 칸은 남기지 않고 왼쪽으로 당긴다
             PrepAura(m);
             return true;
@@ -284,7 +309,7 @@ namespace Etherion.Core.Flow
                     if (Engine.IsUnit(m.D, it) && it.summoned < m.turn && Engine.UUpkeepOf(m.D, it) > up) { up = Engine.UUpkeepOf(m.D, it); best = s; }
                 }
                 if (best < 0) break;
-                BurnFieldAt(m, p, best);
+                BurnFieldAt(m, p, best, m.mlog != null ? "유지비 " + up + "를 낼 에테르가 없음" : null);
             }
         }
 
@@ -295,8 +320,8 @@ namespace Etherion.Core.Flow
             if (m.phase == "over" || PrepIdx(m) != p.idx) return;
             if (p.isAI != true) Vrec(m, new VlogEntry { t = "ready", p = p.idx });
             SettleUpkeep(m, p);
-            if (m.phase == "atkPrep") m.phase = "defPrep";
-            else m.phase = "combat";
+            if (m.phase == "atkPrep") { if (m.mlog != null) Log(m, p.name + " 공격 준비 완료", "sys"); m.phase = "defPrep"; }   // 987–988 기록을 먼저
+            else { if (m.mlog != null) Log(m, p.name + " 방어 준비 완료", "sys"); m.phase = "combat"; }
         }
 
         // 1116–1121 REPLAY_ACTS 감싸개: 둔 수가 되면 vlog에 { t: "act", fn, a } — JS는 0번 쪽만, C#은 사람 쪽 모두 p를 붙여(QUIRKS 의도한 차이)

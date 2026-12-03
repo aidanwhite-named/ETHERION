@@ -9,7 +9,8 @@ namespace Etherion.Core.Flow
     // game.js 383–404 · 424–437 · 443–565 · 681–701 (기준 커밋 b7deed93): beginTurn · checkEnd · cloneForCombat · runCombat(규칙 부분) ·
     // compactFields · applySnap.
     //   runCombat의 연출 재생(466–543)은 옮기지 않는다 — 헤드리스 길(544–547)처럼 마지막 기록의 판 그림만 입힌다.
-    //   bloodRiseFx(403) · BLog · econBreak(555 금화) · log는 화면 · 경제 쪽이라 옮기지 않는다.
+    //   bloodRiseFx(403)는 기록 글(408)만, BLog · econBreak(555 금화 — 헤드리스 판은 G.econ이 없어 0)는 화면 · 경제 쪽이라 옮기지 않는다.
+    //   기록 글(log)은 판 기록을 받는 곳(m.mlog)이 있을 때만.
     public static partial class MatchFlow
     {
         // 383–404 beginTurn(): 턴 시작 — 에테르 값 초기화 · 유닛 턴 값 다시 셈(+ 오라) · 보충 · 이번 턴 유지비
@@ -33,14 +34,32 @@ namespace Etherion.Core.Flow
                 foreach (var it in p.field)
                     if (Engine.IsUnit(m.D, it) && it.t != null && it.t.keep != null && it.t.keep.mana != null && it.t.keep.mana != 0)
                     {
-                        p.bonusNow = P0(p.bonusNow) + it.t.keep.mana.Value; it.t.keep.mana = 0;
+                        int mana = it.t.keep.mana.Value;
+                        p.bonusNow = P0(p.bonusNow) + mana;
+                        if (m.mlog != null) Log(m, p.name + ": [마력 흡수] " + Engine.C(m.D, it).name + "이(가) 모은 마력 " + mana + " → 이번 턴 에테르 +" + mana, "good");
+                        it.t.keep.mana = 0;
                     }
             }
             var A = m.players[m.attacker]; var Dp = Opp(m, A);
+            if (m.mlog != null) Log(m, "── 라운드 " + (m.turn + 1) / 2 + " · 턴 " + m.turn + " · " + A.name + "의 공격 ──", "turn");   // roundOf = ceil(turn / 2)
             if (m.turn > 1) { Refill(m, A); Refill(m, Dp); }
-            foreach (var p in m.players) p.upkeepNow = UpkeepOf(m, p);   // 이번 턴 유지비를 여기서 정한다(그 턴 동안 줄지 않음)
+            foreach (var p in m.players)
+            {
+                int up = UpkeepOf(m, p); p.upkeepNow = up;   // 이번 턴 유지비를 여기서 정한다(그 턴 동안 줄지 않음)
+                if (m.mlog != null && (up != 0 || P0(p.reloadNow) != 0 || P0(p.bonusNow) != 0))
+                    Log(m, p.name + ": 이번 턴 에테르 " + EtherTotal(m, p) + (P0(p.bonusNow) != 0 ? " (보너스 +" + p.bonusNow + " 포함 · 직접 공격 · 강탈)" : "")
+                        + (up != 0 ? " − 유지비 " + up : "") + (P0(p.reloadNow) != 0 ? " − 장전 " + p.reloadNow : ""), "sys");
+            }
             if (CheckEnd(m)) return;
             m.phase = "atkPrep";
+            if (m.mlog != null)   // 406–408 bloodRiseFx의 기록 글: 지난 턴 받은 피가 이번 턴 공격이 된다(값은 resetTurn이 이미 더함)
+                foreach (var p in m.players)
+                    foreach (var it in p.field)
+                    {
+                        var b = Engine.IsUnit(m.D, it) && it.t != null && it.t.keep != null ? it.t.keep.blood : null;
+                        if (b != null && b.turn == m.turn && b.v != null && b.v.Count > 0)
+                            Log(m, p.name + ": [피의 맹세] " + Engine.C(m.D, it).name + "이(가) 머금은 피 " + b.v.Count + "개 → 이번 턴 공격 +" + Engine.G1BloodSum(it), "good");
+                    }
         }
 
         // 424–437 checkEnd(): 생명이 0 아래 · 덱이 바닥나면 진다. 양쪽이 같이 다하면 다음 턴 공격자(지금의 방어자)가 진다
@@ -54,6 +73,7 @@ namespace Etherion.Core.Flow
             m.reason = L.life < 0 ? L.name + "의 생명이 다했습니다." : L.name + "의 덱이 바닥났습니다.";
             if (l0 && l1) m.reason += " (동시 소진 — 다음 턴 공격자가 패배)";
             m.winner = 1 - loser; m.phase = "over";
+            if (m.mlog != null) Log(m, "◆ " + m.players[m.winner.Value].name + " 승리 — " + m.reason, "turn");
             return true;
         }
 
@@ -78,6 +98,13 @@ namespace Etherion.Core.Flow
         //   s0 · s1이 null인 쪽은 묻지 않는다(JS 헤드리스 판은 coinClash를 부르지 않아 컴퓨터가 다시 굴리지 않는다).
         public static CombatResult RunCombat(Match m, IMoveSource s0, IMoveSource s1)
         {
+            if (m.mlog != null)
+            {   // 449–450
+                Log(m, "⚔ 전투 개시", "sys");
+                bool anySpell = false;
+                foreach (var p in m.players) foreach (var it in p.field) if (Engine.IsSpell(m.D, it)) anySpell = true;
+                if (anySpell) Log(m, "뒷면 마법 공개: 전투가 시작되어 양쪽 전장의 마법이 모두 앞면으로 드러났다", "sys");
+            }
             long seed = JsMath.ToUint32(m.GRand() * 4294967296.0);
             var over = new OrderedMap<string, bool>();
             var start = new Player[m.players.Length];
@@ -95,18 +122,19 @@ namespace Etherion.Core.Flow
             var (rec, X) = run();
             if (m.cfg.replay != null) (rec, X) = ReplayCoins(m, m.cfg.replayAll, rec, X, run, over);
             else (rec, X) = AskCoins(m, rec, X, run, over, s0, s1);
+            if (m.mlog != null) foreach (var st in rec) if (st.logs != null) foreach (var l in st.logs) Log(m, l.text, l.cls);   // 545 헤드리스 길: 걸음마다 엔진이 남긴 글
             if (rec.Count > 0) ApplySnap(m, rec[rec.Count - 1].snap);
             // [영혼 강탈] 빼앗은 카드 · [돌아오는 물결] 소각장에서 꺼낸 카드는 핸드로(전투 복제본에 모아 둔 것)
             for (int i = 0; i < X.P.Length; i++)
             {
                 var q = X.P[i]; var p = m.players[i];
-                if (q.gain != null) foreach (var id in q.gain) p.hand.Add(MkInst(m, id));
-                if (q.back != null) foreach (var id in q.back) p.hand.Add(MkInst(m, id));
+                if (q.gain != null) foreach (var id in q.gain) { p.hand.Add(MkInst(m, id)); if (m.mlog != null) Log(m, p.name + ": [영혼 강탈] 「" + m.D.CARDS[id].name + "」을(를) 핸드에 넣었다", "good"); }
+                if (q.back != null) foreach (var id in q.back) { p.hand.Add(MkInst(m, id)); if (m.mlog != null) Log(m, p.name + ": [돌아오는 물결] 「" + m.D.CARDS[id].name + "」을(를) 핸드에 넣었다", "good"); }
             }
             if (m.broken != null) foreach (var b in X.broken) m.broken.Add(b.id);
             if (m.kills != null) foreach (var b in X.broken) if (b.how == "unit" && (b.p == 0 || b.p == 1)) m.kills[1 - b.p]++;
             var res = new CombatResult { steps = rec, seed = seed, start = start };
-            CompactFields(m);   // 턴이 끝나면 전장을 항상 좌측부터 정렬한다
+            if (CompactFields(m) && m.mlog != null) Log(m, "전장 정렬: 남은 카드를 좌측부터 채움", "sys");   // 턴이 끝나면 전장을 항상 좌측부터 정렬한다
             if (CheckEnd(m)) return res;
             m.turn++; m.attacker = 1 - m.attacker;
             BeginTurn(m);
