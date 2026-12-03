@@ -54,9 +54,10 @@ namespace Etherion.Server
         public readonly Streams Streams;
         public readonly Relay Relay;
         public readonly IMatchHost Match;
+        public readonly Matches Matches;   // 서버가 갖는 판(match.js) — 시험이 Match를 바꿔 끼우면 null
         public readonly Rooms Rooms;
         public readonly Lobby Lobby;
-        System.Threading.Timer _sweep, _prune, _roomSweep, _relaySweep, _lobbySweep;
+        System.Threading.Timer _sweep, _prune, _roomSweep, _relaySweep, _lobbySweep, _matchSweep;
         WebApplication _app;
 
         EtherionServer(ServerOptions o)
@@ -106,7 +107,8 @@ namespace Etherion.Server
             // 방 · 중계 · (서버 판) · 대기실 — 메모리에만, 서버를 다시 켜면 사라진다
             Streams = new Streams(Serial);
             Relay = new Relay(this);
-            Match = o.Match != null ? o.Match(this) : new NoMatchHost();   // ※ 임시: 서버 판은 뒤 Task
+            if (o.Match != null) Match = o.Match(this);
+            else Match = Matches = new Matches(this);
             Rooms = new Rooms(this, Relay, Match);
             Lobby = new Lobby(this);
             Accounts.RoomsForget = Rooms.Forget; Accounts.MatchesForget = Match.Forget; Accounts.LobbyForget = Lobby.Forget;
@@ -115,6 +117,11 @@ namespace Etherion.Server
             Relay.Mount(Api);
             Lobby.Mount(Api);
             Rooms.Mount(Api);
+            if (Matches != null)
+            {
+                Matches.Mount(Api);
+                if (Cli.Has("--test-hooks")) Matches.MountTestHooks(Api);   // 시험에서만 (tools/csharp_server/match_shim.js)
+            }
             Accounts.MountSession(Api);
             Static = new StaticFiles(WebRoot, () => Now, e => Log.Error(e));   // 전환 기간 어댑터 (S6)
             Api.Static = ctx => Static.Serve(ctx, HttpApi.RawUrl(ctx));
@@ -183,6 +190,7 @@ namespace Etherion.Server
             _roomSweep = new System.Threading.Timer(_ => Serial.Post(Rooms.Sweep), null, 5000, 5000);      // 방: 응답 없는 사람 · 오래된 방
             _relaySweep = new System.Threading.Timer(_ => Serial.Post(Relay.Sweep), null, 10000, 10000);   // 중계: 닫혔거나 소식 없는 것
             _lobbySweep = new System.Threading.Timer(_ => Serial.Post(Lobby.Sweep), null, 60000, 60000);   // 대기실: 접속 수 · 같은 글 기록
+            if (Matches != null) _matchSweep = new System.Threading.Timer(_ => Serial.Post(Matches.Sweep), null, 5000, 5000);   // 판: 끊긴 사람 · 오래 끄는 단계 · 끝난 판
             PrintHeader();
             if (Cfg.OpenBrowser) OpenBrowser("http://localhost:" + BoundPort.ToString(CultureInfo.InvariantCulture));
         }
@@ -204,8 +212,8 @@ namespace Etherion.Server
         {
             if (_sweep != null) { _sweep.Dispose(); _sweep = null; }
             if (_prune != null) { _prune.Dispose(); _prune = null; }
-            foreach (var t in new[] { _roomSweep, _relaySweep, _lobbySweep }) if (t != null) t.Dispose();
-            _roomSweep = _relaySweep = _lobbySweep = null;
+            foreach (var t in new[] { _roomSweep, _relaySweep, _lobbySweep, _matchSweep }) if (t != null) t.Dispose();
+            _roomSweep = _relaySweep = _lobbySweep = _matchSweep = null;
             if (_app == null) return;
             var a = _app; _app = null;
             await a.StopAsync();

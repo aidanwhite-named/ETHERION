@@ -4,6 +4,7 @@
    시험 파일은 고치지 않는다. child_process.spawn · spawnSync를 감싸서
      [node] server/server.js …인자   →   dotnet dotnet/Etherion.Server/bin/<구성>/net10.0/Etherion.Server.dll …인자
    로 바꿔 띄운다. server/admin.js · server/backup.js 같은 파일 도구는 Node 그대로 돈다(같은 config.json · db.json 모양이라 C# 서버와 함께 쓴다).
+   server/match.js를 require하는 시험(tools/match/test.js)은 match_shim.js로 돌린다(같은 makeMatches 모양 — C# 서버를 --test-hooks로 띄워 부른다).
    먼저 C# 서버를 빌드한다(--no-build면 건너뜀). 구성은 ETHERION_CS_CONFIG(기본 Debug). */
 "use strict";
 const path = require("path"), fs = require("fs");
@@ -44,6 +45,16 @@ const spawn0 = cp.spawn, spawnSync0 = cp.spawnSync, execFile0 = cp.execFile;
 cp.spawn = function (cmd, args, opt) { const [c, a] = swap(cmd, args); return spawn0.call(this, c, a, opt); };
 cp.spawnSync = function (cmd, args, opt) { const [c, a] = swap(cmd, args); return spawnSync0.call(this, c, a, opt); };
 cp.execFile = function (cmd, args, ...more) { const [c, a] = swap(cmd, args); return execFile0.call(this, c, a, ...more); };
+
+/* require("…/server/match.js") → match_shim.js (tools/match/test.js처럼 서버 판을 프로세스 안에서 부르는 시험 — 대역이 C# 서버의 --test-hooks를 부른다) */
+const Module = require("module");
+const MATCH_JS = path.join(ROOT, "server", "match.js"), SHIM = path.join(__dirname, "match_shim.js");
+const resolve0 = Module._resolveFilename;
+Module._resolveFilename = function (request, parent, ...more) {
+  const f = resolve0.call(this, request, parent, ...more);
+  return f === MATCH_JS && !(parent && parent.filename === SHIM) ? SHIM : f;
+};
+process.env.ETHERION_CS_DLL = DLL;
 
 process.argv = [process.argv[0], path.resolve(test)].concat(rest);
 require(path.resolve(test));

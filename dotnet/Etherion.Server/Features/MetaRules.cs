@@ -41,6 +41,8 @@ namespace Etherion.Server.Features
         JObject Deck(JObject u, string g);
         // R.ctx.trialDeckOf(u) — 친구 초대 체험 덱(u.trial) 또는 null
         JObject TrialDeckOf(JObject u);
+        // Store.matchSrvEnd(u0, u1, { winner, turns, broken, kills, decks, id }) — 서버가 갖는 판이 끝났을 때(server.js 533–538 onEnd). 모험가가 없으면 null
+        void MatchSrvEnd(JObject u0, JObject u1, JObject r);
     }
 
     // ※ 임시 구현 — Core Meta(Store · Economy · Trade · Level · Quests)가 들어오면 이것을 지우고 그 구현으로 바꾼다.
@@ -50,6 +52,7 @@ namespace Etherion.Server.Features
     //   - InviteParse: quests.js 374–383 그대로 / InviteApply: 덱 검사(deckPlayable)를 "저장한 덱 · 깃발 보유"로 줄임
     //   - LevelOf: level.js LEVEL.of (meta.json LEVEL.table)
     //   - RefundAllRetiredUpgrades: 0(아무 일 안 함) · Held: sweep 없이 열린 거래만 셈 · AddGold: 지갑만(경험치 · 기록 없음)
+    //   - MatchSrvEnd: 아무 일 안 함(부른 수만 셈) — 서버 판(Task 17)의 끝 자리만
     //   - OwnsGroup · Deck · DeckPlayable(validateDeck): store.js 122–145 · 185–188 그대로 · TrialDeckOf: quests.js 385 그대로
     public sealed class TempMetaRules : IMetaRules
     {
@@ -419,6 +422,11 @@ namespace Etherion.Server.Features
             if (g == null || g.Type != JTokenType.String || !_d.T.GROUPS.ContainsKey((string)g)) return null;
             return Now < JsValue.Num(T["until"]) ? T : null;
         }
+
+        // ※ 임시: 판 끝 보상 · 전적 · 등급(store.js matchSrvEnd)은 Core Meta가 들어오면 그것으로. 지금은 몇 번 불렀는지만 센다(시험이 본다)
+        public int MatchSrvEnds;
+        public (JObject u0, JObject u1, JObject r) LastMatchSrvEnd;
+        public void MatchSrvEnd(JObject u0, JObject u1, JObject r) { MatchSrvEnds++; LastMatchSrvEnd = (u0, u1, r); }
 
         double[] _lvTable;
         public int LevelOf(double xp)

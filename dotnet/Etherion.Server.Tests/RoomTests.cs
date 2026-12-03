@@ -81,7 +81,7 @@ namespace Etherion.Server.Tests
         }
 
         [Fact]
-        public async Task Room_Limits_HiddenFlags_StartStub()
+        public async Task Room_Limits_HiddenFlags_StartServerMatch()
         {
             await using var r = await new Rig().Up();
             string A = await r.Reg("가람", "B1"), Bt = await r.Reg("미라", "A1");
@@ -112,12 +112,12 @@ namespace Etherion.Server.Tests
             var chat = (JArray)p["room"]["chat"];
             Assert.Equal(60, chat.Count);
             Assert.Equal("줄 63", (string)chat.Last["text"]);
-            // 서버 판으로 시작(연결 번호 없음) — 지금은 임시 NoMatchHost: 판을 열지 못한다
+            // 서버 판으로 시작(연결 번호 없음) — Task 17부터 진짜 서버 판(Matches)이 열린다
             await r.Room(A, B("ready", new { v = true })); await r.Room(Bt, B("ready", new { v = true }));
             var st = await r.Room(A, B("start"));
-            Assert.False((bool)st["ok"]);
-            Assert.Equal("판을 시작하지 못했습니다.", (string)st["msg"]);
-            Assert.Equal("wait", r.S.Rooms.Peek("가람").Status);   // (ping의 status는 Rig가 HTTP 상태로 덮으므로 날것으로 본다)
+            Assert.True((bool)st["ok"], (string)st["msg"]);
+            Assert.Equal("play", r.S.Rooms.Peek("가람").Status);   // (ping의 status는 Rig가 HTTP 상태로 덮으므로 날것으로 본다)
+            Assert.Equal(r.S.Rooms.Peek("가람").Match, await r.S.Serial.Run(() => r.S.Matches.Of("가람")));
             Assert.Equal("모르는 방 요청입니다.", (string)(await r.Room(A, B("constructor")))["msg"]);
         }
 
