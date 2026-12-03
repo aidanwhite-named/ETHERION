@@ -219,7 +219,7 @@ namespace Etherion.Server.Features
 
         public void Mount(HttpApi api)
         {
-            api.AddExact(Phase.NoApiLimit, "/api/relay", "POST", r => Handle(r.Sess.U, r.Body, r.Ctx.RequestAborted));
+            api.AddExact(Phase.NoApiLimit, "/api/relay", "POST", r => Handle(r.Sess.U, r.Body, r.Aborted));
         }
     }
 }

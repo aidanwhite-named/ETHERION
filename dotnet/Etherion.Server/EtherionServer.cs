@@ -42,6 +42,7 @@ namespace Etherion.Server
         public readonly MailSettings Mail;
         public readonly JsonDb Db;
         public readonly HttpApi Api;
+        public readonly WsApi Ws;
         public readonly Serial Serial;
         public readonly Limits Limits;
         public readonly Sessions Sessions;
@@ -113,6 +114,7 @@ namespace Etherion.Server
             Lobby = new Lobby(this);
             Accounts.RoomsForget = Rooms.Forget; Accounts.MatchesForget = Match.Forget; Accounts.LobbyForget = Lobby.Forget;
             Api = new HttpApi(this);
+            Ws = new WsApi(this);   // /ws (Task 22 — C#만)
             Accounts.Mount(Api);
             Relay.Mount(Api);
             Lobby.Mount(Api);
@@ -173,7 +175,8 @@ namespace Etherion.Server
                 else k.ListenAnyIP(Cfg.Port);
             });
             var app = b.Build();
-            app.Run(ctx => Api.Handle(ctx));
+            app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(25) });
+            app.Run(ctx => ctx.Request.Path == "/ws" && ctx.WebSockets.IsWebSocketRequest ? Ws.Handle(ctx) : Api.Handle(ctx));
             return app;
         }
 

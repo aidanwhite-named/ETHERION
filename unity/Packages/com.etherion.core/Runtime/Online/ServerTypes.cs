@@ -87,14 +87,14 @@ namespace Etherion.Core.Online
             if (x.Type == JTokenType.Integer)
             {
                 var v = ((JValue)x).Value;
-                if (v is long l) return l >= int.MinValue && l <= int.MaxValue ? (int?)(int)l : null;
+                if (v is long l) return l >= int.MinValue && l <= int.MaxValue ? (int?)JsMath.ToInt32(l) : null;
                 if (v is int i) return i;
                 return null;   // BigInteger
             }
             if (x.Type == JTokenType.Float)
             {
                 double d = (double)x;
-                return d == Math.Floor(d) && d >= int.MinValue && d <= int.MaxValue ? (int?)(int)d : null;
+                return d == Math.Floor(d) && d >= int.MinValue && d <= int.MaxValue ? (int?)JsMath.ToInt32(d) : null;
             }
             return null;
         }

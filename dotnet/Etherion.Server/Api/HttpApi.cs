@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Etherion.Core.Meta;
 using Etherion.Server.Core;
@@ -36,7 +37,13 @@ namespace Etherion.Server.Api
         public JToken Body;           // POST 몸(빈 몸이면 {}), POST가 아니면 {}
         public string Ip;             // ipOf(req)
         public Sessions.Sess Sess;    // 로그인 뒤 단계에서만
-        public string Header(string name) { var v = Ctx.Request.Headers[name]; return v.Count == 0 ? null : v.ToString(); }
+        public CancellationToken Aborted;   // 기기가 끊음(HTTP: RequestAborted · WebSocket: 구독을 끝냄 · 연결이 끊김)
+        public IDictionary<string, string> Headers;   // WebSocket의 req: 머리 대신(Authorization 등). null이면 HTTP 요청의 머리
+        public string Header(string name)
+        {
+            if (Headers != null) { string h; return Headers.TryGetValue(name, out h) ? h : null; }
+            var v = Ctx.Request.Headers[name]; return v.Count == 0 ? null : v.ToString();
+        }
     }
 
     // 경로 단계 (server.js 712–744의 차례)
@@ -122,20 +129,27 @@ namespace Etherion.Server.Api
                 if (req.Body == null) { await Send(ctx, 400, Fail(MsgBadBody)); return; }
             }
             req.Ip = Limits.IpOf(ctx.Connection.RemoteIpAddress == null ? "" : ctx.Connection.RemoteIpAddress.ToString(), req.Header("X-Forwarded-For"));
-            ApiResult res;
+            req.Aborted = ctx.RequestAborted;
+            var res = await Run(req);
+            if (res.Closed) return;
+            try { await Send(ctx, res.Status, res.Body); }
+            catch (Exception e) { _s.Log.Error(e); throw; }
+        }
+
+        // 요청 하나를 끝까지(큐 안의 처리 → 큐 밖의 기다림). HTTP와 WebSocket(req · sub)이 함께 쓴다
+        public async Task<ApiResult> Run(ApiRequest req)
+        {
             try
             {
-                res = await _s.Serial.Run(() => Dispatch(req));
+                var res = await _s.Serial.Run(() => Dispatch(req));
                 while (res.Later != null) res = await res.Later();
+                return res;
             }
             catch (Exception e)
             {
                 _s.Log.Error(e);   // 자세한 내용은 서버 기록에만
-                res = ApiResult.Msg(500, MsgServerError);
+                return ApiResult.Msg(500, MsgServerError);
             }
-            if (res.Closed) return;
-            try { await Send(ctx, res.Status, res.Body); }
-            catch (Exception e) { _s.Log.Error(e); throw; }
         }
 
         // 큐 안: 경로 찾기 · 세션 · 한도 · 처리

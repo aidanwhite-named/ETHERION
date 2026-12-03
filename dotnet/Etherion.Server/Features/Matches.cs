@@ -522,7 +522,7 @@ namespace Etherion.Server.Features
 
         public void Mount(HttpApi api)
         {
-            api.AddExact(Phase.NoApiLimit, "/api/match", "POST", r => Handle(r.Sess.U, r.Body, r.Ctx.RequestAborted));
+            api.AddExact(Phase.NoApiLimit, "/api/match", "POST", r => Handle(r.Sess.U, r.Body, r.Aborted));
         }
 
         // ---------- 시험 고리 (--test-hooks에서만 — tools/csharp_server/match_shim.js) ----------
@@ -587,7 +587,7 @@ namespace Etherion.Server.Features
 
         public void MountTestHooks(HttpApi api)
         {
-            api.AddExact(Phase.Open, "/api/test/match", "POST", r => TestHook(r.Body, r.Ctx.RequestAborted));
+            api.AddExact(Phase.Open, "/api/test/match", "POST", r => TestHook(r.Body, r.Aborted));
         }
     }
 }

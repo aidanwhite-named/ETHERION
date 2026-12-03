@@ -524,7 +524,7 @@ namespace Etherion.Server.Features
 
         public void Mount(HttpApi api)
         {
-            api.AddExact(Phase.Session, "/api/room", "POST", r => Handle(r.Sess.U, r.Body, r.Ctx.RequestAborted));
+            api.AddExact(Phase.Session, "/api/room", "POST", r => Handle(r.Sess.U, r.Body, r.Aborted));
         }
     }
 }
