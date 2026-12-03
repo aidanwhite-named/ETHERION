@@ -7,8 +7,10 @@ using Etherion.Core.State;
 
 namespace Etherion.Core.Flow
 {
-    // game.js 280–379 (기준 커밋 b7deed93): 계략 마법(핸드를 겨냥하는 마법) — lvOf · handUnits · modCard · backSlot · HAND_OPS의 run · castHand.
+    // game.js 280–380 (기준 커밋 b7deed93): 계략 마법(핸드를 겨냥하는 마법) — lvOf · handUnits · modCard · backSlot · HAND_OPS의 run · ai ·
+    // castHand · handSpellValue.
     //   준비 단계에서 내는 즉시 발동하고 소각장으로 간다(actPlace가 부른다). run이 돌려주는 글(기록 · 알림)은 만들지 않는다.
+    //   ai(컴퓨터가 보는 값 — 레벨 단위, 0 이하면 쓰지 않음)와 handSpellValue는 컴퓨터(AiNormal · AiHard)가 쓴다.
     //   handName(285)은 글만 만들어 옮기지 않는다.
     public static partial class MatchFlow
     {
@@ -131,6 +133,52 @@ namespace Etherion.Core.Flow
             return false;
         }
 
+        // 297–365 HAND_OPS[op.op].ai(p, o, op): 컴퓨터가 보는 값. HAND_OPS에 없는 op는 0(handSpellValue 380)
+        static double HandOpAi(Match m, Player p, Player o, OpDef op)
+        {
+            switch (op.op)
+            {
+                case "swapLowHigh":   // 307 (상대 핸드 가장 높은 레벨 − 내 핸드 가장 낮은 레벨) × 0.8 − 0.8
+                    {
+                        if (p.hand.Count == 0 || o.hand.Count == 0) return 0;
+                        int hi = LvOf(m, o.hand[0]); foreach (var it in o.hand) hi = Math.Max(hi, LvOf(m, it));
+                        int lo = LvOf(m, p.hand[0]); foreach (var it in p.hand) lo = Math.Min(lo, LvOf(m, it));
+                        return (hi - lo) * 0.8 - 0.8;
+                    }
+                case "swapLeft":   // 312
+                    if (p.hand.Count == 0 || o.hand.Count == 0) return 0;
+                    return (LvOf(m, o.hand[0]) - LvOf(m, p.hand[0])) * 0.4;
+                case "draw":   // 315 덱이 3장 넘게 남았을 때만
+                    return p.deck.Count > 3 ? 1.5 * (op.n != 0 ? op.n : 1) : -5;
+                case "leftToBottom":   // 317 맨 왼쪽 카드가 지금 에테르 + 2보다 비쌀 때
+                    return p.hand.Count > 0 && LvOf(m, p.hand[0]) > Ether(m, p) + 2 ? 0.4 : 0;
+                case "mirrorTwin":   // 331 짝이 있으면 그 레벨 + 0.3, 없으면 1장 뽑기의 값
+                    {
+                        var it = MirrorPair(m, o);
+                        return it != null ? LvOf(m, it) + 0.3 : (p.deck.Count > 3 ? 1.4 : -5);
+                    }
+                case "handMod":   // 347 모두면 장수 × 0.6, 하나면 그 유닛이 소각되는가
+                    {
+                        var L = HandUnits(m, o); if (L.Count == 0) return 0;
+                        if (op.which == "all") return L.Count * 0.6;
+                        var it = L[0];
+                        return Engine.PrintedStats(m.D, it).h + op.h <= 0 ? LvOf(m, it) * 0.6 + 0.5 : 1.2;
+                    }
+                case "handCurse":   // 358 걸릴 장수 × (공포 n × 0.35 · 역병 0.9 + (n − 1) × 0.4)
+                    {
+                        int k = Math.Min(HandUnits(m, o).Count, op.which == "all" ? 99 : (op.k != 0 ? op.k : 1));
+                        return k * (op.kind == "fear" ? op.n * 0.35 : 0.9 + (op.n - 1) * 0.4);
+                    }
+                case "handBurn":   // 363 2 + 상대 핸드 평균 레벨 × 0.15, 상대 핸드가 비면 −5
+                    {
+                        if (o.hand.Count == 0) return -5;
+                        double sum = 0; foreach (var it in o.hand) sum += LvOf(m, it);
+                        return 2 + sum / o.hand.Count * 0.15;
+                    }
+            }
+            return 0;
+        }
+
         // 320 mirrorTwin.pair(o): 이름이 둘 이상인 상대 핸드 카드 가운데 레벨이 가장 높은 것(같으면 앞의 것)
         static CardInst MirrorPair(Match m, Player o)
         {
@@ -154,6 +202,16 @@ namespace Etherion.Core.Flow
             p.burn.Add(it.id);
             if (m.leave != null) m.leave[it.uid] = "burn" + p.idx;
             return true;
+        }
+
+        // 380 handSpellValue(p, c): 계략 마법 하나의 값 = op마다 ai 값의 합 − 0.3 × 대가로 낼 생명
+        public static double HandSpellValue(Match m, Player p, CardDef c)
+        {
+            var o = Opp(m, p);
+            if (c.ops == null) throw new InvalidOperationException("game.js:380 handSpellValue: card " + c.id + " has no ops (JS TypeError)");
+            double s = 0;
+            foreach (var op in c.ops) s += HandOpAi(m, p, o, op);
+            return s - 0.3 * (c.cost != null ? c.cost.life : 0);
         }
     }
 }

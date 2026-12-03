@@ -156,15 +156,49 @@ namespace Etherion.Core.Tests.ParityKit
         }
     }
 
+    // 컴퓨터 쪽 수를 지켜보는 감싸개: 멀리건을 두었으면 mull 사건을 Checker에 넘긴다.
+    //   기록기는 actMulligan을 감싸 컴퓨터의 멀리건도 남긴다(tools/oracle/record.js 85 — u는 넘긴 uid, 핸드 차례).
+    //   C#의 컴퓨터는 판만 받고(R29) 이것은 둔 뒤의 핸드만 본다: 핸드에서 빠진 uid(핸드 차례)가 u다 — 새로 뽑은 카드는 새 uid라 겹치지 않는다.
+    public sealed class AiTap : IMoveSource
+    {
+        readonly IMoveSource ai;
+        readonly Checker chk;
+
+        public AiTap(IMoveSource ai, Checker chk) { this.ai = ai; this.chk = chk; }
+
+        public void Mulligan(Match m, Player p)
+        {
+            var before = p.hand.Select(it => it.uid).ToList();
+            ai.Mulligan(m, p);
+            var left = new HashSet<int>(p.hand.Select(it => it.uid));
+            var u = before.Where(x => !left.Contains(x)).ToList();
+            if (u.Count > 0) chk.Emit("mull", ("state", Canon.Write(m)), ("u", Canon.WriteValue(u)), ("who", Checker.N(p.idx)));
+        }
+
+        public void Prep(Match m, Player p) { ai.Prep(m, p); }
+
+        public bool Reflip(Match m, Player p, CoinAsk ask) { return ai.Reflip(m, p, ask); }
+    }
+
     // 정답 판을 C#으로 둔다(판 시험 · 컴퓨터 시험이 같이 쓴다)
     public static class GoldenPlay
     {
         // 정답 판 하나를 C#으로 둔다 — 사건마다 그 자리에서 견주고, 처음 갈라진 곳에서 DivergedException
-        public static Match Play(GameData D, GoldenMatch g)
+        public static Match Play(GameData D, GoldenMatch g) { return Play(D, g, null); }
+
+        // ai: 컴퓨터 쪽(isAI)의 수를 두는 것(그 쪽 설정 → IMoveSource). 사람 쪽은 정답의 수(GoldenMoves).
+        //   컴퓨터 쪽은 AiTap으로 감싸 멀리건을 사건으로 넘긴다. 준비를 마친 판은 Headless가 알리는 "ai" 때 견준다.
+        public static Match Play(GameData D, GoldenMatch g, Func<SideCfg, IMoveSource> ai)
         {
             var chk = new Checker(g);
             var moves = new GoldenMoves(g.Moves(), chk);
-            var m = Headless.Play(D, g.Cfg(), moves, moves, (mm, ev) =>
+            Func<SideCfg, IMoveSource> src = s =>
+            {
+                if (s.isAI != true) return moves;
+                if (ai == null) throw new InvalidOperationException("golden match " + g.id + " has a computer side but no ai source was given");
+                return new AiTap(ai(s), chk);
+            };
+            var m = Headless.Play(D, g.Cfg(), src(g.p0), src(g.p1), (mm, ev) =>
             {
                 switch (ev.t)
                 {
