@@ -103,7 +103,8 @@ namespace Etherion.Core.Online
         }
 
         // 50–56 runCombat 감싸개: 기록에 이 전투를 마친 표시(cdone)가 없으면 멈춘다(전투를 기다림). 있으면 거기까지 지우고 본디 runCombat —
-        //   이 전투의 코인 다시 던지기는 cfg.replayAll에서 replayCoins가 읽는다(MatchFlow.RunCombat의 기록 다시 두기 길)
+        //   이 전투의 코인 다시 던지기는 cfg.replayAll에서 replayCoins가 읽는다(MatchFlow.RunCombat의 기록 다시 두기 길).
+        //   54 splice(0, k + 1)는 코인만이 아니라 cdone 앞의 모든 수(준비를 마친 뒤 보낸 act 등)를 보지 않고 버린다(QUIRKS)
         void RunCombat()
         {
             int k = L.FindIndex(x => x.e.t == "cdone");
@@ -169,12 +170,13 @@ namespace Etherion.Core.Online
             var over = new OrderedMap<string, bool>();
             var start = new Player[g.players.Length];
             for (int k = 0; k < start.Length; k++) start[k] = MatchFlow.CloneForCombat(g.players[k]);
+            var crules = Engine.SetCombatRules(g.rules);   // JS 전역 CRULES — startMatch(853)가 한 번 정하고 run마다 같다
             Func<(List<Step> rec, CombatCtx X)> run = () =>
             {
                 var rec0 = new List<Step>();
                 var P = new Player[start.Length];
                 for (int k = 0; k < P.Length; k++) P[k] = MatchFlow.CloneForCombat(start[k]);
-                var X0 = Engine.Ctx(g.D, P, g.attacker, g.turn, rec0, new CtxOpts { seed = seed, over = over, rules = g.rules, crules = Engine.SetCombatRules(g.rules), gameRand = g.GRand });
+                var X0 = Engine.Ctx(g.D, P, g.attacker, g.turn, rec0, new CtxOpts { seed = seed, over = over, rules = g.rules, crules = crules, gameRand = g.GRand });
                 Engine.RunCombatCore(X0);
                 Engine.ResetRng(X0);   // resetRng(): C#의 RNG는 이 X0에만 있다
                 return (rec0, X0);
@@ -218,7 +220,7 @@ namespace Etherion.Core.Online
         static SideCfg Side(SideCfg d) { return new SideCfg { name = d.name ?? "undefined", group = d.group, cards = d.cards, isAI = false }; }
 
         // 116 seed: HMAC-SHA256(key, "reflip")의 앞 4바이트(큰 쪽 먼저 — readUInt32BE(0)). 코인 다시 던지기 값(reflipRand)의 판 시드
-        static long ReflipSeed(byte[] key)
+        internal static long ReflipSeed(byte[] key)
         {
             using (var h = new HMACSHA256(key))
             {
@@ -263,10 +265,11 @@ namespace Etherion.Core.Online
                 {
                     mode = "ai", speed = 0, headless = true,                  // harness playHeadless의 기본
                     seed = ReflipSeed(key), verify = true,
-                    replay = lines.ConvertAll(x => x.e.ToVlog()), replayAll = lines.ConvertAll(x => x.e.ToVlog()),
+                    replay = new List<VlogEntry>(),                             // G.cfg.replay는 s.L이 맡는다(MatchFlow는 cfg.replay가 있다는 것과 replayAll만 본다)
+                    replayAll = lines.ConvertAll(x => x.e.ToVlog()),
                     p0 = Side(p0), p1 = Side(p1),
                 };
-                s.L = new List<Line>(lines);                                // G.cfg.replay(MatchFlow는 cfg.replay가 있다는 것과 replayAll만 본다)
+                s.L = new List<Line>(lines);                                // G.cfg.replay — 아직 두지 않은 수(줄 번호와 함께)
                 s.m = MatchFlow.Start(D, cfg, new HmacStream(key).Next);    // rand: stream(key)
                 s.Loop();
                 paused = Thrown.Pause("over", null);

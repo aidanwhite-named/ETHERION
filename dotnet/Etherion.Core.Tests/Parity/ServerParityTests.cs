@@ -132,10 +132,10 @@ namespace Etherion.Core.Tests.Parity
             var flow = new Dictionary<int, CombatResult>();
             var cfg = new MatchCfg
             {
-                mode = "ai", speed = 0, headless = true, verify = true, seed = ReflipSeed(key),
+                mode = "ai", speed = 0, headless = true, verify = true, seed = ServerMatch.ReflipSeed(key),
                 p0 = new SideCfg { name = g.p0.name, group = g.p0.group, cards = g.p0.cards, isAI = false },
                 p1 = new SideCfg { name = g.p1.name, group = g.p1.group, cards = g.p1.cards, isAI = false },
-                replay = g.log.Select(Vlog).ToList(), replayAll = g.log.Select(Vlog).ToList(),
+                replay = g.log.Select(e => e.ToVlog()).ToList(), replayAll = g.log.Select(e => e.ToVlog()).ToList(),
             };
             var hs = new HmacStream(key);
             var m = Headless.Play(D, cfg, null, null, (mm, ev) => { if (ev.t == "combat") flow[ev.turn] = ev.combat; }, hs.Next);
@@ -167,20 +167,6 @@ namespace Etherion.Core.Tests.Parity
             }
             _out.WriteLine(g.id + ": " + checkedN + " combats · " + coinsN + " coin reflips");
             Assert.True(coinsN >= 2);
-        }
-
-        static long ReflipSeed(byte[] key)
-        {
-            using (var h = new System.Security.Cryptography.HMACSHA256(key))
-            {
-                var d = h.ComputeHash(System.Text.Encoding.ASCII.GetBytes("reflip"));
-                return ((long)d[0] << 24) | ((long)d[1] << 16) | ((long)d[2] << 8) | d[3];
-            }
-        }
-
-        static VlogEntry Vlog(ServerMove e)
-        {
-            return new VlogEntry { t = e.t, fn = e.fn, a = e.a, u = e.u, turn = e.turn, n = e.n, p = e.p, uid = e.uid, idx = e.idx };
         }
 
         // ---------- 멈추는 자리(run 125–126 · 135) ----------
@@ -295,7 +281,32 @@ namespace Etherion.Core.Tests.Parity
             Assert.Null(s.Bad); Assert.Equal("over", s.Wait);
         }
 
-        // 84–94 · 129–130 코인 다시 던지기: 이 전투에 없는 맞붙음 · 그 유닛 · 주인이 아님 · 다른 턴 · 손해가 아닌 면 · 같은 맞붙음 두 번 → bad = 그 줄 번호(try와 상관없이)
+        // 52–54 runCombat 감싸개: cdone이 오면 L.splice(0, k + 1)이 그 앞의 수를 코인만이 아니라 모두 버린다(QUIRKS) —
+        //   두 사람이 준비를 마친 뒤(전투를 기다리는 자리) 보낸 act는 bad 없이 사라지고, 판은 그 act가 없던 것과 같다(try가 cdone이어도)
+        [Fact]
+        public void Replay_MoveBeforeCdone_DroppedSilently()
+        {
+            var g = Smoke("online-0000");
+            var L = g.log;
+            Assert.Equal(new[] { "mull", "mull", "act", "ready", "act", "ready", "cdone" }, L.Take(7).Select(e => e.t));
+            var at = Replay(g, L.Take(6));
+            Assert.Equal("combat", at.Wait);
+            int uid = ((CardInst)at.ViewFor(0).players[0].hand[0]).uid;
+            Assert.Equal(6, Replay(g, L.Take(6).Concat(new[] { Act(0, "actCrystal", uid) }), 6).Bad);  // 그 act를 try로 넣으면 bad(132 — 차례가 아닌 수)
+            var log = L.Take(6).Concat(new[] { Act(0, "actCrystal", uid), L[6] }).ToList();                 // …ready, act, cdone
+            var want = Replay(g, L.Take(7));                                                                // …ready, cdone
+            foreach (var @try in new int?[] { null, 7 })
+            {
+                var s = Replay(g, log, @try);
+                Assert.Null(s.Bad); Assert.Null(s.Error);
+                Assert.Equal(want.Wait, s.Wait); Assert.Equal(want.P, s.P);
+                Assert.Equal(Canon.Write(want.ViewFor(0)), Canon.Write(s.ViewFor(0)));
+                Assert.Equal(Canon.Write(want.ViewFor(1)), Canon.Write(s.ViewFor(1)));
+            }
+            Assert.Contains(uid, want.ViewFor(0).players[0].hand.Select(h => ((CardInst)h).uid));       // 결정화되지 않았다
+        }
+
+        // 84–94 · 129–130 코인 다시 던지기: 이 전투에 없는 맞붙음 · 그 유닛 · 주인이 아님 · 다른 턴 · 없는 동전 · 같은 맞붙음 두 번 → bad = 그 줄 번호(try와 상관없이)
         [Fact]
         public void Replay_BadCoin_IsBad()
         {
@@ -306,7 +317,7 @@ namespace Etherion.Core.Tests.Parity
             Func<ServerMove, ServerMatch> with = e => Replay(g, head.Concat(new[] { e }));
             var s = with(good);
             Assert.Null(s.Bad); Assert.Equal("combat", s.Wait); Assert.True(s.Combat.coins.Single().ok);
-            Func<Action<ServerMove>, ServerMove> edit = f => { var e = new ServerMove { t = "coin", p = good.p, turn = good.turn, n = good.n, uid = good.uid, idx = good.idx }; f(e); return e; };
+            Func<Action<ServerMove>, ServerMove> edit = f => { var e = Coin(good.p.Value, good.turn.Value, good.n.Value, good.uid.Value, good.idx.Value); f(e); return e; };
             Assert.Equal(ci, with(edit(e => e.n = 99)).Bad);                     // 없는 맞붙음
             Assert.Equal(ci, with(edit(e => e.uid = 9999)).Bad);                 // 그 맞붙음의 유닛이 아님
             Assert.Equal(ci, with(edit(e => e.p = 1 - good.p.Value)).Bad);       // 주인이 아님
@@ -316,6 +327,106 @@ namespace Etherion.Core.Tests.Parity
             var twice = Replay(g, head.Concat(new[] { good, good }));             // 같은 맞붙음 · 같은 유닛 두 번(86 done)
             Assert.Equal(ci + 1, twice.Bad); Assert.Null(twice.Wait); Assert.NotNull(twice.Combat);
             Assert.Equal(ci + 1, Replay(g, head.Concat(new[] { good, good }), ci + 1).Bad);
+        }
+
+        static ServerMove Coin(int p, int turn, int n, int uid, int idx) { return new ServerMove { t = "coin", p = p, turn = turn, n = n, uid = uid, idx = idx }; }
+
+        // 전투를 기다리는 자리(smoke online 판의 cdone 앞) 하나에서 다시 던질 수 있을지 볼 동전 하나 — mCombat(77–97)의 첫 run()과 같은 전투에서 센다
+        sealed class Chance
+        {
+            public GoldenOnline g;
+            public List<ServerMove> head;   // cdone 바로 앞까지의 log(전투를 기다리는 자리)
+            public int turn, n, uid, p, idx, ether;
+            public string who;
+            public double prob;
+            public bool bad, keptD;
+            public ServerMove Move { get { return Coin(p, turn, n, uid, idx); } }
+            public override string ToString() { return g.id + " @" + head.Count + " n" + n + " " + who + " uid" + uid + " p" + p + " g" + idx + " prob " + prob + " bad " + bad + " keptD " + keptD + " ether " + ether; }
+        }
+
+        // smoke online 판마다 전투를 기다리는 자리(cdone 앞, 그 전투에 받은 코인 줄은 뺀다)에서: 시작 그림 · 시드로 전투를 다시 돌려(85 rec.find — 맞붙음마다 처음 fx.coin)
+        //   공격 · 방어 유닛의 동전 묶음(coinGroups)마다 확률 · 손해인 면(mCoinBad) · 고정된 방어(keptD) · 주인의 에테르(views의 ether)
+        static List<Chance> Chances()
+        {
+            var D = TestData.Load();
+            var all = new List<Chance>();
+            foreach (var (_, text) in GoldenReader.Lines(Path.Combine(SmokeDir, "online.jsonl.gz")))
+            {
+                var g = GoldenOnline.Read(text);
+                for (int k = 0; k < g.log.Count; k++)
+                {
+                    if (g.log[k].t != "cdone") continue;
+                    int from = g.log.FindLastIndex(k, e => e.t == "ready") + 1;
+                    var head = g.log.Take(from).ToList();   // 이 전투의 코인 줄(앞선 준비 완료 뒤 · cdone 앞)은 뺀다
+                    var sm = Replay(g, head);
+                    Assert.Equal("combat", sm.Wait);
+                    var c = sm.Combat;
+                    var rec = new List<Step>();
+                    var X = Engine.Ctx(D, c.start.Select(MatchFlow.CloneForCombat).ToArray(), c.attacker, c.turn, rec,
+                        new CtxOpts { seed = c.seed, over = new OrderedMap<string, bool>(), rules = c.rules, crules = Engine.SetCombatRules(c.rules) });
+                    Engine.RunCombatCore(X);
+                    var seen = new HashSet<int>();
+                    foreach (var st in rec)
+                    {
+                        var fc = st.fx.coin;
+                        if (fc == null || !seen.Add(fc.n)) continue;   // 85 rec.find — 그 맞붙음의 처음 fx.coin
+                        foreach (var who in new[] { "a", "d" })
+                        {
+                            int owner = who == "a" ? fc.pa : fc.pd;
+                            foreach (var gr in Engine.CoinGroups(X, who == "a" ? fc.coinsA : fc.coinsD))
+                                all.Add(new Chance
+                                {
+                                    g = g, head = head, turn = c.turn, n = fc.n, uid = who == "a" ? fc.a : fc.d, p = owner, idx = gr.g, who = who,
+                                    prob = gr.p, bad = MatchFlow.CoinBad(gr, who), keptD = who == "d" && fc.keptD, ether = sm.ViewFor(owner).players[owner].ether,
+                                });
+                        }
+                    }
+                }
+            }
+            return all;
+        }
+
+        // 86–88 코인 판정의 나머지 갈래(server/matchwork.js):
+        //   86 `e.n >= maxN` — 받은 코인보다 앞 맞붙음(n이 작음)은 받지 않는다(맞붙음 차례가 앞으로만) · 86 `!(who === "d" && c.keptD)` — 정해진 방어 코인은 다시 던질 수 없다
+        //   88 `ether(P) >= 1` — 에테르가 없으면 · 88 `mCoinBad(gr, who)` — 손해가 아닌 면(+ 동전 앞면 · − 동전 뒷면)은 다시 던질 수 없다
+        //   (88 `gr.p > 0 && gr.p < 1`은 smoke 전투에 늘 같은 면인 동전이 없어 닿지 않는다).
+        //   받지 않은 코인 = { ok: false } → 129–130 bad = 그 줄 번호. smoke online 판의 전투를 다시 돌려 그런 동전을 찾는다(정답 log의 코인은 모두 받은 것)
+        [Fact]
+        public void Replay_CoinGuards_IsBad()
+        {
+            var all = Chances();
+            Func<Chance, bool> open = x => x.prob > 0 && x.prob < 1 && !x.keptD;
+            Func<Chance, IEnumerable<ServerMove>, ServerMatch> at = (x, coins) => Replay(x.g, x.head.Concat(coins));
+            _out.WriteLine(all.Count + " coin groups at " + all.Select(x => x.g.id + "@" + x.head.Count).Distinct().Count() + " combat pauses");
+
+            // 손해가 아닌 면(88 mCoinBad false) — 다른 조건은 모두 받는 것
+            var fine = all.First(x => open(x) && !x.bad && x.ether >= 1);
+            Assert.Equal(fine.head.Count, at(fine, new[] { fine.Move }).Bad);
+            var bad1 = all.First(x => open(x) && x.bad && x.ether >= 1);   // 대조: 손해인 면이면 받는다
+            var ok = at(bad1, new[] { bad1.Move });
+            Assert.Null(ok.Bad); Assert.True(ok.Combat.coins.Single().ok);
+            _out.WriteLine("not bad: " + fine + " · bad: " + bad1);
+
+            // 에테르 0(88 ether(P) >= 1) — 손해인 면 · 확률 0~1 · 고정 아님
+            var poor = all.First(x => open(x) && x.bad && x.ether == 0);
+            Assert.Equal(poor.head.Count, at(poor, new[] { poor.Move }).Bad);
+            _out.WriteLine("ether 0: " + poor);
+
+            // 앞 맞붙음을 뒤에(86 e.n >= maxN): 같은 전투에서 받을 수 있는 두 동전(주인이 다르거나 에테르 2 이상) — n 차례면 둘 다 받고, 거꾸로면 둘째가 bad
+            var pair = all.Where(x => open(x) && x.bad && x.ether >= 1)
+                .SelectMany(x => all.Where(y => y.g == x.g && y.head.Count == x.head.Count && open(y) && y.bad && y.n > x.n && (y.p != x.p || x.ether >= 2)).Select(y => (lo: x, hi: y)))
+                .First();
+            var fwd = at(pair.lo, new[] { pair.lo.Move, pair.hi.Move });
+            Assert.Null(fwd.Bad); Assert.True(fwd.Combat.coins.All(c => c.ok));
+            Assert.Equal(pair.lo.head.Count + 1, at(pair.lo, new[] { pair.hi.Move, pair.lo.Move }).Bad);
+            _out.WriteLine("n order: " + pair.lo + " → " + pair.hi);
+
+            // 정해진 방어 코인(86 who === "d" && c.keptD) — 손해인 면 · 확률 0~1 · 에테르 1 이상
+            var kept = all.First(x => x.keptD && x.prob > 0 && x.prob < 1 && x.bad && x.ether >= 1);
+            Assert.Equal(kept.head.Count, at(kept, new[] { kept.Move }).Bad);
+            _out.WriteLine("keptD: " + kept);
+            // 88 gr.p ∉ (0, 1)(늘 같은 면)은 smoke online 전투의 동전 묶음에 없다(모두 0 < p < 1) — 시험하지 못한다
+            Assert.DoesNotContain(all, x => !(x.prob > 0 && x.prob < 1));
         }
 
         // 122–123 규칙 안에서 던진 수(JS TypeError): try가 있으면 bad = try(+ why), 없으면 error.

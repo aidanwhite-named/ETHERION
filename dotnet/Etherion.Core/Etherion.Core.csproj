@@ -13,4 +13,8 @@
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- 시험이 내부 함수(ServerMatch.ReflipSeed · ServerMove.ToVlog …)를 베끼지 않고 그대로 부른다 — Unity asmdef에는 없다(dotnet 빌드만) -->
+    <InternalsVisibleTo Include="Etherion.Core.Tests" />
+  </ItemGroup>
 </Project>
