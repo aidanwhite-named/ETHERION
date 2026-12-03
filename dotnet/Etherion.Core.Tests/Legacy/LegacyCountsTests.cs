@@ -39,6 +39,13 @@ namespace Etherion.Core.Tests.Legacy
         }
 
         [Fact]
+        public void Legacy_EveryInScopeFileHasClass()
+        {
+            var missing = ((JObject)Counts["counts"]).Properties().Select(p => p.Name).Where(d => !File.Exists(ClassFile(d))).ToList();
+            Assert.True(missing.Count == 0, "C# 시험 클래스가 없는 파일: " + string.Join(" ", missing));
+        }
+
+        [Fact]
         public void Legacy_DeferredFilesHaveNoClass()
         {
             foreach (var p in ((JObject)Counts["deferred"]).Properties())
