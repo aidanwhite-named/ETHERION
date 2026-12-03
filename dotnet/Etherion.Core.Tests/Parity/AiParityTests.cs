@@ -71,6 +71,38 @@ namespace Etherion.Core.Tests.Parity
             Assert.Null(AiNormal.BestHost(m, p, c));                             // 레벨 2 이하가 없으면 null(… || null)
         }
 
+        // aiPrep의 유닛 유지비 거름 — game.js 803 `if (c.up && upkeepOf(p) + c.up > etherTotal(p) - p.reload - 1) continue;`.
+        //   정답 판(큰 묶음 앞 1000판 계측)이 닿지 않아 손으로 짠 판으로. 에테르 총량 5(결정 5 · essence 0 · bonusNow 0),
+        //   전장에 지난 턴(2) 나온 A1-21(유지비 1 → upkeepOf 1), 핸드에 A1-21(레벨 4 · 유지비 1).
+        //   거름: 1 + 1 > 5 − reload − 1 ⇔ reload ≥ 3. reloadNow는 0이라 이번 턴 에테르(4)와 canPlay는 reload와 상관없다 — 거름만 p.reload를 본다.
+        //   핸드가 1장이라 결정화(aiCrystalPlan — 핸드 2장 이하)는 없고, 남은 수가 그 유닛 하나라 점수(약 4.7 ± 0.9)가 문턱 0.8을 늘 넘는다.
+        [Theory]
+        [InlineData(2, true)]
+        [InlineData(3, false)]
+        public void AiPrep_UnitUpkeepFilter_UsesReload(int reload, bool placed)
+        {
+            var D = TestData.Load();
+            var side = new SideCfg { name = "P", group = "A1", cards = new OrderedMap<string, int> { ["A1-21"] = 30 }, isAI = true, ai = JsNullable<string>.Of("normal") };
+            var m = MatchFlow.Start(D, new MatchCfg { mode = "ai", seed = 7, verify = true, p0 = side, p1 = side.Clone() });
+            m.turn = 3; m.attacker = 0; m.phase = "atkPrep";
+            var p = m.players[0];
+            var old = MatchFlow.MkInst(m, "A1-21");
+            old.item = JsNullable<ItemInst>.Null; old.summoned = 2; Engine.ResetTurn(D, old, true, new MatchRules());
+            p.field = new List<CardInst> { old, null, null, null, null };
+            var card = MatchFlow.MkInst(m, "A1-21");
+            p.hand = new List<CardInst> { card };
+            p.crystals = new List<string> { "A1-21", "A1-21", "A1-21", "A1-21", "A1-21" };
+            p.crysBank = 0; p.reloadNow = 0; p.bonusNow = 0; p.upkeepNow = 1; p.spent = 0; p.reload = reload;
+            Assert.Equal(1, MatchFlow.UpkeepOf(m, p));
+            Assert.Equal(4, MatchFlow.Ether(m, p));
+            Assert.Null(MatchFlow.CanPlay(m, p, D.CARDS["A1-21"]));   // 거름 말고는 낼 수 있다
+
+            AiNormal.AiPrep(m, p);
+
+            if (placed) { Assert.Empty(p.hand); Assert.Contains(card, p.field); }
+            else { Assert.Single(p.hand); Assert.DoesNotContain(card, p.field); }
+        }
+
         // AiNormal.Reflip = MatchFlow.AiWantsReflip(game.js coinClash 1977–2019) — 헤드리스는 컴퓨터에게 묻지 않아(R13) 정답 판이 덮지 못한다
         [Fact]
         public void Reflip_IsAiWantsReflip()
