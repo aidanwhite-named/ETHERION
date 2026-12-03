@@ -117,7 +117,7 @@ namespace Etherion.Core.Combat
                     if (!u.t.alive) continue;
                     if (i != 0) Step(X, new Fx { tgt = u.uid }, PIECE_MS);
                     Lg(X, b.bonus ? "[기폭] " + C(X.D, u).name + " 체력 −" + b.n + " 더" : "[화상 " + b.n + "] " + C(X.D, u).name + "의 화상이 터졌다 — 체력 −" + b.n, "bad");
-                    Hurt(X, u, b.n, "화상");
+                    Hurt(X, u, b.n, "화상", src: HitSrc.NoDef);
                     if (!u.t.alive && b.by.HasValue && o != null && o.field.Exists(x => x != null && x.uid == b.by.Value)) u.t.killer = b.by.Value;
                 }
             }
@@ -219,8 +219,8 @@ namespace Etherion.Core.Combat
             var L = UEyeFilter(X, o, Head(QueueOf(D, o), n)); var mine = LiveUnits(D, p);
             int sn = op.n != 0 ? op.n : 2; var names = string.Join(" · ", L.Select(x => C(D, x).name));
             Lg(X, "[화약고 폭파] 화약통 " + n + "개가 한꺼번에 터졌다 → " + (names.Length > 0 ? names : "맞은 상대 없음") + " 체력 −" + n * n + " · [화상 " + sn + "], 아군 전체 체력 −" + n, "bad");
-            foreach (var tg in L) { if (!tg.t.alive) continue; Step(X, new Fx { tgt = tg.uid }, 220); Hurt(X, tg, n * n, "화약"); GbScorch(X, tg, sn, null); }
-            foreach (var u in mine) if (u.t.alive) Hurt(X, u, n, "화약");
+            foreach (var tg in L) { if (!tg.t.alive) continue; Step(X, new Fx { tgt = tg.uid }, 220); Hurt(X, tg, n * n, "화약", src: HitSrc.NoDef); GbScorch(X, tg, sn, null); }
+            foreach (var u in mine) if (u.t.alive) Hurt(X, u, n, "화약", src: HitSrc.NoDef);
             Step(X, new Fx(), 360);
         }
 

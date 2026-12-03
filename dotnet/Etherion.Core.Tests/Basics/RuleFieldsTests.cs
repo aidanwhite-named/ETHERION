@@ -77,5 +77,35 @@ namespace Etherion.Core.Tests.Basics
             e = Assert.Throws<DataException>(() => LoadEdited("cards/B1.json", o => o["B1-03"]["gift"]["slotKeys"] = new JArray("ignite", "thorns")));
             Assert.Contains("not set", e.Message);
         }
+
+        [Fact]
+        public void Load_RejectsAnAbilityMissingFromSlotKeys()
+        {
+            // 능력을 더하고 slotKeys를 그대로 두면(가장 흔한 손 편집 실수) 카드와 열쇠를 대며 멈춘다
+            var e = Assert.Throws<DataException>(() => LoadEdited("cards/B1.json", o => o["B1-03"]["gift"]["thorns"] = 1));
+            Assert.Contains("B1-03.gift", e.Message); Assert.Contains("'thorns'", e.Message); Assert.Contains("missing from slotKeys", e.Message);
+            e = Assert.Throws<DataException>(() => LoadEdited("cards/B1.json", o => o["I2-1"]["item"]["shred"] = true));
+            Assert.Contains("I2-1.item", e.Message); Assert.Contains("'shred'", e.Message);
+            // 목록에 더하면 받는다
+            LoadEdited("cards/B1.json", o => { o["B1-03"]["gift"]["thorns"] = 1; o["B1-03"]["gift"]["slotKeys"] = new JArray("thorns", "ignite"); });
+            // 글을 읽지 않고 가려낼 수 있는 칸 아닌 것은 목록 없이 받는다: 장착 생명(evKind life) · UNIQUE_ABIL에 없는 u · auraG 없는 aura
+            LoadEdited("cards/B1.json", o => o["B1-03"]["gift"]["u"] = "no-such-unique");
+            LoadEdited("cards/B1.json", o => o["B1-03"]["gift"]["aura"] = 1);
+            LoadEdited("cards/B1.json", o => { var g = (JObject)o["B1-03"]["gift"]; g["evName"] = "생명 +2"; g["evKind"] = "life"; g["evN"] = 2; });
+            // evName이 증폭이면 칸이다 — 목록에 없으면 멈춘다
+            e = Assert.Throws<DataException>(() => LoadEdited("cards/B1.json", o => { var g = (JObject)o["B1-03"]["gift"]; g["evName"] = "증폭 1"; g["evKind"] = "amp"; g["evN"] = 1; }));
+            Assert.Contains("'evName'", e.Message);
+        }
+
+        [Fact]
+        public void Load_ChecksEvKind()
+        {
+            var e = Assert.Throws<DataException>(() => LoadEdited("cards/B1.json", o => { var g = (JObject)o["B1-03"]["gift"]; g["evName"] = "증폭 1"; g["evKind"] = "zzz"; }));
+            Assert.Contains("evKind", e.Message);
+            e = Assert.Throws<DataException>(() => LoadEdited("cards/B1.json", o => ((JObject)o["B1-03"]["gift"])["evKind"] = "amp"));
+            Assert.Contains("needs evName", e.Message);
+            e = Assert.Throws<DataException>(() => LoadEdited("cards/B1.json", o => ((JObject)o["I2-1"]["item"])["evKind"] = "life"));
+            Assert.Contains("needs evName", e.Message);
+        }
     }
 }

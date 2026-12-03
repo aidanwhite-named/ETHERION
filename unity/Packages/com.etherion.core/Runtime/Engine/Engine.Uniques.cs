@@ -102,9 +102,6 @@ namespace Etherion.Core.Combat
             return true;
         }
 
-        // 1387 LINK_NODEF: [강철 사슬] 몫을 사슬 유닛의 방어로 줄이지 않는(방어를 무시하는) 피해
-        static readonly HashSet<string> LINK_NODEF = new HashSet<string>(StringComparer.Ordinal) { "사격", "가시", "축전", "불씨", "화상", "화약", "되받기", "뿌리 흡수", "경계의 화살" };
-
         // 1388–1391 linkSoloOp(op): 한 대상만 치는 효과인가([강철 사슬] 나눔)
         public static bool LinkSoloOp(OpDef op)
         {
@@ -112,9 +109,9 @@ namespace Etherion.Core.Combat
             return a != null ? ((a.Has("n") && a.n == 1) || a.t == "behind") : (op.op == "duel" || op.op == "confuse" || op.op == "a1Hellfire");
         }
 
-        // 1392–1411 uLinkSplit(X, u, x, tag, nd): [강철 사슬] — 바로 앞의 내 유닛이 받는 단일 피해의 절반(올림)을 사슬 유닛이 나눠 받는다.
+        // 1392–1411 uLinkSplit(X, u, x, tag, nd) — tag 자리는 src(HitSrc)로: [강철 사슬] — 바로 앞의 내 유닛이 받는 단일 피해의 절반(올림)을 사슬 유닛이 나눠 받는다.
         //   짝에게 준 몫을 뺀 피해를 돌려준다
-        public static int ULinkSplit(CombatCtx X, CardInst u, int x, string tag, bool nd)
+        public static int ULinkSplit(CombatCtx X, CardInst u, int x, bool nd, HitSrc src)
         {
             if (x < 2) return x;
             if (X.casting != 0 && !X.linkSolo) return x;
@@ -124,7 +121,9 @@ namespace Etherion.Core.Combat
             if (at >= 0 && UHas(X, at + 1 < L.Count ? L[at + 1] : null, "link")) { chain = L[at + 1]; mate = u; }
             if (chain == null || mate == null) return x;
             int cs = JsMath.ToInt32(Math.Ceiling(x / 2.0)), ms = x - cs; var other = chain;
-            bool raw = X.casting != 0 ? !(tag == "물리" || tag == "환각") : (nd || (tag != null && LINK_NODEF.Contains(tag)));   // ko-key: 피해 출처 이름(tag) · LINK_NODEF — 한국어 식별자(정답 판 기록의 출처 이름과 같음)
+            // 1387 · 1400 raw: 마법 중에는 물리 · 환각만 사슬 유닛 방어로 줄이고, 아니면 방어 무시(nd) · 방어를 무시하는 출처(JS LINK_NODEF)면 줄이지 않는다.
+            //   출처는 한국어 앞말(tag)이 아니라 Hurt가 받은 src로 가른다(설계 6.2) — tag는 떠오르는 글자 · 기록용
+            bool raw = X.casting != 0 ? src != HitSrc.Phys : (nd || src == HitSrc.NoDef);
             int give = raw ? cs : Hit(cs, chain.t.d);
             if (give > 0)
             {
@@ -451,7 +450,7 @@ namespace Etherion.Core.Combat
                         var tg = LiveUnits(D, o);
                         Step(X, new Fx { act = u.uid }, 380);
                         Lg(X, "[축전] " + C(D, u).name + "이(가) 모은 플라즈마를 풀었다 → 상대 유닛 모두 피해 2", "spell");
-                        foreach (var x in tg) Hurt(X, x, 2, "축전");
+                        foreach (var x in tg) Hurt(X, x, 2, "축전", src: HitSrc.NoDef);
                         Step(X, new Fx { act = u.uid, hit = true }, 520); any = true;
                     }
                 }
@@ -463,7 +462,7 @@ namespace Etherion.Core.Combat
                     if (k.ember.HasValue && k.ember.Value < X.turn)
                     {
                         Lg(X, "[불씨 전염] " + C(D, u).name + "의 불씨가 탄다 — 피해 2", "bad");
-                        Hurt(X, u, 2, "불씨"); any = true;
+                        Hurt(X, u, 2, "불씨", src: HitSrc.NoDef); any = true;
                         if (!u.t.alive)
                         {
                             CardInst nx = null;

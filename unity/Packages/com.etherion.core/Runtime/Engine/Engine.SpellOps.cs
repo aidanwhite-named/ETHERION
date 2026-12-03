@@ -170,7 +170,7 @@ namespace Etherion.Core.Combat
                 var L = SideUnits(X, caster, Or(op.side, "foe")); if (L.Count == 0) break;
                 var u = L[JsMath.FloorInt(X.RNG() * L.Count)];
                 int r = SpellDmg(X, u, JsV.Int(OpXNum(op, 930, "multi"), "SPELL_OPS.multi op.x"), amp, op.phys);
-                if (r > 0) Hurt(X, u, r, op.phys ? "물리" : ""); else Fl(X, u.uid, "막음", "miss");
+                if (r > 0) Hurt(X, u, r, op.phys ? "물리" : "", src: op.phys ? HitSrc.Phys : HitSrc.Normal); else Fl(X, u.uid, "막음", "miss");
                 Step(X, new Fx(), 260);
             }
         }
@@ -320,7 +320,7 @@ namespace Etherion.Core.Combat
             Step(X, new Fx { act = u.uid, tgt = v.uid }, 380);
             int x = Hit(u.t.a, v.t.d);
             Lg(X, "[환각] " + C(D, u).name + "(공 " + u.t.a + ")이(가) 제 편 " + C(D, v).name + "(방 " + v.t.d + ")을(를) 쳤다", "spell");
-            if (x > 0) Hurt(X, v, x, "환각"); else Fl(X, v.uid, "막음", "miss");
+            if (x > 0) Hurt(X, v, x, "환각", src: HitSrc.Phys); else Fl(X, v.uid, "막음", "miss");
             Step(X, new Fx { act = u.uid, tgt = v.uid, hit = true }, 420);
         }
 

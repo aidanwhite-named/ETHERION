@@ -11,7 +11,11 @@ namespace Etherion.Core.Combat
     {
         // 327–357 hurt(X, u, x, tag, nd): 피해 x를 준다(보호막 · 가호 · 사슬을 거쳐). 실제로 들어간 피해를 돌려준다
         //   tag: 떠오르는 글자 앞말(없으면 null = JS undefined) · nd: 방어를 무시한 피해
-        public static int Hurt(CombatCtx X, CardInst u, int x, string tag, bool nd = false)
+        //   src: [강철 사슬]이 피해를 가르는 출처(JS가 tag 글로 가르던 것을 부르는 자리가 정한다, 설계 6.2) — NoDef = JS LINK_NODEF(사격 · 가시 · 축전 · 불씨 · 화상 · 화약 · 되받기 · 뿌리 흡수 · 경계의 화살),
+        //   Phys = 마법 중 "물리" · "환각", 그 밖은 Normal(기본). tag는 이제 떠오르는 글자 · 기록 글에만 쓴다
+        public enum HitSrc { Normal, NoDef, Phys }
+
+        public static int Hurt(CombatCtx X, CardInst u, int x, string tag, bool nd = false, HitSrc src = HitSrc.Normal)
         {
             if (!u.t.alive || x <= 0) return 0;
             if (X.castBy != null && X.P[1 - X.castBy.Value].field.Contains(u)) u.t.zap = true;
@@ -39,7 +43,7 @@ namespace Etherion.Core.Combat
                     if (x <= 0) { Fl(X, u.uid, "가호", "shield block"); return 0; }
                 }
             }
-            x = ULinkSplit(X, u, x, tag, nd);
+            x = ULinkSplit(X, u, x, nd, src);
             if (x <= 0) return 0;
             A2WoundLight(X, u, Math.Min(x, HpLeft(u)));
             u.t.dmg += x;
@@ -149,7 +153,7 @@ namespace Etherion.Core.Combat
             if (op.ab != null)
                 foreach (var k in op.ab.KeyOrder)
                 {
-                    string ko; if (!GRANT_KO.TryGetValue(k, out ko)) ko = k;
+                    string ko; if (!GRANT_KO.TryGetValue(k, out ko)) ko = k;   // ko-display GrantLabel: 영어 데이터 열쇠 → 한글 글자 만들기(한글은 값)
                     var v = OpAbGet(op.ab, k);
                     xs.Add(ko + ((k == "heal" || k == "arcane" || k == "amp" || k == "tidal") && JsV.IsNumber(v) ? " " + JsV.Str(v) : ""));
                 }

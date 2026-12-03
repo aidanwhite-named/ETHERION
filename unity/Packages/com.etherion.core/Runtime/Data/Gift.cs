@@ -68,6 +68,8 @@ namespace Etherion.Core.Data
                 }
             }
             if (g.slotKeys == null) throw at.Fail("missing key 'slotKeys' (tools/oracle/export.js ruleFields)");
+            if (g.evKind != null && g.evKind != "amp" && g.evKind != "life") throw at.Fail("evKind must be 'amp' or 'life', got '" + g.evKind + "'");
+            if (g.evKind != null && g.evName == null) throw at.Fail("evKind '" + g.evKind + "' needs evName");
             return g;
         }
     }

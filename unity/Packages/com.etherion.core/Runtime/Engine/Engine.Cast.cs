@@ -104,7 +104,7 @@ namespace Etherion.Core.Combat
                 case "dmg":
                 {
                     int r = SpellDmg(X, u, x, ax, op.phys);
-                    if (op.phys) { if (r > 0) Hurt(X, u, r, "물리"); else Fl(X, u.uid, "막음", "miss"); }
+                    if (op.phys) { if (r > 0) Hurt(X, u, r, "물리", src: HitSrc.Phys); else Fl(X, u.uid, "막음", "miss"); }
                     else Hurt(X, u, r, null);
                     break;
                 }

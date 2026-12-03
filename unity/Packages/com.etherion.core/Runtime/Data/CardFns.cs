@@ -182,7 +182,10 @@ namespace Etherion.Core.Data
             return out_;
         }
 
-        // 불러올 때 slotKeys가 데이터와 어긋나지 않는지: 모든 열쇠가 ABIL_SLOT_KEYS 안이고 · 중복 없고 · src에서 참이다(손으로 능력을 고치고 slotKeys를 잊으면 멈춘다)
+        // 불러올 때 slotKeys가 데이터와 어긋나지 않는지(두 방향): ① 모든 열쇠가 ABIL_SLOT_KEYS 안이고 · 중복 없고 · src에서 참이다,
+        //   ② src에서 참인 ABIL_SLOT_KEYS 열쇠는 모두 slotKeys에 있다(능력을 더하고 slotKeys를 잊으면 멈춘다). 칸이 되지 않는 것은 JS abilSlotsOf가 거르던 것 가운데
+        //   글을 읽지 않고 가려낼 수 있는 것뿐이다: evName이 장착 한 번 칸(evKind "life") · u가 UNIQUE_ABIL에 없음 · aura가 auraG 없음 또는 RARE_AURA에 없음(그때 itemAbilities가 글을 안 만든다).
+        //   (글이 없거나 [고정:…] 꼴뿐인 칸은 이 열쇠들에서 나오지 않는다 — 그 밖의 열쇠는 늘 글이 있고 고정 꼴이 아니다)
         internal static void CheckSlotKeys(GameData D, string where, AbSrc src)
         {
             var keys = src != null ? src["slotKeys"] as List<string> : null;
@@ -193,6 +196,14 @@ namespace Etherion.Core.Data
                 if (!D.T.ABIL_SLOT_KEYS.Contains(k)) throw new DataException(where + ": slotKeys has unknown slot key '" + k + "'");
                 if (!seen.Add(k)) throw new DataException(where + ": slotKeys repeats '" + k + "'");
                 if (!JsV.Truthy(src[k])) throw new DataException(where + ": slotKeys lists '" + k + "' but it is not set");
+            }
+            foreach (var k in D.T.ABIL_SLOT_KEYS)
+            {
+                if (!JsV.Truthy(src[k]) || seen.Contains(k)) continue;
+                if (k == "evName" && src["evKind"] as string == "life") continue;
+                if (k == "u" && !(src[k] is string us && D.KW.UNIQUE_ABIL != null && D.KW.UNIQUE_ABIL.ContainsKey(us))) continue;
+                if (k == "aura" && !(JsV.Truthy(src["auraG"]) && src["auraG"] is string ag && D.KW.RARE_AURA != null && D.KW.RARE_AURA.ContainsKey(ag))) continue;
+                throw new DataException(where + ": ability '" + k + "' is set but missing from slotKeys (tools/oracle/export.js ruleFields)");
             }
         }
 

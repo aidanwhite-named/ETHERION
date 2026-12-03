@@ -28,7 +28,7 @@ namespace Etherion.Core.Combat
         {
             if (!AbilOf(X.D, def).riposte || !atk.t.alive) return;
             int n = Math.Max(0, blocked); if (n == 0) return;
-            int t = Hurt(X, atk, n, "되받기");
+            int t = Hurt(X, atk, n, "되받기", src: HitSrc.NoDef);
             if (t != 0) Lg(X, "[되받기] " + C(X.D, def).name + "의 방어가 막은 " + n + "을(를) " + C(X.D, atk).name + "에게 되돌렸다");
             if (!atk.t.alive) atk.t.killer = def.uid;
         }
@@ -37,7 +37,7 @@ namespace Etherion.Core.Combat
         public static void SpDrain(CombatCtx X, CardInst atk, CardInst def)
         {
             if (!AbilOf(X.D, def).drain || !atk.t.alive) return;
-            Hurt(X, atk, 1, "뿌리 흡수");
+            Hurt(X, atk, 1, "뿌리 흡수", src: HitSrc.NoDef);
             if (!atk.t.alive) atk.t.killer = def.uid;
             if (def.t.alive && def.t.dmg > 0) { def.t.dmg -= 1; Fl(X, def.uid, "뿌리 흡수 ♥+1", "heal"); }
             Lg(X, "[뿌리 흡수] " + C(X.D, def).name + "이(가) " + C(X.D, atk).name + "의 체력 1을 빨아들였다");
@@ -108,7 +108,7 @@ namespace Etherion.Core.Combat
                     foreach (var u in LiveUnits(D, o))
                     {
                         if (u.summoned != X.turn) continue;
-                        Hurt(X, u, SP_SENTRY, "경계의 화살");
+                        Hurt(X, u, SP_SENTRY, "경계의 화살", src: HitSrc.NoDef);
                         Lg(X, "[경계의 화살] " + C(D, s).name + " → 새로 놓인 " + C(D, u).name + " 체력 −" + SP_SENTRY);
                         if (!u.t.alive) u.t.killer = s.uid;
                     }

@@ -24,7 +24,7 @@ namespace Etherion.Core.Combat
                 Fl(X, tg.uid, "◎ " + C(X.D, tg).name, "aim");
                 Step(X, new Fx { act = u.uid, tgt = tg.uid, sn = 1 }, i != 0 ? 300 : 380);
                 Lg(X, C(X.D, u).name + "의 [사격 " + n + "] → " + C(X.D, tg).name);
-                if (!UWingBlock(X, D, tg, "사격") && !UEyeDodge(X, D, tg)) { Hurt(X, tg, n, "사격"); SpMark(X, u, tg); }
+                if (!UWingBlock(X, D, tg, "사격") && !UEyeDodge(X, D, tg)) { Hurt(X, tg, n, "사격", src: HitSrc.NoDef); SpMark(X, u, tg); }
                 if (!tg.t.alive) tg.t.killer = u.uid;
                 Step(X, new Fx { act = u.uid, tgt = tg.uid, hit = true, sn = 1 }, i < ps.Count - 1 ? PIECE_MS : 520);
             }
@@ -166,7 +166,7 @@ namespace Etherion.Core.Combat
                         int n = ps[i];
                         if (!Au.t.alive) continue;
                         if (i != 0) Step(X, new Fx { tgt = Au.uid }, PIECE_MS);
-                        int t = Hurt(X, Au, n, "가시");
+                        int t = Hurt(X, Au, n, "가시", src: HitSrc.NoDef);
                         if (t != 0) Lg(X, "[가시" + (ps.Count > 1 ? " " + n : "") + "] " + ca.name + " 피해 " + t);
                     }
                 }
@@ -207,7 +207,7 @@ namespace Etherion.Core.Combat
                         int n = ps[i];
                         if (!Du.t.alive) continue;
                         if (i != 0) Step(X, new Fx { tgt = Du.uid }, PIECE_MS);
-                        int t = Hurt(X, Du, n, "가시");
+                        int t = Hurt(X, Du, n, "가시", src: HitSrc.NoDef);
                         if (t != 0) Lg(X, "[가시" + (ps.Count > 1 ? " " + n : "") + "] 반격한 " + cd.name + " 피해 " + t);
                     }
                     if (ps.Count > 0) { Step(X, new Fx { tgt = Du.uid }, PIECE_MS); return; }

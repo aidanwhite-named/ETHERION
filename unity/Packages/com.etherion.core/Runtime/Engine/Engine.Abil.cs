@@ -100,7 +100,7 @@ namespace Etherion.Core.Combat
         {
             var ab = AbilRaw(D, it);
             var off = it != null && it.t != null && it.t.off.HasValue ? it.t.off.Value : null;
-            if (off != null) foreach (var n in off) { string k; if (ABIL_KEY.TryGetValue(n, out k)) ab.Off(k); }
+            if (off != null) foreach (var n in off) { string k; if (ABIL_KEY.TryGetValue(n, out k)) ab.Off(k); }   // ko-key: t.off의 능력 이름(정답 판 상태)으로 끌 능력을 고른다 — engine.js 27–36 ABIL_KEY, 열쇠 이전은 뒤 데이터 계획
             return ab;
         }
 

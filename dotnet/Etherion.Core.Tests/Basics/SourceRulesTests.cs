@@ -379,11 +379,12 @@ namespace Etherion.Core.Tests.Basics
         static readonly Regex KoKeyRe = new Regex(@"(?<!/)//\s*ko-key\b(?!-):?\s+\S");
         static readonly Regex KoDisplayRe = new Regex(@"(?<!/)//\s*ko-display\b(?!-):?\s+\S");
         static readonly Regex KoMarkerAny = new Regex(@"(?<!/)//\s*ko-(key|display)\b(?!-)");
-        static readonly Regex KoCall = new Regex(@"\b(StartsWith|EndsWith|Contains|IndexOf|LastIndexOf|CompareOrdinal|Equals|IsMatch|Regex\w*)\s*\(");
+        static readonly Regex KoCall = new Regex(@"\b(StartsWith|EndsWith|Contains|IndexOf|LastIndexOf|CompareOrdinal|Equals|IsMatch|TryGetValue|ContainsKey|Regex\w*)\s*\(|\bRegex\s*\.\s*(Match|Matches|Replace|Split|Escape)\s*\(|\.\s*(Match|Matches)\s*\(");
         static readonly Regex KoDisplayCall = new Regex(@"\b(Fl|Lg|LgDeath)\s*\(");
-        static readonly Regex KoCompare = new Regex("\u0001\\s*[=!]=|[=!]=\\s*\u0001|\\bcase\\s+\u0001");
+        // == · != · case · is [not] · or · and 패턴 · switch 식 갈래("…" =>) · when
+        static readonly Regex KoCompare = new Regex("\u0001\\s*[=!]=|[=!]=\\s*\u0001|\\bcase\\s+\u0001|\\b(is(\\s+not)?|or|and)\\s+\u0001|\u0001\\s*(=>|when\\b)");
 
-        static readonly Regex KoRecv = new Regex("\u0001" + @"\s*\.\s*(Contains|ContainsKey|IndexOf|LastIndexOf|StartsWith|EndsWith|Equals)\s*\(");   // 한글 상수(목록 · 글)를 받는 쪽으로 쓴 것
+        static readonly Regex KoRecv = new Regex("\u0001" + @"\s*\.\s*(Contains|ContainsKey|IndexOf|LastIndexOf|StartsWith|EndsWith|Equals|TryGetValue|IsMatch|Match|Matches)\s*\(");   // 한글 상수(목록 · 글)를 받는 쪽으로 쓴 것
 
         static bool InKoScope(string rel)
         {
@@ -398,22 +399,40 @@ namespace Etherion.Core.Tests.Basics
         }
 
         // 한글 글을 담은 이름: const · static readonly 선언(첫 ;까지 읽는다 — 글 상수가 몇 줄에 걸쳐도 됨)에 한글 글 상수가 있으면 그 이름. 이름이 글 상수처럼 읽히게 한다
-        static readonly Regex KoConstDecl = new Regex(@"\b(?:const|static\s+readonly)\s+[^=;(]*?\b(\w+)\s*=(?!=|>)");
+        static readonly Regex KoConstDecl = new Regex(@"\b(?:const|static\s+readonly)\s+[^=;]*?\b(\w+)\s*=(?!=|>)");
+        static readonly Regex KoInitCall = new Regex(@"=\s*(\w+)\s*\(\s*\)\s*;");
 
+        static Regex NamesRegex(HashSet<string> names) { return names.Count == 0 ? null : new Regex(@"\b(?:" + string.Join("|", names.Select(Regex.Escape)) + @")\b"); }
+
+        // 이미 알려진 한글 이름을 쓰는 선언도 한글 이름이다(ABIL_KEY_NAMES = ABIL_KEY_LIST에서 만듦). 초기값이 같은 파일의 메서드 호출(= M();)이면 그 메서드 몸(다음 12줄)도 읽는다
+        //   (ABIL_KEY = AbilKeyMap() — 몸이 한글 표 ABIL_KEY_LIST를 돈다). 새 이름이 안 나올 때까지 되풀이한다
         static Regex KoNames(IReadOnlyList<SrcLine> lines)
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < lines.Count; i++)
+            for (int pass = 0; pass < 6; pass++)
             {
-                var d = KoConstDecl.Match(lines[i].code);
-                if (!d.Success) continue;
-                for (int k = i; k < lines.Count && k < i + DeclLines && lines[k].file == lines[i].file; k++)
+                int before = names.Count; var rx = NamesRegex(names);
+                for (int i = 0; i < lines.Count; i++)
                 {
-                    if (MaskKo(lines[k], null).IndexOf('\u0001') >= 0) { names.Add(d.Groups[1].Value); break; }
-                    if (lines[k].code.Contains(";")) break;
+                    var d = KoConstDecl.Match(lines[i].code);
+                    if (!d.Success || names.Contains(d.Groups[1].Value)) continue;
+                    string init = null; bool ko = false;
+                    for (int k = i; k < lines.Count && k < i + DeclLines && lines[k].file == lines[i].file; k++)
+                    {
+                        if (MaskKo(lines[k], rx).IndexOf('\u0001') >= 0) { ko = true; break; }
+                        if (lines[k].code.Contains(";")) { var mm = KoInitCall.Match(lines[k].code); if (mm.Success) init = mm.Groups[1].Value; break; }
+                    }
+                    if (!ko && init != null)
+                        for (int j = 0; j < lines.Count && !ko; j++)
+                        {
+                            if (lines[j].file != lines[i].file || !Regex.IsMatch(lines[j].code, @"\bstatic\b[^=;(]*\b" + init + @"\s*\(")) continue;
+                            for (int k = j + 1; k < lines.Count && k < j + 12 && lines[k].file == lines[j].file; k++) if (MaskKo(lines[k], rx).IndexOf('\u0001') >= 0) { ko = true; break; }
+                        }
+                    if (ko) names.Add(d.Groups[1].Value);
                 }
+                if (names.Count == before) break;
             }
-            return names.Count == 0 ? null : new Regex(@"\b(?:" + string.Join("|", names.Select(Regex.Escape)) + @")\b");
+            return NamesRegex(names);
         }
 
         static List<string> KoReadsIn(IReadOnlyList<SrcLine> lines)
@@ -466,6 +485,23 @@ namespace Etherion.Core.Tests.Basics
             One(KoReadsIn(Sample("const string P = \"[생명 +\";", "if (s.StartsWith(P, StringComparison.Ordinal)) x();")), "sample:2:");
             One(KoReadsIn(Sample("static readonly HashSet<string> S = new HashSet<string> {", "    \"사격\", \"가시\" };", "bool b = S.Contains(tag);")), "sample:3:");
             Assert.Empty(KoReadsIn(Sample("const string P = \"abc\";", "static readonly string Q = \"한글\";", "if (s.StartsWith(P)) x();", "return Q + \" 끝\";")));
+            // 정규식 · 사전 · 패턴 · switch 갈래도 같은 읽기다
+            Assert.Single(KoReadsIn(Sample("var m = Regex.Match(s, \"^증폭\");")));
+            Assert.Single(KoReadsIn(Sample("var m = Regex.Matches(s, \"증폭\");")));
+            Assert.Single(KoReadsIn(Sample("var t = Regex.Replace(s, \"증폭\", \"\");")));
+            Assert.Single(KoReadsIn(Sample("var t = Regex.Split(s, \"증폭\");")));
+            Assert.Single(KoReadsIn(Sample("var m = rx.Match(\"증폭 1\");")));
+            Assert.Single(KoReadsIn(Sample("if (d.TryGetValue(\"가시\", out v)) x();")));
+            Assert.Equal(2, KoReadsIn(Sample("static readonly Regex R = new Regex(\"^증폭\");", "if (R.IsMatch(s)) x();")).Count);   // 선언(new Regex("한글"))과 그 이름의 IsMatch 둘 다 읽기
+            Assert.Single(KoReadsIn(Sample("static readonly Dictionary<string, int> M = new Dictionary<string, int> { [\"가시\"] = 1 };", "if (M.TryGetValue(k, out v)) x();")));
+            Assert.Single(KoReadsIn(Sample("if (s is \"증폭\") x();")));
+            Assert.Single(KoReadsIn(Sample("if (s is not \"증폭\") x();")));
+            Assert.Single(KoReadsIn(Sample("if (s is \"가시\" or \"가호\") x();")));
+            Assert.Single(KoReadsIn(Sample("var r = s switch { \"증폭\" => 1, _ => 0 };")));
+            // 한글 표에서 만든 이름 · 표를 만드는 메서드를 부르는 이름도 한글 이름이다
+            Assert.Single(KoReadsIn(Sample("static readonly (string n, string k)[] L = { (\"가시\", \"thorns\") };", "static readonly IReadOnlyList<string> N = Array.ConvertAll(L, e => e.n);", "bool b = N.Contains(x);")));
+            Assert.Single(KoReadsIn(Sample("static readonly (string n, string k)[] L = { (\"가시\", \"thorns\") };", "static readonly IReadOnlyDictionary<string, string> K = Mk();", "static IReadOnlyDictionary<string, string> Mk()", "{", "    foreach (var e in L) m.Add(e.n, e.k);", "}", "bool b = K.TryGetValue(x, out v);")));
+            Assert.Empty(KoReadsIn(Sample("var r = s switch { \"abc\" => 1, _ => 0 };", "if (s is \"abc\" or \"def\") x();", "if (d.TryGetValue(\"abc\", out v)) x();", "var m = Regex.Match(s, \"^abc\");")));
             // 호출 밖의 한글 · 한글 아닌 글 · 주석 · 글 조각은 넘긴다
             Assert.Empty(KoReadsIn(Sample("if (!p.field.Contains(null)) return \"빈 전장이 없습니다.\";")));
             Assert.Empty(KoReadsIn(Sample("if (o.field.Contains(tg)) Foo(\"포획\");")));
