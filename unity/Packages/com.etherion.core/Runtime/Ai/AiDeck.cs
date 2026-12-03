@@ -17,7 +17,7 @@ namespace Etherion.Core.Ai
 
     // aideck.js 14–65 (기준 커밋 b7deed93): 컴퓨터 맞춤 덱 — 사람 덱 점수의 비율(그 깃발 기본 덱 대비)에 맞춰 컴퓨터 깃발의 덱을 꾸민다.
     //   덱 점수는 Grades(grades.js), 카드 목록 · 장수 제한은 CardFns(cards.js cardsOfGroup · maxCopiesOf · uniqueBlock).
-    //   난수: aiDeckFor의 opt.seed가 있으면 mulberry32(seed >>> 0), 없으면 JS Math.random — C#은 System.Random(씨앗 없음, 판 상태 밖).
+    //   난수: aiDeckFor의 opt.seed가 있으면 mulberry32(seed >>> 0), 없으면 JS Math.random — C#에는 Math.random이 없어 던진다(QUIRKS 의도한 차이, MatchFlow.Start와 같다).
     //   덱(JS 객체)은 OrderedMap — for…in 차례가 바꿀 후보의 차례이고, 그 차례로 무게를 빼며 고르므로 차례가 결과를 바꾼다.
     public static class AiDeck
     {
@@ -31,9 +31,10 @@ namespace Etherion.Core.Ai
         public static string AiDeckKind(CardDef c) { return c.type == "unit" ? "u" : c.type == "item" ? "i" : "s"; }
 
         // 22–53 aiDeckBuild(g, target, rnd): 깃발 g의 덱을 덱 점수 target에 맞춰 꾸민다 → { cards, score, base }
+        //   23 rnd || Math.random — C#은 rnd가 없으면 던진다(Core에 Math.random이 없다)
         public static AiDeckResult AiDeckBuild(GameData D, string g, double target, Func<double> rnd)
         {
-            rnd = rnd ?? new Random().NextDouble;   // rnd || Math.random
+            if (rnd == null) throw new ArgumentException("AiDeck.AiDeckBuild: rnd is required — aiDeckFor needs opt.seed (JS would fall back to Math.random)", nameof(rnd));
             var pool = CardFns.CardsOfGroup(D, g);
             var starter = DeckOf(D.STARTER_DECKS, g); var hard = DeckOf(D.HARD_DECKS, g);
             int sS = Grades.DeckScore(D, starter).total, sH = Grades.DeckScore(D, hard).total;
@@ -77,7 +78,8 @@ namespace Etherion.Core.Ai
         }
 
         // 58–65 aiDeckFor(oppGroup, myGroup, myCards, opt): 사람 덱(myGroup · myCards)에 맞춘 상대 깃발 oppGroup의 덱.
-        //   opt.scale(난이도 배수 — 없거나 0이면 1) · opt.seed(씨앗 — 같으면 같은 덱)는 매개변수로(null = 열쇠 없음)
+        //   opt.scale(난이도 배수 — 없거나 0이면 1) · opt.seed(씨앗 — 같으면 같은 덱)는 매개변수로(null = 열쇠 없음).
+        //   seed가 null이면 JS는 Math.random으로 꾸민다 — C#은 AiDeckBuild가 던진다
         public static AiDeckResult AiDeckFor(GameData D, string oppGroup, string myGroup, OrderedMap<string, int> myCards, double? scale, double? seed)
         {
             double mine = Grades.DeckScore(D, myCards).total, mineBase = Grades.DeckScore(D, DeckOf(D.STARTER_DECKS, myGroup)).total;

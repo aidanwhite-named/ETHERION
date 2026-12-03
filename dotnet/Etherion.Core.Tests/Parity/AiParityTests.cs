@@ -81,8 +81,9 @@ namespace Etherion.Core.Tests.Parity
             Assert.Equal(want, keys);                                              // 아홉 깃발 × (기본 · 정예) — 빠지거나 더 있지 않다(canon 열쇠 차례)
             foreach (var g in D.Manifest.groups)
             {
-                Assert.True(scores[g] == Canon.WriteValue(Grades.DeckScore(D, D.STARTER_DECKS[g])), g + ": " + scores[g]);
-                Assert.True(scores[g + ":elite"] == Canon.WriteValue(Grades.DeckScore(D, D.HARD_DECKS[g])), g + ":elite: " + scores[g + ":elite"]);
+                // 깃발 이름을 앞에 붙여 견준다 — 틀리면 xUnit이 정답과 C# 점수를 둘 다 찍는다
+                Assert.Equal(g + " " + scores[g], g + " " + Canon.WriteValue(Grades.DeckScore(D, D.STARTER_DECKS[g])));
+                Assert.Equal(g + ":elite " + scores[g + ":elite"], g + ":elite " + Canon.WriteValue(Grades.DeckScore(D, D.HARD_DECKS[g])));
             }
         }
 
@@ -118,6 +119,42 @@ namespace Etherion.Core.Tests.Parity
             _out.WriteLine(AideckFile + " (" + GoldenReader.Source + "): total " + total + " · passed " + passed + " · failed " + (total - passed));
             Assert.True(total >= 1, "no aideck lines in " + AideckFile);
             Assert.True(passed == total, string.Join("\n", fails));
+        }
+
+        // aiDeckFor의 opt.scale || 1(aideck.js 61) — 정답 묶음의 줄은 모두 scale이 있어 손으로 짠 경우로.
+        //   target = Math.round(deckScore(STARTER_DECKS.B2).total × ratio × (opt.scale || 1)), ratio = deckScore(HARD_DECKS.B1) / deckScore(STARTER_DECKS.B1)(60)
+        //          = round(469 × 729 / 479 × 1) = round(713.77…) = 714 · scale 1.15면 round(820.83…) = 821.
+        //   기준 JS(node, tools/oracle/load.js loadRules)의 aiDeckFor("B2", "B1", HARD_DECKS.B1, { scale, seed: 5 })도 scale undefined · 0 · 1에 target 714 ·
+        //   score 712 · base "hard"와 같은 덱, 1.15에 target 821. seed가 없으면(62 null → 23 Math.random) C#은 던진다(QUIRKS)
+        [Fact]
+        public void AiDeckFor_ScaleMissingOrZero_IsOne()
+        {
+            var D = TestData.Load();
+            var my = D.HARD_DECKS["B1"];
+            Assert.Equal(469, Grades.DeckScore(D, D.STARTER_DECKS["B2"]).total);
+            Assert.Equal(729, Grades.DeckScore(D, my).total);
+            Assert.Equal(479, Grades.DeckScore(D, D.STARTER_DECKS["B1"]).total);
+
+            var one = AiDeck.AiDeckFor(D, "B2", "B1", my, 1, 5);
+            Assert.Equal(714, one.target);
+            Assert.Equal(712, one.score);
+            Assert.Equal("hard", one.@base);
+            Assert.Equal(729.0 / 479, one.ratio);
+            foreach (var scale in new double?[] { null, 0 })
+            {
+                var r = AiDeck.AiDeckFor(D, "B2", "B1", my, scale, 5);
+                Assert.Equal(one.target, r.target);
+                Assert.Equal(Pairs(one.cards), Pairs(r.cards));   // 열쇠 차례까지(JS 객체 차례)
+            }
+            Assert.Equal(821, AiDeck.AiDeckFor(D, "B2", "B1", my, 1.15, 5).target);
+            Assert.Throws<ArgumentException>(() => AiDeck.AiDeckFor(D, "B2", "B1", my, 1, null));
+        }
+
+        static List<string> Pairs(OrderedMap<string, int> cards)
+        {
+            var r = new List<string>();
+            foreach (var kv in cards) r.Add(kv.Key + "×" + kv.Value);
+            return r;
         }
 
         // JSON 객체 글의 맨 위 열쇠 → 원문 값(canon 글 — 차례는 원문 그대로)
@@ -218,12 +255,12 @@ namespace Etherion.Core.Tests.Parity
             CardInst a = MatchFlow.MkInst(m, "B1-02"), b = MatchFlow.MkInst(m, "B1-05"), c = MatchFlow.MkInst(m, "B1-08");
             var f0 = new List<CardInst> { a, b, c, null, null };
             p.field = f0;
-            var undo = AiHard.HardApply(m, p, new HardOpt { kind = "move", from = 0, to = 2 });
+            var undo = AiHard.HardApply(m, p, new HardOpt { kind = "move", from = 0, to = 2 }, m.rules);
             Assert.Equal(new[] { b, c, a, null, null }, p.field);                           // 카드가 있는 칸이면 끼워 넣고 사이가 밀린다(moveField 256–262)
             Assert.Equal(new[] { a, b, c, null, null }, f0);
             undo();
             Assert.Same(f0, p.field);
-            AiHard.HardApply(m, p, new HardOpt { kind = "other" })();
+            AiHard.HardApply(m, p, new HardOpt { kind = "other" }, m.rules)();
             Assert.Same(f0, p.field);
         }
 

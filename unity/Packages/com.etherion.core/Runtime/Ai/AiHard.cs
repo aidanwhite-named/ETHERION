@@ -100,16 +100,16 @@ namespace Etherion.Core.Ai
 
         // 89–113 hardEval(p, seeds): 지금 판으로 이번 전투를 seeds마다 굴린 평균(상대 뒷면 마법은 모름). 굴림마다 다음 턴 전투도 한 번 —
         //   공수가 바뀌고 남은 유닛은 회복한 채로(look2). 짝수 시드에는 내 공격 턴에 상대 '그림자' 유닛을 빈 칸에 세운다(hardPhantom).
-        //   시각 재기(94 · 110–111 — HT.used · HT.c)는 옮기지 않는다(생각 시간 — 헤드리스에서는 판단에 쓰이지 않는다)
-        public static double HardEval(Match m, Player p, IReadOnlyList<uint> seeds)
+        //   시각 재기(94 · 110–111 — HT.used · HT.c)는 옮기지 않는다(생각 시간 — 헤드리스에서는 판단에 쓰이지 않는다).
+        //   crules: JS 전역 CRULES(startMatch의 setCombatRules(G.rules)) — aiPrepHard가 한 번 정해 hardTry · hardApply · hardPhantom까지 넘긴다
+        public static double HardEval(Match m, Player p, IReadOnlyList<uint> seeds, MatchRules crules)
         {
             var D = m.D;
             int me = p.idx, hide = 1 - me;
             // 내 마법은 아직 뒷면이지만 나는 안다. 상대 마법은 준비 단계 동안 뒷면이라 빼고 굴린다
             var @base = new List<Player>();
             foreach (var q in m.players) @base.Add(Engine.CloneSide(D, q, q.idx == hide && MatchFlow.PrepIdx(m) == me));
-            var ph = HARD.phantom != 0 ? HardPhantom(m, p) : null;
-            var crules = Engine.SetCombatRules(m.rules);   // JS 전역 CRULES(startMatch의 setCombatRules(G.rules))
+            var ph = HARD.phantom != 0 ? HardPhantom(m, p, crules) : null;
             double s = 0;
             foreach (var seed in seeds)
             {
@@ -140,7 +140,7 @@ namespace Etherion.Core.Ai
         // 117–130 hardPhantom(p): 내가 공격할 때 상대는 내 배치를 본 뒤 막을 유닛을 더 낸다 — 상대 깃발 유닛(토큰 · 능력 없는 것) 가운데
         //   상대가 낼 만한 레벨(에테르 + 결정화 한 번, 6까지)의 가장 높은 레벨에서 스탯 합 · id 차례 가운데 것을 '그림자'로(uid 990001).
         //   상대 깃발 · 에테르 · 핸드 장수는 사람도 보는 것. 없으면 null
-        public static CardInst HardPhantom(Match m, Player p)
+        public static CardInst HardPhantom(Match m, Player p, MatchRules crules)
         {
             var D = m.D; var o = MatchFlow.Opp(m, p);
             if (m.attacker != p.idx || MatchFlow.PrepIdx(m) != p.idx || string.IsNullOrEmpty(o.group) || o.hand.Count == 0 || !o.field.Contains(null)) return null;
@@ -154,15 +154,15 @@ namespace Etherion.Core.Ai
             JsSort.Stable(xs, (a, b) => { int d = (a.a + a.d + a.h) - (b.a + b.d + b.h); return d != 0 ? d : string.CompareOrdinal(a.id, b.id) < 0 ? -1 : 1; });
             var pick = xs[xs.Count / 2];   // Math.floor(xs.length / 2)
             var it = new CardInst { uid = 990001, id = pick.id, item = JsNullable<ItemInst>.Null, summoned = m.turn, phantom = true };
-            Engine.ResetTurn(D, it, false, Engine.SetCombatRules(m.rules));
+            Engine.ResetTurn(D, it, false, crules);
             return it;
         }
 
         // 133–138 hardTry(p, a, seeds): 수 a를 실제 판에 잠깐 두고 굴려 본 뒤 되돌린다
-        public static double HardTry(Match m, Player p, HardOpt a, IReadOnlyList<uint> seeds)
+        public static double HardTry(Match m, Player p, HardOpt a, IReadOnlyList<uint> seeds, MatchRules crules)
         {
-            var undo = HardApply(m, p, a);
-            double v = HardEval(m, p, seeds);
+            var undo = HardApply(m, p, a, crules);
+            double v = HardEval(m, p, seeds, crules);
             undo();
             return v;
         }
@@ -170,21 +170,21 @@ namespace Etherion.Core.Ai
         // 139–157 hardApply(p, a): 수를 판에 두고, 되돌리는 함수를 돌려준다.
         //   유닛 · 마법: 전장을 hardInsert한 새 배열로(유닛은 이번 턴 소환 · 아이템 없음 · resetTurn — 마법은 summoned를 붙이지 않는다).
         //   아이템: 받는 유닛의 item · t를 바꾸고(받은 피해는 그대로) 되돌릴 때 옛 t · item 그대로. 되돌림은 옛 값(열쇠 없음 포함)을 그대로 넣는다
-        public static Action HardApply(Match m, Player p, HardOpt a)
+        public static Action HardApply(Match m, Player p, HardOpt a, MatchRules crules)
         {
             var D = m.D;
             if (a.kind == "unit" || a.kind == "spell")
             {
                 var it = a.it; var keepT = it.t; var keepSummoned = it.summoned; var keepItem = it.item; var f0 = p.field;
                 p.field = HardInsert(D, f0, it, a.at);
-                if (a.kind == "unit") { it.summoned = m.turn; it.item = JsNullable<ItemInst>.Null; Engine.ResetTurn(D, it, false, Engine.SetCombatRules(m.rules)); }
+                if (a.kind == "unit") { it.summoned = m.turn; it.item = JsNullable<ItemInst>.Null; Engine.ResetTurn(D, it, false, crules); }
                 return () => { p.field = f0; it.t = keepT; it.summoned = keepSummoned; it.item = keepItem; };
             }
             if (a.kind == "item")
             {
                 var host = p.field[a.s]; var keepT = host.t; var keepItem = host.item;
                 host.item = JsNullable<ItemInst>.Of(new ItemInst { id = a.it.id, equipped = m.turn });
-                int dmg = host.t != null ? host.t.dmg : 0; Engine.ResetTurn(D, host, p.idx == m.attacker, Engine.SetCombatRules(m.rules)); host.t.dmg = dmg;
+                int dmg = host.t != null ? host.t.dmg : 0; Engine.ResetTurn(D, host, p.idx == m.attacker, crules); host.t.dmg = dmg;
                 return () => { host.t = keepT; host.item = keepItem; };
             }
             if (a.kind == "move")
@@ -230,7 +230,8 @@ namespace Etherion.Core.Ai
             return s;
         }
 
-        // 172–190 hardOptions(p): 둘 수 있는 수 모두(같은 카드는 한 번만 — 낼 수 없거나 유지비를 못 대는 카드도 seen에 남는다).
+        // 172–190 hardOptions(p): 둘 수 있는 수 모두(같은 카드는 한 번만 — 유지비를 못 대는 카드도 seen에 남는다.
+        //   낼 수 없는 카드(canPlay가 까닭을 돌려줌)는 178의 continue가 179 seen.add보다 먼저라 seen에 남지 않는다).
         //   계략 마법(hand)은 빼고, 유닛은 다음 턴 에테르 − upSlack 안의 유지비일 때만. 유닛 · 마법은 자리 0..n마다, 아이템은 받을 유닛마다
         public static List<HardOpt> HardOptions(Match m, Player p)
         {
@@ -278,7 +279,7 @@ namespace Etherion.Core.Ai
         // 202–218 hardBestOrder(p, seeds, cur, curN, myG): 전장 카드의 모든 순서를 굴려 보고 가장 좋은 순서(빈 칸은 뒤로) — 지금(cur)보다
         //   minGain 이상 나을 때만, 아니면 null. 생각 시간 부분(207의 hardSims · 208의 앞쪽 순서만 보기 · 215의 hardBreath)은 옮기지 않는다:
         //   헤드리스에서 n = hardSims(…) = HARD.sims = curN이라 S는 aiPrepHard의 S 그대로이고 cur를 다시 재지 않는다(209)
-        public static List<CardInst> HardBestOrder(Match m, Player p, IReadOnlyList<uint> S, double cur)
+        public static List<CardInst> HardBestOrder(Match m, Player p, IReadOnlyList<uint> S, double cur, MatchRules crules)
         {
             var xs = p.field.FindAll(x => x != null); if (xs.Count < 2) return null;
             var f0 = p.field;
@@ -289,7 +290,7 @@ namespace Etherion.Core.Ai
                 if (f.Count > m.D.RULES.slots) throw new InvalidOperationException("aihard.js:211 hardBestOrder: " + f.Count + " cards for " + m.D.RULES.slots + " slots (JS RangeError: Invalid array length)");
                 while (f.Count < m.D.RULES.slots) f.Add(null);
                 p.field = f;
-                double v = HardEval(m, p, S);
+                double v = HardEval(m, p, S, crules);
                 if (bestF == null || v > bestV) { bestV = v; bestF = f; }
                 p.field = f0;
             }
@@ -342,6 +343,7 @@ namespace Etherion.Core.Ai
         public static void AiPrepHard(Match m, Player p, int sims)
         {
             var D = m.D;
+            var crules = Engine.SetCombatRules(m.rules);   // JS 전역 CRULES — 준비 동안 m.rules는 바뀌지 않아 한 번만 정한다
             uint seedBase = JsMath.ToUint32(m.GRand() * 1e9);   // v3.40 판 시드로
             // JS는 Math.max(HARD.sims, THINK.maxSims)개를 만들고 앞에서부터 hardSims(…)개만 쓴다 — 시계 없는 길은 늘 HARD.sims개라 그만큼만
             var S = new uint[sims];
@@ -384,14 +386,14 @@ namespace Etherion.Core.Ai
             }
 
             // 견주는 값(cur)은 늘 같은 씨앗 묶음(S)으로 잰 것. 시계 없는 길에서 nS는 늘 HARD.sims라 293(k !== nS)은 일어나지 않는다
-            double cur = HardEval(m, p, S);
+            double cur = HardEval(m, p, S, crules);
             for (int n = 0; n < 10; n++)
             {
                 var opts = HardOptions(m, p);
                 HardOpt best = null;
                 foreach (var a in opts)
                 {
-                    double raw = HardTry(m, p, a, S);
+                    double raw = HardTry(m, p, a, S, crules);
                     a.v = raw - HardHandCost(m, p) + HARD.spendW * MatchFlow.CostOf(m, Engine.C(D, a.it));
                     if (a.kind == "spell" && raw >= HARD.spellMin) a.v += HARD.spellBonus;
                     if (a.kind == "spell") a.v += AiNormal.NegateHope(m, p, Engine.C(D, a.it), UnitsAhead(D, p, a.at));   // v3.32 [무효]는 미리 굴려서는 보이지 않는다
@@ -405,11 +407,11 @@ namespace Etherion.Core.Ai
                     if (top.Count > HARD.pairs) top.RemoveRange(HARD.pairs, top.Count - HARD.pairs);
                     foreach (var a1 in top)
                     {
-                        var undo = HardApply(m, p, a1); int hi = p.hand.IndexOf(a1.it); int c1 = MatchFlow.CostOf(m, Engine.C(D, a1.it));
+                        var undo = HardApply(m, p, a1, crules); int hi = p.hand.IndexOf(a1.it); int c1 = MatchFlow.CostOf(m, Engine.C(D, a1.it));
                         p.hand.RemoveAt(hi); p.spent += c1;
                         double hc = HardHandCost(m, p);
                         double b2 = double.NegativeInfinity;
-                        foreach (var a2 in HardOptions(m, p)) b2 = Math.Max(b2, HardTry(m, p, a2, S) - hc);
+                        foreach (var a2 in HardOptions(m, p)) b2 = Math.Max(b2, HardTry(m, p, a2, S, crules) - hc);
                         p.spent -= c1; p.hand.Insert(hi, a1.it); undo();
                         double v = b2 - HardHandCost(m, p);
                         if (v - cur >= HARD.minGain && (best == null || best.pv == null || v > best.pv.Value)) { best = a1.Copy(); best.pv = v; best.v = v; }
@@ -426,11 +428,11 @@ namespace Etherion.Core.Ai
                     if (ok) p.field = f;
                 }
                 if (!ok) break;
-                cur = HardEval(m, p, S);
+                cur = HardEval(m, p, S, crules);
             }
 
             // 자리 바꾸기: 전장 카드의 모든 순서를 굴려 보고 가장 좋은 순서로(빈 칸은 뒤로 — 오라는 다시 세지 않는다, QUIRKS)
-            var order = HardBestOrder(m, p, S, cur);
+            var order = HardBestOrder(m, p, S, cur, crules);
             if (order != null) p.field = order;
             MatchFlow.SettleUpkeep(m, p);
         }
