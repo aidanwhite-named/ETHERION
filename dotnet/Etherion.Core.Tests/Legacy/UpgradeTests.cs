@@ -68,6 +68,28 @@ namespace Etherion.Core.Tests.Legacy
                 Skip("덱에 2장 넣으면 거절", EconomyReason + " validateDeck");
                 Skip("덱에 1장은 됨", EconomyReason + " validateDeck");
                 Skip("없는 깃발의 강화 카드는 안 됨", EconomyReason + " upgradeCard");
+                // v3.29 없앤 강화 카드 돌려받기: 강화 1장 → 원래 카드 3장, 덱 · 초안의 강화 카드는 원래 카드로
+                Skip("없앤 강화 카드 1장 → 원래 카드 3장", EconomyReason + " refundAllRetiredUpgrades");
+                Skip("덱 · 초안의 강화 카드는 원래 카드로", EconomyReason + " refundAllRetiredUpgrades");
+                Skip("두 번째에는 할 일 없음", EconomyReason + " refundAllRetiredUpgrades");
+                // v3.29.1 아주 뺀 8레벨 카드: 보유 · 덱에서 빠지고 상점 값을 돌려받음, 덱 자리는 같은 깃발 7레벨 카드로
+                Ok(D.CARD_LIST.All(c => c.lv < 8 || Grade(c) == "special"), "8레벨은 스페셜만(상점 · 보관함 목록)");
+                Ok(D.Manifest.groups.All(g => D.STARTER_DECKS[g].All(kv => !D.T.GONE_CARDS.ContainsKey(kv.Key)) && (!D.HARD_DECKS.ContainsKey(g) || D.HARD_DECKS[g].All(kv => !D.T.GONE_CARDS.ContainsKey(kv.Key)))), "기본 덱 · 정예 덱에 뺀 카드 없음");
+                Ok(D.Manifest.groups.All(g => D.STARTER_DECKS[g].Sum(kv => kv.Value) == D.RULES.deckSize), "기본 덱 RULES.deckSize장");
+                Skip("뺀 카드 2장 → 상점 값 돌려받음", EconomyReason + " refundGoneCards · shopPrice · gold");
+                Skip("덱의 뺀 카드 자리는 가진 7레벨 카드로", EconomyReason + " refundGoneCards");
+                Skip("두 번째에는 할 일 없음", EconomyReason + " refundGoneCards");
+            });
+        }
+
+        // 실제 대전은 오래 걸려 따로 뗀다(Category=Slow) — 검사 · 판 수는 그대로
+        [Fact]
+        [Trait("Category", "Slow")]
+        public void Run_Upgrade_Games()
+        {
+            LegacyKit.Run("upgrade-games", () =>
+            {
+                var ups = D.CARD_LIST.Where(c => !string.IsNullOrEmpty(c.@base)).ToList();
                 // 실제 대전: 강화 카드를 넣은 덱(전용 아이템도 장착하게) — 고정 시드(500 + s + 깃발 글자 코드)로 Headless.Play
                 int errs = 0, games = 0;
                 foreach (var g in new[] { "B1", "A3", "G2" })
@@ -95,17 +117,6 @@ namespace Etherion.Core.Tests.Legacy
                         catch (Exception e) { errs++; Console.WriteLine("   대전 오류 " + g + " " + e.Message); }
                     }
                 }
-                // v3.29 없앤 강화 카드 돌려받기: 강화 1장 → 원래 카드 3장, 덱 · 초안의 강화 카드는 원래 카드로
-                Skip("없앤 강화 카드 1장 → 원래 카드 3장", EconomyReason + " refundAllRetiredUpgrades");
-                Skip("덱 · 초안의 강화 카드는 원래 카드로", EconomyReason + " refundAllRetiredUpgrades");
-                Skip("두 번째에는 할 일 없음", EconomyReason + " refundAllRetiredUpgrades");
-                // v3.29.1 아주 뺀 8레벨 카드: 보유 · 덱에서 빠지고 상점 값을 돌려받음, 덱 자리는 같은 깃발 7레벨 카드로
-                Ok(D.CARD_LIST.All(c => c.lv < 8 || Grade(c) == "special"), "8레벨은 스페셜만(상점 · 보관함 목록)");
-                Ok(D.Manifest.groups.All(g => D.STARTER_DECKS[g].All(kv => !D.T.GONE_CARDS.ContainsKey(kv.Key)) && (!D.HARD_DECKS.ContainsKey(g) || D.HARD_DECKS[g].All(kv => !D.T.GONE_CARDS.ContainsKey(kv.Key)))), "기본 덱 · 정예 덱에 뺀 카드 없음");
-                Ok(D.Manifest.groups.All(g => D.STARTER_DECKS[g].Sum(kv => kv.Value) == D.RULES.deckSize), "기본 덱 RULES.deckSize장");
-                Skip("뺀 카드 2장 → 상점 값 돌려받음", EconomyReason + " refundGoneCards · shopPrice · gold");
-                Skip("덱의 뺀 카드 자리는 가진 7레벨 카드로", EconomyReason + " refundGoneCards");
-                Skip("두 번째에는 할 일 없음", EconomyReason + " refundGoneCards");
                 Ok(errs == 0 && games == 18, $"강화 카드 덱으로 실제 대전 {games}판 오류 없음");
             });
         }

@@ -52,6 +52,7 @@ dotnet run --project dotnet/Etherion.Tools -c Release -- sim <판 수> <A> <B> [
 - `dotnet test dotnet/Etherion.Core.Tests`는 **늘 smoke**(`tools/oracle/golden/smoke/`, 커밋됨)를 쓴다. 큰 묶음(`tools/oracle/golden/`)이 있어도 저절로 쓰지 않는다 — 큰 묶음의 판 시험만 한 시간을 넘는다(보통 컴퓨터 ≈47분 · 어려움 ≈20분).
 - 큰 묶음으로 돌리려면 환경 변수 `ETHERION_GOLDEN=tools/oracle/golden`(상대 길은 저장소 뿌리에서 · 없는 폴더면 시험이 멈춘다) 또는 `dotnet run --project dotnet/Etherion.Tools -c Release -- parity`(아래 "같음 문턱").
 - 큰 묶음에서만 뜻이 있는 시험(`Step_RoundTrip_FullGolden`)은 `ETHERION_GOLDEN`이 없으면 까닭을 달고 건너뛴다.
+- **빠른 고리와 전체**: 옛 규칙 시험(`Legacy/`)의 실제 대전 반복(counter · firstturn · upgrade · goblin · itemrework)은 따로 뗀 `[Trait("Category","Slow")]` 시험이다(검사 · 판 수는 그대로). 빠른 고리 `dotnet test dotnet/Etherion.sln --filter "Category!=Slow"` — 평소 고칠 때 이것을 돌린다. 그냥 `dotnet test`는 Slow까지 모두 돈다(커밋 전 · 끝낼 때).
 - 짠 전투 · 짠 판(`golden/crafted/`)은 `ETHERION_GOLDEN`과 상관없이 늘 돈다.
 - 시험 틀(정답 줄 읽기 · 견주기 · 판 두기 · 덮개 셈)은 `dotnet/Etherion.Parity`(라이브러리)에 있다. 시험(`Etherion.Core.Tests`)과 도구(`Etherion.Tools`)가 함께 쓰고, 도구는 시험 어셈블리에 기대지 않는다(R40).
 

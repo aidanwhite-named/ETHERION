@@ -181,6 +181,16 @@ namespace Etherion.Core.Tests.Legacy
                     var a0 = new[] { P[0].field[0].t.a, P[0].field[2].t.a }; var X = X0(P, 0, 1); Engine.RareAuraSync(X);
                     Ok(P[0].field[0].t.a == a0[0] + 1 && P[0].field[2].t.a == a0[1] + 1, "[포격 지휘 1] 양옆 공격 +1");
                 }
+            });
+        }
+
+        // 실제 대전은 오래 걸려 따로 뗀다(Category=Slow) — 검사 · 판 수는 그대로
+        [Fact]
+        [Trait("Category", "Slow")]
+        public void Run_Goblin_Games()
+        {
+            LegacyKit.Run("goblin-games", () =>
+            {
                 /* 기본 덱 · 정예 덱 판 몇 개가 끝까지 돈다 — 고정 시드(500 + i)로 Headless.Play */
                 {
                     int done = 0; var b4 = new[] { "B2", "G1", "A1", "G3" };

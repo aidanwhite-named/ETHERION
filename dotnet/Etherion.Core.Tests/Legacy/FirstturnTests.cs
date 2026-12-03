@@ -60,7 +60,16 @@ namespace Etherion.Core.Tests.Legacy
                 Ok(A.burn.Count == 1 && A.hand.Count == D.RULES.handSize - 1, "바친 카드는 소각장으로");
                 if (lv1 != null) Ok(MatchFlow.CanPlay(g, A, Engine.C(D, lv1)) == null, "에테르 1로 Lv 1 유닛을 낼 수 있다");
                 Ok(MatchFlow.ActCrystal(g, A, A.hand[0].uid) == false, "같은 턴 두 번째 결정화는 안 됨");
+            });
+        }
 
+        // 실제 대전은 오래 걸려 따로 뗀다(Category=Slow) — 검사 · 판 수는 그대로
+        [Fact]
+        [Trait("Category", "Slow")]
+        public void Run_FirstTurn_Games()
+        {
+            LegacyKit.Run("firstturn-games", () =>
+            {
                 // 컴퓨터끼리 끝까지: 양쪽 다 첫 준비 차례(1턴)에 결정화한다 · 판이 끝난다
                 int games = 0, bothFirst = 0, ended = 0;
                 var GIDS = D.Manifest.groups;

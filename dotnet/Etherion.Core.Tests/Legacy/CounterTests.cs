@@ -124,7 +124,16 @@ namespace Etherion.Core.Tests.Legacy
                 }
                 // 7 방어 턴에는 낼 수 없음 (공격 마법)
                 Ok(Card("CS-B2").type == "atk", "방어 턴에는 낼 수 없는 공격 마법");
+            });
+        }
 
+        // 실제 대전은 오래 걸려 따로 뗀다(Category=Slow) — 검사 · 판 수는 그대로
+        [Fact]
+        [Trait("Category", "Slow")]
+        public void Run_Counter_Games()
+        {
+            LegacyKit.Run("counter-games", () =>
+            {
                 // 8 실제 대전 — 무효 마법 4장을 넣은 덱, 보통 · 어려움, 오류 없이 끝나고 실제로 무효가 일어남
                 var Gs = new[] { "B1", "B2", "B3", "G1", "G2", "G3", "A1", "A2", "A3" };
                 int games = 0, errs = 0, cast = 0, hit = 0;

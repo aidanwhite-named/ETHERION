@@ -139,6 +139,16 @@ namespace Etherion.Core.Tests.Legacy
                     var P = new[] { ISide(0, S(U, "SR-A3")), ISide(1, S(TANK)) }; Prep(P); var s = Unit(P, 0); var d = Unit(P, 1); d.t.d = 3; var X = X0(P, 0);
                     Engine.SpMark(X, s, d); Engine.SpMark(X, s, d); Ok(d.t.d == 1, "[표식] 방어 −2, 턴에 한 번 (" + d.t.d + ")");
                 }
+            });
+        }
+
+        // 실제 대전은 오래 걸려 따로 뗀다(Category=Slow) — 검사 · 판 수는 그대로
+        [Fact]
+        [Trait("Category", "Slow")]
+        public void Run_ItemRework_Games()
+        {
+            LegacyKit.Run("itemrework-games", () =>
+            {
                 /* 실제 판이 돌아가는지 (스페셜을 낀 덱 대전) */
                 {
                     var errs = new List<string>();
