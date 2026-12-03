@@ -29,8 +29,8 @@ namespace Etherion.Core.Ai
         // coinClash의 컴퓨터 판단(game.js 1977–2019). 헤드리스(Headless.Play)는 컴퓨터에게 묻지 않는다(R13) — 실제로 대전하는 화면만
         public bool Reflip(Match m, Player p, CoinAsk ask) { return MatchFlow.AiWantsReflip(m, p, ask); }
 
-        // 비교값(실수)의 부호 — JS 정렬은 비교값 > 0이면 b가 앞, NaN은 0으로 본다
-        static int Sign(double d) { return d > 0 ? 1 : d < 0 ? -1 : 0; }
+        // 비교값(실수)의 부호 — JS 정렬은 비교값 > 0이면 b가 앞, NaN은 0으로 본다(AiHard도 쓴다)
+        internal static int Sign(double d) { return d > 0 ? 1 : d < 0 ? -1 : 0; }
 
         // 704–710 unitValue(p, c, r): 환산 레벨 + 1:1 승률 보정 + 역할 보정
         public static double UnitValue(Player p, CardDef c, string r)

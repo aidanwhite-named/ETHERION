@@ -4,8 +4,9 @@ using Etherion.Core.Js;
 
 namespace Etherion.Core.Data
 {
-    // 엔진 · 판 진행이 부르는 cards.js 함수(기준 커밋 b7deed93): cardCost 143 · pinModesOf 156-164 · pinAbilities 166-175 · sgnNum 177 ·
-    // itemAbilities 209-257 · abilSlotsOf 264-278 · unitAbilSlots 280-284 · isPinAb 316 · itemClasses 679 · isAllClass 680 · classFits 681 ·
+    // 엔진 · 판 진행 · 컴퓨터가 부르는 cards.js 함수(기준 커밋 b7deed93): cardCost 143 · pinModesOf 156-164 · pinAbilities 166-175 · sgnNum 177 ·
+    // isUniqueCard 181 · uniqueKinds 182 · uniqueBlock 183-187 · maxCopiesOf 189 ·
+    // itemAbilities 209-257 · abilSlotsOf 264-278 · unitAbilSlots 280-284 · isPinAb 316 · cardsOfGroup 673 · itemClasses 679 · isAllClass 680 · classFits 681 ·
     // canEquip 682 · classTagText 684-688. 능력 묶음(gift · 아이템 · 이번 턴 grant)은 AbSrc로 열쇠 → JS 값을 읽는다.
     //   - ABIL_SLOT_CACHE(WeakMap)는 옮기지 않는다: 데이터가 판 동안 바뀌지 않아 결과가 같다(정적 가변 상태 금지).
     //   - ON_EQUIP_KW(/^\[생명 \+/)는 글 앞머리 비교로(데이터 KW.ON_EQUIP_KW와 같은지 시험이 본다).
@@ -79,6 +80,33 @@ namespace Etherion.Core.Data
         {
             return v > 0 ? "+" + JsMath.NumberToString(v) : v < 0 ? "−" + JsMath.NumberToString(Math.Abs(v)) : "0";
         }
+
+        // 181 isUniqueCard(c): 유니크(강화 특수능력 gift.u를 가진 유닛). 옮긴 곳은 모두 카드 id를 넘긴다(모르는 id는 거짓)
+        public static bool IsUniqueCard(GameData D, string id)
+        {
+            CardDef c;
+            return id != null && D.CARDS.TryGetValue(id, out c) && c.type == "unit" && c.gift != null && !string.IsNullOrEmpty(c.gift.u);
+        }
+
+        // 182 uniqueKinds(cards): 덱에 1장 넘게 든 유니크 카드 id(for…in 차례)
+        public static List<string> UniqueKinds(GameData D, OrderedMap<string, int> cards)
+        {
+            var r = new List<string>();
+            if (cards != null) foreach (var kv in cards) if (kv.Value > 0 && IsUniqueCard(D, kv.Key)) r.Add(kv.Key);
+            return r;
+        }
+
+        // 183–187 uniqueBlock(cards, id): id를 하나 더 넣으면 유니크 종류 상한(UNIQUE_DECK_MAX)을 넘는가 — 넘으면 까닭 글, 아니면 null.
+        //   이미 든 유니크(cards[id] > 0)는 종류가 늘지 않아 null
+        public static string UniqueBlock(GameData D, OrderedMap<string, int> cards, string id)
+        {
+            int max = D.T.UNIQUE_DECK_MAX, have;
+            if (!IsUniqueCard(D, id) || (cards != null && cards.TryGetValue(id, out have) && have > 0)) return null;
+            return UniqueKinds(D, cards).Count >= max ? "유니크는 덱에 " + max + "종까지 넣을 수 있습니다." : null;
+        }
+
+        // 189 maxCopiesOf(c): 덱에 넣을 수 있는 최대 장수 — 카드의 limit, 없으면(0) RULES.maxCopies. 옮긴 곳은 카드를 넘긴다
+        public static int MaxCopiesOf(GameData D, CardDef c) { return c != null && c.limit != 0 ? c.limit : D.RULES.maxCopies; }
 
         // isPinAb(raw): "[고정: …]" · "[버팀: …]" · "[눌림: …]"
         public static bool IsPinAb(GameData D, string raw)
@@ -176,6 +204,15 @@ namespace Etherion.Core.Data
             int room = Math.Max(0, D.T.ABIL_CAP - own.Count);
             var r = new UnitSlots { own = own, keep = new List<AbSlot>(), cut = new List<AbSlot>() };
             for (int i = 0; i < all.Count; i++) (i < room ? r.keep : r.cut).Add(all[i]);
+            return r;
+        }
+
+        // 673 cardsOfGroup(g): CARD_LIST.filter(c => c.group === g). C#의 CARD_LIST는 깃발 파일 차례라 JS 전체 차례와 다르지만,
+        //   한 깃발로 거른 차례는 같다(R17 — tools/oracle/test.js가 깃발마다 지킨다)
+        public static List<CardDef> CardsOfGroup(GameData D, string g)
+        {
+            var r = new List<CardDef>();
+            foreach (var c in D.CARD_LIST) if (c.group == g) r.Add(c);
             return r;
         }
 
