@@ -63,3 +63,15 @@ tools/oracle/golden/*
 !tools/oracle/golden/crafted/
 !tools/oracle/golden/fields.json
 !tools/oracle/golden/coverage.json
+
+# Unity 에디터가 만드는 캐시 · 빌드 찌꺼기
+unity/*/[Ll]ibrary/
+unity/*/[Tt]emp/
+unity/*/[Ll]ogs/
+unity/*/[Uu]ser[Ss]ettings/
+unity/*/[Oo]bj/
+unity/*/[Bb]uild/
+unity/*/[Bb]uilds/
+
+# 오라클 계정 ID (tools/deploy_oci.sh가 읽음) — 올리지 않음
+tools/oci.env

@@ -1,0 +1,694 @@
+{
+  "config": {
+    "daily": 3,
+    "weekly": 3,
+    "rerollPerDay": 1,
+    "allDailySpins": 1,
+    "starDaily": 1,
+    "starWeekly": 3,
+    "stars": [
+      {
+        "n": 3,
+        "spins": 2
+      },
+      {
+        "n": 7,
+        "gold": 300
+      },
+      {
+        "n": 12,
+        "card": {
+          "uncommon": 1
+        }
+      },
+      {
+        "n": 18,
+        "card": {
+          "rare": 0.9,
+          "epic": 0.1
+        }
+      },
+      {
+        "n": 25,
+        "card": {
+          "epic": 0.85,
+          "unique": 0.15
+        },
+        "title": "starkeeper"
+      }
+    ],
+    "rank": {
+      "win": 20,
+      "up": 6,
+      "lose": 12,
+      "floorTiers": 2
+    },
+    "tiers": [
+      {
+        "id": "novice",
+        "name": "견습",
+        "pts": 0,
+        "gold": 0
+      },
+      {
+        "id": "knight",
+        "name": "기사",
+        "pts": 100,
+        "gold": 300
+      },
+      {
+        "id": "warden",
+        "name": "수호자",
+        "pts": 300,
+        "gold": 800
+      },
+      {
+        "id": "hero",
+        "name": "영웅",
+        "pts": 600,
+        "gold": 1500,
+        "title": "hero"
+      },
+      {
+        "id": "legend",
+        "name": "전설",
+        "pts": 1000,
+        "gold": 2500,
+        "title": "legend"
+      },
+      {
+        "id": "astral",
+        "name": "성좌",
+        "pts": 1500,
+        "gold": 4000,
+        "title": "astral"
+      }
+    ],
+    "book": [
+      {
+        "p": 40,
+        "gold": 200
+      },
+      {
+        "p": 60,
+        "gold": 500
+      },
+      {
+        "p": 80,
+        "gold": 1000
+      },
+      {
+        "p": 100,
+        "gold": 2000,
+        "title": "flag"
+      }
+    ]
+  },
+  "daily": [
+    {
+      "id": "play",
+      "weight": 3,
+      "goal": 3,
+      "gold": 150,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "대전 3판 마치기"
+    },
+    {
+      "id": "win",
+      "weight": 3,
+      "goal": 2,
+      "gold": 200,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "대전에서 2번 이기기"
+    },
+    {
+      "id": "kill",
+      "weight": 3,
+      "goal": 15,
+      "gold": 150,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "상대 유닛 15개 쓰러뜨리기"
+    },
+    {
+      "id": "flag",
+      "weight": 2,
+      "goal": 1,
+      "gold": 200,
+      "needsFlag": true,
+      "disabled": false,
+      "sampleText": "「도르마크의 심장불」 깃발로 이기기"
+    },
+    {
+      "id": "pil",
+      "weight": 2,
+      "goal": 1,
+      "gold": 200,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "성로 순례의 관문 하나 이기기"
+    },
+    {
+      "id": "hard",
+      "weight": 2,
+      "goal": 1,
+      "gold": 250,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "컴퓨터와 대전(어려움)에서 이기기"
+    },
+    {
+      "id": "quick",
+      "weight": 1,
+      "goal": 1,
+      "gold": 200,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "14턴 안에 이기기"
+    },
+    {
+      "id": "long",
+      "weight": 1,
+      "goal": 1,
+      "gold": 150,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "20턴 넘게 버틴 판 마치기"
+    },
+    {
+      "id": "wheel",
+      "weight": 2,
+      "goal": 2,
+      "gold": 100,
+      "needsFlag": false,
+      "disabled": true,
+      "sampleText": "크로네아의 수레바퀴 2번 돌리기"
+    },
+    {
+      "id": "online",
+      "weight": 1,
+      "goal": 1,
+      "gold": 200,
+      "needsFlag": false,
+      "disabled": true,
+      "sampleText": "온라인 대전 1판 마치기"
+    }
+  ],
+  "weekly": [
+    {
+      "id": "w_win",
+      "weight": 3,
+      "goal": 10,
+      "gold": 1000,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "이번 주 10번 이기기"
+    },
+    {
+      "id": "w_play",
+      "weight": 3,
+      "goal": 20,
+      "gold": 800,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "이번 주 대전 20판 마치기"
+    },
+    {
+      "id": "w_kill",
+      "weight": 3,
+      "goal": 100,
+      "gold": 900,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "이번 주 상대 유닛 100개 쓰러뜨리기"
+    },
+    {
+      "id": "w_pil",
+      "weight": 2,
+      "goal": 3,
+      "gold": 1000,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "성로 순례 첫 승 3일"
+    },
+    {
+      "id": "w_hard",
+      "weight": 2,
+      "goal": 3,
+      "gold": 1000,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "컴퓨터와 대전(어려움)에서 3번 이기기"
+    },
+    {
+      "id": "w_flags",
+      "weight": 2,
+      "goal": 2,
+      "gold": 1000,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "서로 다른 깃발 2개로 이기기"
+    },
+    {
+      "id": "w_upgrade",
+      "weight": 1,
+      "goal": 1,
+      "gold": 600,
+      "needsFlag": false,
+      "disabled": false,
+      "sampleText": "강화 카드 1장 만들기"
+    },
+    {
+      "id": "w_online",
+      "weight": 1,
+      "goal": 3,
+      "gold": 900,
+      "needsFlag": false,
+      "disabled": true,
+      "sampleText": "온라인 대전 3판 마치기"
+    }
+  ],
+  "achievements": [
+    {
+      "id": "m1",
+      "cat": "전투",
+      "tier": 1,
+      "name": "첫 발걸음",
+      "text": "대전 1판 마치기",
+      "goal": 1,
+      "gold": 50,
+      "title": ""
+    },
+    {
+      "id": "m25",
+      "cat": "전투",
+      "tier": 2,
+      "name": "단련",
+      "text": "대전 25판 마치기",
+      "goal": 25,
+      "gold": 300,
+      "title": ""
+    },
+    {
+      "id": "m100",
+      "cat": "전투",
+      "tier": 3,
+      "name": "백 번의 전장",
+      "text": "대전 100판 마치기",
+      "goal": 100,
+      "gold": 800,
+      "title": ""
+    },
+    {
+      "id": "m1000",
+      "cat": "전투",
+      "tier": 5,
+      "name": "천 번의 전장",
+      "text": "대전 1,000판 마치기",
+      "goal": 1000,
+      "gold": 5000,
+      "title": "thousand"
+    },
+    {
+      "id": "w1",
+      "cat": "전투",
+      "tier": 1,
+      "name": "첫 승리",
+      "text": "대전에서 처음 이기기",
+      "goal": 1,
+      "gold": 100,
+      "title": ""
+    },
+    {
+      "id": "w10",
+      "cat": "전투",
+      "tier": 2,
+      "name": "승리의 맛",
+      "text": "10번 이기기",
+      "goal": 10,
+      "gold": 300,
+      "title": ""
+    },
+    {
+      "id": "w100",
+      "cat": "전투",
+      "tier": 4,
+      "name": "백전의 정복자",
+      "text": "100번 이기기",
+      "goal": 100,
+      "gold": 2000,
+      "title": "veteran"
+    },
+    {
+      "id": "w500",
+      "cat": "전투",
+      "tier": 5,
+      "name": "불패의 전설",
+      "text": "500번 이기기",
+      "goal": 500,
+      "gold": 5000,
+      "title": "unbeaten"
+    },
+    {
+      "id": "k10",
+      "cat": "전투",
+      "tier": 1,
+      "name": "첫 사냥",
+      "text": "상대 유닛 10개 쓰러뜨리기",
+      "goal": 10,
+      "gold": 50,
+      "title": ""
+    },
+    {
+      "id": "k200",
+      "cat": "전투",
+      "tier": 2,
+      "name": "사냥꾼",
+      "text": "상대 유닛 200개 쓰러뜨리기",
+      "goal": 200,
+      "gold": 300,
+      "title": ""
+    },
+    {
+      "id": "k1000",
+      "cat": "전투",
+      "tier": 3,
+      "name": "전장의 폭풍",
+      "text": "상대 유닛 1,000개 쓰러뜨리기",
+      "goal": 1000,
+      "gold": 800,
+      "title": ""
+    },
+    {
+      "id": "k5000",
+      "cat": "전투",
+      "tier": 5,
+      "name": "멸망의 그림자",
+      "text": "상대 유닛 5,000개 쓰러뜨리기",
+      "goal": 5000,
+      "gold": 4000,
+      "title": "doom"
+    },
+    {
+      "id": "quick",
+      "cat": "전투",
+      "tier": 2,
+      "name": "번개 같은 승리",
+      "text": "12턴 안에 이기기",
+      "goal": 1,
+      "gold": 300,
+      "title": ""
+    },
+    {
+      "id": "long",
+      "cat": "전투",
+      "tier": 2,
+      "name": "끝없는 전투",
+      "text": "30턴 넘게 이어진 판 마치기",
+      "goal": 1,
+      "gold": 300,
+      "title": ""
+    },
+    {
+      "id": "h1",
+      "cat": "강적",
+      "tier": 2,
+      "name": "강적",
+      "text": "컴퓨터와 대전(어려움)에서 처음 이기기",
+      "goal": 1,
+      "gold": 200,
+      "title": ""
+    },
+    {
+      "id": "h25",
+      "cat": "강적",
+      "tier": 3,
+      "name": "강자를 무릎 꿇린 자",
+      "text": "어려움에서 25번 이기기",
+      "goal": 25,
+      "gold": 800,
+      "title": "giantslayer"
+    },
+    {
+      "id": "h100",
+      "cat": "강적",
+      "tier": 4,
+      "name": "어둠도 두렵지 않다",
+      "text": "어려움에서 100번 이기기",
+      "goal": 100,
+      "gold": 2000,
+      "title": ""
+    },
+    {
+      "id": "f2",
+      "cat": "깃발",
+      "tier": 2,
+      "name": "두 번째 깃발",
+      "text": "서로 다른 깃발 2개로 이기기",
+      "goal": 2,
+      "gold": 300,
+      "title": ""
+    },
+    {
+      "id": "fac3",
+      "cat": "깃발",
+      "tier": 3,
+      "name": "세 근원의 맹약",
+      "text": "세 진영(거인 · 용 · 신)의 깃발로 모두 이기기",
+      "goal": 3,
+      "gold": 1000,
+      "title": "threefac"
+    },
+    {
+      "id": "p1",
+      "cat": "순례",
+      "tier": 1,
+      "name": "순례의 첫걸음",
+      "text": "성로 순례 첫 승 받기",
+      "goal": 1,
+      "gold": 100,
+      "title": ""
+    },
+    {
+      "id": "pd1",
+      "cat": "순례",
+      "tier": 3,
+      "name": "망각의 숲 너머",
+      "text": "망각의 숲(아홉째 관문) 이기기",
+      "goal": 1,
+      "gold": 600,
+      "title": "forest"
+    },
+    {
+      "id": "p30",
+      "cat": "순례",
+      "tier": 4,
+      "name": "순례자의 길",
+      "text": "순례 첫 승 30일",
+      "goal": 30,
+      "gold": 1500,
+      "title": "pilgrim"
+    },
+    {
+      "id": "pd20",
+      "cat": "순례",
+      "tier": 5,
+      "name": "망각의 숲의 군주",
+      "text": "망각의 숲 20번 이기기",
+      "goal": 20,
+      "gold": 4000,
+      "title": "forestlord"
+    },
+    {
+      "id": "u1",
+      "cat": "수집",
+      "tier": 1,
+      "name": "첫 강화",
+      "text": "강화 카드 1장 만들기",
+      "goal": 1,
+      "gold": 150,
+      "title": ""
+    },
+    {
+      "id": "u10",
+      "cat": "수집",
+      "tier": 3,
+      "name": "운명을 벼리는 자",
+      "text": "강화 카드 10장 만들기",
+      "goal": 10,
+      "gold": 800,
+      "title": "smith"
+    },
+    {
+      "id": "c40",
+      "cat": "수집",
+      "tier": 2,
+      "name": "모으는 기쁨",
+      "text": "내 깃발 카드 40% 모으기 (최대 장수 기준)",
+      "goal": 40,
+      "gold": 300,
+      "title": ""
+    },
+    {
+      "id": "c60",
+      "cat": "수집",
+      "tier": 3,
+      "name": "두터운 도감",
+      "text": "내 깃발 카드 60% 모으기",
+      "goal": 60,
+      "gold": 800,
+      "title": ""
+    },
+    {
+      "id": "c80",
+      "cat": "수집",
+      "tier": 4,
+      "name": "끝없는 보고",
+      "text": "내 깃발 카드 80% 모으기",
+      "goal": 80,
+      "gold": 2000,
+      "title": ""
+    },
+    {
+      "id": "c100",
+      "cat": "수집",
+      "tier": 5,
+      "name": "만물 보고의 주인",
+      "text": "내 깃발 카드를 모두 최대 장수까지",
+      "goal": 100,
+      "gold": 5000,
+      "title": "collector"
+    },
+    {
+      "id": "o1",
+      "cat": "온라인",
+      "tier": 2,
+      "name": "첫 결투",
+      "text": "온라인 대전에서 처음 이기기",
+      "goal": 1,
+      "gold": 300,
+      "title": ""
+    },
+    {
+      "id": "o25",
+      "cat": "온라인",
+      "tier": 4,
+      "name": "결투의 제왕",
+      "text": "온라인 대전에서 25번 이기기",
+      "goal": 25,
+      "gold": 2000,
+      "title": "duelist"
+    },
+    {
+      "id": "q10",
+      "cat": "퀘스트",
+      "tier": 2,
+      "name": "맡은 일",
+      "text": "퀘스트 10개 완료하기",
+      "goal": 10,
+      "gold": 300,
+      "title": ""
+    },
+    {
+      "id": "q50",
+      "cat": "퀘스트",
+      "tier": 3,
+      "name": "믿음직한 손",
+      "text": "퀘스트 50개 완료하기",
+      "goal": 50,
+      "gold": 800,
+      "title": ""
+    },
+    {
+      "id": "q200",
+      "cat": "퀘스트",
+      "tier": 4,
+      "name": "꺾이지 않는 맹세",
+      "text": "퀘스트 200개 완료하기",
+      "goal": 200,
+      "gold": 2000,
+      "title": "diligent"
+    },
+    {
+      "id": "s25",
+      "cat": "퀘스트",
+      "tier": 3,
+      "name": "별자리의 수호자",
+      "text": "한 주에 별 25개 모으기",
+      "goal": 1,
+      "gold": 800,
+      "title": ""
+    },
+    {
+      "id": "lv5",
+      "cat": "모험가",
+      "tier": 1,
+      "name": "이름을 알리다",
+      "text": "모험가 레벨 5",
+      "goal": 5,
+      "gold": 100,
+      "title": ""
+    },
+    {
+      "id": "lv15",
+      "cat": "모험가",
+      "tier": 3,
+      "name": "이름난 모험가",
+      "text": "모험가 레벨 15",
+      "goal": 15,
+      "gold": 800,
+      "title": ""
+    },
+    {
+      "id": "lv30",
+      "cat": "모험가",
+      "tier": 5,
+      "name": "살아 있는 전설",
+      "text": "모험가 레벨 30",
+      "goal": 30,
+      "gold": 5000,
+      "title": ""
+    },
+    {
+      "id": "r2",
+      "cat": "온라인",
+      "tier": 3,
+      "name": "기사 서임",
+      "text": "온라인 등급 기사 오르기",
+      "goal": 1,
+      "gold": 500,
+      "title": ""
+    },
+    {
+      "id": "r4",
+      "cat": "온라인",
+      "tier": 4,
+      "name": "영웅의 왕좌",
+      "text": "온라인 등급 영웅 오르기",
+      "goal": 3,
+      "gold": 1500,
+      "title": ""
+    }
+  ],
+  "titles": {
+    "veteran": "백전의 정복자",
+    "unbeaten": "꺾이지 않는 왕관",
+    "thousand": "천 전장을 걸은 자",
+    "doom": "종말을 부르는 자",
+    "giantslayer": "강자를 무릎 꿇린 자",
+    "forest": "망각을 건넌 자",
+    "pilgrim": "성로의 영원한 순례자",
+    "forestlord": "망각의 숲의 군주",
+    "threefac": "세 근원과 맹약한 자",
+    "smith": "운명을 벼리는 자",
+    "duelist": "결투의 제왕",
+    "diligent": "맹세를 저버리지 않는 자",
+    "starkeeper": "별자리의 수호자",
+    "collector": "만물 보고의 주인",
+    "hero": "영웅의 왕좌",
+    "legend": "전설의 왕관",
+    "astral": "성좌에 오른 자"
+  }
+}
