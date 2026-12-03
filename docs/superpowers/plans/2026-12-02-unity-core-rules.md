@@ -520,8 +520,8 @@ tools/oracle/
 **Interfaces:**
 - Produces:
   - `sealed class AiHard : IMoveSource { AiHard(int sims = 10); }` — 시뮬 횟수는 생성자 값만 쓴다(JS headless · 검산의 `HARD.sims` 10과 같음). 실제 시간은 보지 않는다.
-  - `static OrderedMap<string,int> AiDeck.Build(GameData D, string group, OrderedMap<string,int> playerDeck, Func<double> rand)` — 매개변수는 JS `aideck.js`를 읽고 맞춘다(`rand`가 필요 없으면 뺀다).
-  - `static double Grades.DeckScore(GameData D, OrderedMap<string,int> deck)`, `static string Grades.GradeOf(CardDef c)`
+  - `static AiDeckResult AiDeck.AiDeckFor(GameData D, string oppGroup, string myGroup, OrderedMap<string,int> myCards, double? scale, double? seed)` · `AiDeck.AiDeckBuild(GameData D, string g, double target, Func<double> rnd)` — JS `aideck.js` 이름 · 매개변수 그대로(R37, 계획이 코드를 따른다).
+  - `static DeckScoreResult Grades.DeckScore(GameData D, OrderedMap<string,int> cards)`(`{total, grade, lv, n}`), `static string Grades.GradeOf(GameData D, CardDef c)`
 - 비교 지점: 판의 `ai` 사건 뒤 `state`.
 
 - [ ] **Step 1**: `Matches_Hard_MatchGolden`, `AiDeck_MatchesGolden`(`aideck.jsonl` 모두 같음), `Grades_DeckScore_StarterDecks`(9깃발 기본 덱 점수가 JS 값과 같음 — 기록기가 `aideck.jsonl` 머리에 남긴 값).
