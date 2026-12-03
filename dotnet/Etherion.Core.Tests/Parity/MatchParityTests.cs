@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
-using System.Text;
 using Etherion.Core.Canonical;
 using Etherion.Core.Combat;
 using Etherion.Core.Data;
@@ -17,335 +15,6 @@ using Xunit.Abstractions;
 
 namespace Etherion.Core.Tests.Parity
 {
-    // canon JSON 글을 나무로 만들지 않고 값의 경계만 찾는다 — 큰 matches 줄의 state · steps는 원문 조각 그대로 견준다
-    // (정답 줄은 canon이라 조각 = 그 값의 canon 글).
-    public static class RawJson
-    {
-        // s[i]에서 시작하는 값 하나의 끝(바로 다음 글자 자리)
-        public static int Skip(string s, int i)
-        {
-            char c = s[i];
-            if (c == '"')
-            {
-                for (i++; s[i] != '"'; i++) if (s[i] == '\\') i++;
-                return i + 1;
-            }
-            if (c == '{' || c == '[')
-            {
-                int depth = 0;
-                for (; i < s.Length; i++)
-                {
-                    char x = s[i];
-                    if (x == '"') { i = Skip(s, i) - 1; continue; }
-                    if (x == '{' || x == '[') depth++;
-                    else if (x == '}' || x == ']') { depth--; if (depth == 0) return i + 1; }
-                }
-                throw new InvalidDataException("unterminated JSON value");
-            }
-            while (i < s.Length && s[i] != ',' && s[i] != '}' && s[i] != ']') i++;
-            return i;
-        }
-
-        // s[at] == '{' — 열쇠마다 값의 [시작, 끝)
-        public static List<(string key, int start, int end)> Members(string s, int at)
-        {
-            var r = new List<(string, int, int)>();
-            if (s[at] != '{') throw new InvalidDataException("not a JSON object at " + at);
-            int i = at + 1;
-            if (s[i] == '}') return r;
-            for (;;)
-            {
-                int k0 = i; i = Skip(s, i);
-                var key = (string)TestJson.Parse(s.Substring(k0, i - k0));
-                if (s[i] != ':') throw new InvalidDataException("':' expected at " + i);
-                int v0 = ++i; i = Skip(s, i);
-                r.Add((key, v0, i));
-                if (s[i] == ',') { i++; continue; }
-                if (s[i] == '}') return r;
-                throw new InvalidDataException("',' or '}' expected at " + i);
-            }
-        }
-
-        // s[at] == '[' — 원소마다 [시작, 끝)
-        public static List<(int start, int end)> Elements(string s, int at)
-        {
-            var r = new List<(int, int)>();
-            if (s[at] != '[') throw new InvalidDataException("not a JSON array at " + at);
-            int i = at + 1;
-            if (s[i] == ']') return r;
-            for (;;)
-            {
-                int v0 = i; i = Skip(s, i);
-                r.Add((v0, i));
-                if (s[i] == ',') { i++; continue; }
-                if (s[i] == ']') return r;
-                throw new InvalidDataException("',' or ']' expected at " + i);
-            }
-        }
-    }
-
-    // 정답 사건 하나: 열쇠 → 원문 값(state · steps는 답, 나머지는 물음)
-    public sealed class GoldenEv
-    {
-        public string raw;
-        public OrderedMap<string, string> members = new OrderedMap<string, string>();
-        public string t;
-
-        public object Q(string k) { return members.ContainsKey(k) ? TestJson.Parse(members[k]) : null; }
-    }
-
-    // 물음만 남긴 사람 쪽 수(R29: GoldenMoves는 state · steps · result를 보지 않는다)
-    public sealed class GoldenMove
-    {
-        public string t, fn;
-        public int who = -1, p = -1, turn, n, uid, idx;
-        public List<object> a;
-        public List<int> u, hand;
-    }
-
-    public sealed class GoldenMatch
-    {
-        public string id, set;
-        public long seed;
-        public bool verify;
-        public SideCfg p0, p1;
-        public List<GoldenEv> timeline = new List<GoldenEv>();
-        public string result;       // 답(원문)
-
-        public static GoldenMatch Read(string line)
-        {
-            var g = new GoldenMatch();
-            foreach (var (k, s, e) in RawJson.Members(line, 0))
-            {
-                var raw = line.Substring(s, e - s);
-                switch (k)
-                {
-                    case "id": g.id = (string)TestJson.Parse(raw); break;
-                    case "set": g.set = (string)TestJson.Parse(raw); break;
-                    case "seed": g.seed = Long((double)TestJson.Parse(raw), "seed"); break;
-                    case "verify": g.verify = (bool)TestJson.Parse(raw); break;
-                    case "p0": g.p0 = Side((OrderedMap<string, object>)TestJson.Parse(raw)); break;
-                    case "p1": g.p1 = Side((OrderedMap<string, object>)TestJson.Parse(raw)); break;
-                    case "result": g.result = raw; break;
-                    case "timeline":
-                        foreach (var (es, ee) in RawJson.Elements(line, s))
-                        {
-                            var ev = new GoldenEv { raw = line.Substring(es, ee - es) };
-                            foreach (var (ek, vs, ve) in RawJson.Members(line, es)) ev.members[ek] = line.Substring(vs, ve - vs);
-                            ev.t = (string)ev.Q("t");
-                            g.timeline.Add(ev);
-                        }
-                        break;
-                    default: throw new InvalidDataException("matches line: unknown key " + k);
-                }
-            }
-            return g;
-        }
-
-        static SideCfg Side(OrderedMap<string, object> o)
-        {
-            var cards = new OrderedMap<string, int>();
-            foreach (List<object> pair in (List<object>)o["cards"]) cards[(string)pair[0]] = Int(pair[1], "cards");
-            return new SideCfg
-            {
-                name = (string)o["name"], group = (string)o["group"], cards = cards, isAI = (bool)o["isAI"],
-                ai = o["ai"] == null ? JsNullable<string>.Null : JsNullable<string>.Of((string)o["ai"]),
-            };
-        }
-
-        public static int Int(object v, string what)
-        {
-            var d = (double)v;
-            if (d != Math.Floor(d)) throw new InvalidDataException(what + " is not an integer");
-            return JsMath.ToInt32(d);
-        }
-
-        static long Long(double d, string what)
-        {
-            if (d != Math.Floor(d) || d < 0 || d > 4294967295.0) throw new InvalidDataException(what + " is not a uint32");
-            return (long)d;   // js-ok: 위에서 정수 · 범위를 보았다
-        }
-
-        // 기록기 playMatch의 cfg(tools/oracle/record.js 161) — replay · replayAll은 JS가 [](봇이 사람 쪽을 둔다)이지만 C#은 GoldenMoves가 둔다
-        public MatchCfg Cfg()
-        {
-            return new MatchCfg { mode = "ai", speed = 0, headless = true, seed = seed, verify = verify, p0 = p0.Clone(), p1 = p1.Clone() };
-        }
-
-        // 사람 쪽 수만(record.js scriptDeciders와 같은 거름)
-        public List<GoldenMove> Moves()
-        {
-            Func<int, bool> human = i => (i == 0 ? p0 : p1).isAI != true;
-            var q = new List<GoldenMove>();
-            foreach (var e in timeline)
-            {
-                var m = new GoldenMove { t = e.t };
-                if (e.t == "mull" || e.t == "act" || e.t == "order" || e.t == "ready")
-                {
-                    m.who = Int(e.Q("who"), "who");
-                    if (!human(m.who)) continue;
-                    if (e.t == "mull") m.u = ((List<object>)e.Q("u")).Select(x => Int(x, "u")).ToList();
-                    if (e.t == "order") m.hand = ((List<object>)e.Q("hand")).Select(x => Int(x, "hand")).ToList();
-                    if (e.t == "act") { m.fn = (string)e.Q("fn"); m.a = (List<object>)e.Q("a"); }
-                    q.Add(m);
-                }
-                else if (e.t == "coin")
-                {
-                    m.p = Int(e.Q("p"), "p");
-                    if (!human(m.p)) continue;
-                    m.turn = Int(e.Q("turn"), "turn"); m.n = Int(e.Q("n"), "n"); m.uid = Int(e.Q("uid"), "uid"); m.idx = Int(e.Q("idx"), "idx");
-                    q.Add(m);
-                }
-            }
-            return q;
-        }
-    }
-
-    // 정답과 처음 갈라진 자리를 들고 판을 멈춘다
-    public sealed class DivergedException : Exception
-    {
-        public readonly Divergence d;
-        public DivergedException(Divergence d) : base(d.ToString()) { this.d = d; }
-    }
-
-    // C#이 낸 사건을 정답 timeline과 차례로 견준다(사건마다 그 자리에서 — 처음 다른 곳에서 던진다)
-    public sealed class Checker
-    {
-        readonly GoldenMatch g;
-        int k;
-
-        public Checker(GoldenMatch g) { this.g = g; }
-        public int Next { get { return k; } }
-
-        public static string N(int v) { return Canon.WriteValue(v); }
-
-        public void Emit(string t, params (string key, string raw)[] fields)
-        {
-            if (k >= g.timeline.Count)
-                throw new DivergedException(new Divergence { step = k, path = "timeline[" + k + "]", expected = StepDiff.None, actual = t });
-            var e = g.timeline[k];
-            var all = fields.Concat(new[] { ("t", Canon.WriteValue(t)) }).ToList();
-            JsSort.Stable(all, (x, y) => string.CompareOrdinal(x.Item1, y.Item1));
-            var sb = new StringBuilder("{");
-            for (int i = 0; i < all.Count; i++) { if (i > 0) sb.Append(','); sb.Append(Canon.WriteValue(all[i].Item1)).Append(':').Append(all[i].Item2); }
-            sb.Append('}');
-            if (!string.Equals(sb.ToString(), e.raw, StringComparison.Ordinal)) throw new DivergedException(Diff(k, e, all));
-            k++;
-        }
-
-        static Divergence Diff(int k, GoldenEv e, List<(string key, string raw)> act)
-        {
-            var root = "timeline[" + k + "]";
-            var am = new OrderedMap<string, string>();
-            foreach (var (key, raw) in act) am[key] = raw;
-            // t부터 — 사건 종류가 다르면 나머지는 견줄 뜻이 없다
-            if (!am.ContainsKey("t") || !e.members.ContainsKey("t") || am["t"] != e.members["t"])
-                return new Divergence { step = k, path = root + ".t", expected = e.members.ContainsKey("t") ? e.members["t"] : StepDiff.Absent, actual = am.ContainsKey("t") ? am["t"] : StepDiff.Absent };
-            var keys = e.members.Select(x => x.Key).Union(am.Select(x => x.Key)).OrderBy(x => x, StringComparer.Ordinal);
-            foreach (var key in keys)
-            {
-                var path = root + "." + key;
-                bool he = e.members.ContainsKey(key), ha = am.ContainsKey(key);
-                if (!he || !ha) return new Divergence { step = k, path = path, expected = he ? e.members[key] : StepDiff.Absent, actual = ha ? am[key] : StepDiff.Absent };
-                string ex = e.members[key], ac = am[key];
-                if (string.Equals(ex, ac, StringComparison.Ordinal)) continue;
-                if (key == "state") return StepDiff.Inside(k, path, ex, ac);
-                if (key == "steps")
-                {
-                    var d = StepDiff.First(Split(ex), Split(ac));
-                    if (d != null) { d.path = root + "." + d.path; d.step = k; return d; }
-                }
-                return new Divergence { step = k, path = path, expected = ex, actual = ac };
-            }
-            return new Divergence { step = k, path = root, expected = e.raw, actual = "(same members, different text)" };
-        }
-
-        static List<string> Split(string arr) { return RawJson.Elements(arr, 0).Select(x => arr.Substring(x.start, x.end - x.start)).ToList(); }
-
-        // 판이 끝난 뒤: 사건 수 · result
-        public void Done(Match m)
-        {
-            if (k != g.timeline.Count)
-                throw new DivergedException(new Divergence { step = k, path = "timeline[" + k + "]", expected = g.timeline[k].raw.Length > 300 ? g.timeline[k].t : g.timeline[k].raw, actual = StepDiff.None });
-            var r = new OrderedMap<string, object>();
-            r["winner"] = m.winner; r["turn"] = m.turn; r["broken"] = m.broken; r["kills"] = m.kills.ToList();
-            var got = Canon.WriteValue(r);
-            if (!string.Equals(got, g.result, StringComparison.Ordinal))
-                throw new DivergedException(StepDiff.Inside(k, "result", g.result, got) ?? new Divergence { step = k, path = "result", expected = g.result, actual = got });
-        }
-    }
-
-    // 시험용 수: 정답 timeline의 사람 쪽 수를 그대로 둔다(record.js scriptDeciders와 같음 — 두 쪽이 한 줄을 차례로 읽는다).
-    // 둔 수는 그 자리에서 Checker에 사건으로 넘긴다(state = 그 수를 둔 뒤의 판).
-    public sealed class GoldenMoves : IMoveSource
-    {
-        readonly List<GoldenMove> q;
-        readonly Checker chk;
-        int at;
-
-        public GoldenMoves(List<GoldenMove> q, Checker chk) { this.q = q; this.chk = chk; }
-        public int Left { get { return q.Count - at; } }
-
-        static string S(Match m) { return Canon.Write(m); }
-
-        public void Mulligan(Match m, Player p)
-        {
-            var e = at < q.Count ? q[at] : null;
-            if (e == null || e.t != "mull" || e.who != p.idx) return;
-            at++;
-            MatchFlow.Mulligan(m, p, e.u);
-            chk.Emit("mull", ("state", S(m)), ("u", Canon.WriteValue(e.u)), ("who", Checker.N(p.idx)));
-        }
-
-        public void Prep(Match m, Player p)
-        {
-            for (;;)
-            {
-                var e = at < q.Count ? q[at] : null;
-                at++;
-                if (e == null || e.who != p.idx || e.t == "mull" || e.t == "coin")
-                    throw new DivergedException(new Divergence { step = chk.Next, path = "timeline[" + chk.Next + "]", expected = e == null ? StepDiff.None : e.t + "/" + (e.who >= 0 ? e.who : e.p), actual = "prep of player " + p.idx });
-                if (e.t == "ready") { chk.Emit("ready", ("who", Checker.N(p.idx))); return; }
-                if (e.t == "order")
-                {
-                    MatchFlow.Reorder(m, p, e.hand);
-                    chk.Emit("order", ("hand", Canon.WriteValue(e.hand)), ("state", S(m)), ("who", Checker.N(p.idx)));
-                    continue;
-                }
-                if (!Act(m, p, e.fn, e.a))
-                    throw new DivergedException(new Divergence { step = chk.Next, path = "timeline[" + chk.Next + "]." + e.fn, expected = "true", actual = "false (C# refused the move)" });
-                chk.Emit("act", ("a", Canon.WriteValue(e.a)), ("fn", Canon.WriteValue(e.fn)), ("state", S(m)), ("who", Checker.N(p.idx)));
-            }
-        }
-
-        public bool Reflip(Match m, Player p, CoinAsk ask)
-        {
-            var e = at < q.Count ? q[at] : null;
-            if (e == null || e.t != "coin" || e.p != p.idx || e.turn != ask.turn || e.n != ask.n || e.uid != ask.uid || e.idx != ask.idx) return false;
-            at++;
-            chk.Emit("coin", ("idx", Checker.N(e.idx)), ("n", Checker.N(e.n)), ("p", Checker.N(e.p)), ("turn", Checker.N(e.turn)), ("uid", Checker.N(e.uid)));
-            return true;
-        }
-
-        // REPLAY_ACTS[fn](p, ...a) — 정답의 a는 정수 · null
-        public static bool Act(Match m, Player p, string fn, List<object> a)
-        {
-            Func<int, int?> o = i => i < a.Count && a[i] != null ? GoldenMatch.Int(a[i], fn) : (int?)null;
-            Func<int, int> n = i => o(i) ?? throw new InvalidDataException(fn + " argument " + i + " is missing");
-            switch (fn)
-            {
-                case "actPlace": return MatchFlow.ActPlace(m, p, n(0), o(1));
-                case "actEquip": return MatchFlow.ActEquip(m, p, n(0), n(1));
-                case "actCrystal": return MatchFlow.ActCrystal(m, p, n(0));
-                case "actBurnHand": return MatchFlow.ActBurnHand(m, p, n(0));
-                case "actBurnField": return MatchFlow.ActBurnField(m, p, n(0));
-                case "actMove": return MatchFlow.ActMove(m, p, n(0), n(1));
-                case "actShuffle": return MatchFlow.ActShuffle(m, p);
-            }
-            throw new InvalidDataException("unknown act " + fn);
-        }
-    }
-
     public class MatchParityTests
     {
         readonly ITestOutputHelper _out;
@@ -353,66 +22,13 @@ namespace Etherion.Core.Tests.Parity
 
         static string MatchesFile { get { return GoldenReader.PathOf("matches.jsonl.gz"); } }
 
-        // 정답 판 하나를 C#으로 둔다 — 사건마다 그 자리에서 견주고, 처음 갈라진 곳에서 DivergedException
-        public static Match Play(GameData D, GoldenMatch g)
-        {
-            var chk = new Checker(g);
-            var moves = new GoldenMoves(g.Moves(), chk);
-            var m = Headless.Play(D, g.Cfg(), moves, moves, (mm, ev) =>
-            {
-                switch (ev.t)
-                {
-                    case "start": chk.Emit("start", ("state", Canon.Write(mm))); break;
-                    case "ai": chk.Emit("ai", ("state", Canon.Write(mm)), ("who", Checker.N(ev.who))); break;
-                    case "combat":
-                        chk.Emit("combat", ("seed", Canon.WriteValue(ev.combat.seed)), ("state", Canon.Write(mm)),
-                            ("steps", "[" + string.Join(",", ev.combat.steps.Select(s => Canon.Write(s))) + "]"), ("turn", Checker.N(ev.turn)));
-                        break;
-                    case "end": chk.Emit("end", ("state", Canon.Write(mm))); break;
-                    default: throw new InvalidOperationException("unknown headless event " + ev.t);
-                }
-            });
-            if (moves.Left != 0)
-                throw new DivergedException(new Divergence { step = chk.Next, path = "moves", expected = "0 left", actual = moves.Left + " human moves left" });
-            chk.Done(m);
-            return m;
-        }
-
         Report RunMatches(Func<GoldenMatch, bool> pick)
         {
-            var D = TestData.Load();
-            var r = new Report { file = MatchesFile, golden = GoldenReader.Dir + " (" + GoldenReader.Source + ")" };
             var sw = Stopwatch.StartNew();
-            foreach (var gl in GoldenReader.Matches(MatchesFile))
-            {
-                if (gl.set != "botbot") continue;
-                var g = GoldenMatch.Read(gl.json);
-                if (!pick(g)) continue;
-                r.total++;
-                Divergence d = null;
-                try { Play(D, g); }
-                catch (DivergedException ex) { d = ex.d; }
-                catch (Exception ex) { d = new Divergence { step = -1, path = "exception", expected = "", actual = ex.GetType().Name + ": " + ex.Message + " @ " + Top(ex) }; }
-                if (d == null) { r.passed++; continue; }
-                r.failedCount++;
-                if (r.failed.Count < Report.Keep) r.failed.Add((g.id, d));
-            }
+            var r = GoldenPlay.Run(TestData.Load(), MatchesFile, new[] { "botbot" }, pick, GoldenPlay.Play)[0];
             sw.Stop();
             _out.WriteLine(r + "\nruntime " + sw.Elapsed.TotalSeconds.ToString("0.0") + " s");
             return r;
-        }
-
-        static string Top(Exception ex)
-        {
-            var st = ex.StackTrace ?? "";
-            var first = st.Split('\n').FirstOrDefault(l => l.Contains("Etherion.Core.") && !l.Contains("Tests.")) ?? st.Split('\n').FirstOrDefault() ?? "";
-            return first.Trim();
-        }
-
-        static string Why(Report r)
-        {
-            var head = r.failed.Count > 0 ? "first divergence: " + r.failed[0].id + " @ " + r.failed[0].d.path + "\n" : "";
-            return head + r;
         }
 
         static bool HasCoin(GoldenMatch g) { return g.timeline.Any(e => e.t == "coin"); }
@@ -422,8 +38,8 @@ namespace Etherion.Core.Tests.Parity
         public void Matches_BotVsBot_MatchGolden()
         {
             var r = RunMatches(g => true);
-            Assert.True(r.failedCount == 0, Why(r));
-            Assert.True(r.passed >= 1, Why(r));
+            Assert.True(r.failedCount == 0, GoldenPlay.Why(r));
+            Assert.True(r.passed >= 1, GoldenPlay.Why(r));
         }
 
         // 그 가운데 코인 다시 던지기(coin 사건)가 있는 판만
@@ -431,8 +47,8 @@ namespace Etherion.Core.Tests.Parity
         public void Matches_WithReflip_MatchGolden()
         {
             var r = RunMatches(HasCoin);
-            Assert.True(r.failedCount == 0, Why(r));
-            Assert.True(r.passed >= 1, Why(r));
+            Assert.True(r.failedCount == 0, GoldenPlay.Why(r));
+            Assert.True(r.passed >= 1, GoldenPlay.Why(r));
         }
 
         static SideCfg Cards(params (string id, int n)[] cs)
@@ -490,7 +106,7 @@ namespace Etherion.Core.Tests.Parity
                 if (x.timeline.Any(e => e.t == "order")) { g = x; break; }
             }
             Assert.True(g != null, "no golden botbot match with hand reorders");
-            var m1 = Play(D, g);
+            var m1 = GoldenPlay.Play(D, g);
             Assert.NotNull(m1.vlog);
             Assert.Contains(m1.vlog, e => e.t == "act" && e.fn == "order");
 
@@ -506,13 +122,69 @@ namespace Etherion.Core.Tests.Parity
             Assert.All(cfg.replay, e => Assert.Equal("coin", e.t));
             _out.WriteLine("left in replay: " + string.Join(" ", cfg.replay.Select(e => e.t + "@" + e.turn)) + " (last turn " + m2.turn + ")");
 
-            // order 줄이 실제로 쓰였다: 빼고 다시 두면 마지막 판이 다르다
+            // order 줄을 다시 두기가 먹는다: 빼고 다시 두면 마지막 판의 canon 글이 다르다.
+            //   핸드 차례는 canon 상태에 들어 있어 이것만으로도 달라진다 — 핸드 차례가 승패 · 전투를 바꿨다는 뜻은 아니다
+            //   (그 판에 맨 왼쪽 카드를 겨냥하는 계략 마법이 없을 수 있다).
             var cut = g.Cfg();
             cut.replay = m1.vlog.Where(e => e.fn != "order").Select(e => e.Clone()).ToList();
             cut.replayAll = m1.vlog.Where(e => e.fn != "order").Select(e => e.Clone()).ToList();
             var m3 = Headless.Play(D, cut, null, null);
             Assert.NotEqual(Canon.Write(m1), Canon.Write(m3));
             _out.WriteLine(g.id + ": vlog " + m1.vlog.Count + " entries (" + m1.vlog.Count(e => e.fn == "order") + " order) — replay equal");
+        }
+
+        // replayPrep(1126–1134)은 p가 다른 플레이어인 act · ready 줄을 먹지 않는다 — replayMull(1122)처럼, server/matchwork.js 38(e.p !== p.idx)
+        [Fact]
+        public void ReplayPrep_OtherPlayersLine_NotApplied()
+        {
+            var D = TestData.Load();
+            var cfg = new MatchCfg { mode = "ai", seed = 12345, verify = true, p0 = Cards(("B1-02", 30)), p1 = Cards(("B1-02", 30)) };
+            var m = MatchFlow.Start(D, cfg);
+            var p = m.players[MatchFlow.PrepIdx(m)];
+            int uid = p.hand[0].uid;   // 이 플레이어가 둘 수 있는 수 — 잘못 먹으면 결정이 생긴다
+            Func<int?, string, VlogEntry> E = (who, t) => t == "act" ? new VlogEntry { t = t, p = who, fn = "actCrystal", a = new List<object> { uid } } : new VlogEntry { t = t, p = who };
+
+            cfg.replay = new List<VlogEntry> { E(1 - p.idx, "act"), E(1 - p.idx, "ready") };
+            var before = Canon.Write(m);
+            Assert.False(MatchFlow.ReplayPrep(m, p));
+            Assert.Equal(before, Canon.Write(m));
+            Assert.Equal(2, cfg.replay.Count);   // 먹지 않았다 — 그 플레이어의 준비 때 둔다
+
+            // 이 플레이어의 줄은 둔다
+            cfg.replay = new List<VlogEntry> { E(p.idx, "act"), E(p.idx, "ready") };
+            Assert.True(MatchFlow.ReplayPrep(m, p));
+            Assert.Single(p.crystals);
+            Assert.Empty(cfg.replay);
+
+            // p가 없는 줄(JS 기록 — 0번 쪽뿐)도 이 플레이어의 것으로 둔다(ready만 — 결정은 이번 턴 한도를 썼다)
+            cfg.replay = new List<VlogEntry> { E(null, "ready") };
+            Assert.True(MatchFlow.ReplayPrep(m, p));
+            Assert.Empty(cfg.replay);
+        }
+
+        // compactFields(681–690)의 moved = nf.some((x, i) => x !== p.field[i]) — 칸 수(RULES.slots)만큼만 견주고, 칸 밖의 p.field[i]는 undefined
+        [Fact]
+        public void CompactFields_MovedLikeJs()
+        {
+            var D = TestData.Load();
+            var m = MatchFlow.Start(D, new MatchCfg { mode = "ai", seed = 7, verify = true, p0 = Cards(("B1-02", 30)), p1 = Cards(("B1-02", 30)) });
+            var p = m.players[0]; var a = p.hand[0]; var b = p.hand[1];
+            Func<CardInst[], List<CardInst>> F = xs => new List<CardInst>(xs);
+            Assert.Equal(5, D.RULES.slots);
+
+            p.field = F(new[] { a, null, b, null, null });         // 사이의 빈 칸 → 당긴다
+            Assert.True(MatchFlow.CompactFields(m));
+            Assert.Equal(F(new[] { a, b, null, null, null }), p.field);
+
+            Assert.False(MatchFlow.CompactFields(m));               // 이미 왼쪽부터 → 그대로
+
+            p.field = F(new[] { a, b, null, null });                // 칸이 모자람: nf[4] = null !== undefined
+            Assert.True(MatchFlow.CompactFields(m));
+            Assert.Equal(5, p.field.Count);
+
+            p.field = F(new[] { a, b, null, null, null, null });    // 칸이 넘침: 앞 5칸만 견주어 같다 → false(길이는 5로)
+            Assert.False(MatchFlow.CompactFields(m));
+            Assert.Equal(5, p.field.Count);
         }
 
         // 컴퓨터 다시 굴리기 판단(game.js coinClash decide 1977–2019) — 정답 묶음이 덮지 못해 코드에서 읽은 경우로

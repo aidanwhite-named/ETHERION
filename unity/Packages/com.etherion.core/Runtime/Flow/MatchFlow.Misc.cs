@@ -35,8 +35,7 @@ namespace Etherion.Core.Flow
         public static void Reorder(Match m, Player p, IReadOnlyList<int> handUids)
         {
             if (!ReorderRaw(m, p, handUids)) return;
-            if (m.vlog != null && (p.isAI != true || m.cfg.vlogAI == true))
-                m.vlog.Add(new VlogEntry { t = "act", p = p.idx, fn = "order", a = new List<object> { new List<int>(handUids) } });
+            if (VlogOf(m, p)) m.vlog.Add(new VlogEntry { t = "act", p = p.idx, fn = "order", a = new List<object> { new List<int>(handUids) } });
         }
 
         // 핸드를 uids 차례로(같은 배열을 다시 늘어놓는다 — record.js applyOrder). 차례가 바뀌었으면 true

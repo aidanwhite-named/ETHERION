@@ -7,13 +7,17 @@ using Etherion.Core.State;
 
 namespace Etherion.Core.Flow
 {
-    // game.js 62–83 · 839–889 (기준 커밋 b7deed93): GRand · vrec · shuffleG · mkInst · mkPlayer · startMatch · actMulligan
-    //   + 1122–1125 replayMull(검산 · 다시 두기 — 기록한 멀리건).
+    // game.js 70–83 · 839–889 (기준 커밋 b7deed93): vrec · shuffleG · mkInst · mkPlayer · startMatch · actMulligan.
+    //   GRand(62)는 Match.GRand, recOf(85)는 옮기지 않는다(SideCfg에 rec이 없어 MkPlayer가 늘 null). replayMull은 MatchFlow.Replay.cs.
     //   화면 · 연출 · 기록 글(log · toast · FX · BLog)은 옮기지 않는다. JS 전역 G · UID는 Match 필드(m.uid · m.reg …).
     public static partial class MatchFlow
     {
         // 70 vrec(e): 검산 기록이 켜진 판(m.vlog)에만 남긴다
         static void Vrec(Match m, VlogEntry e) { if (m.vlog != null) m.vlog.Add(e); }
+
+        // 이 플레이어의 수를 vlog에 남기나: 기록이 켜졌고 사람 쪽(또는 cfg.vlogAI면 컴퓨터도) — 1120 감싸개의 (!p.isAI || G.cfg.vlogAI).
+        //   JS는 0번 쪽만(p.idx === 0) — C#은 두 쪽 모두 p를 붙여 남긴다(QUIRKS 의도한 차이). 멀리건 · 행동 · 핸드 순서가 같이 쓴다
+        static bool VlogOf(Match m, Player p) { return m.vlog != null && (p.isAI != true || m.cfg.vlogAI == true); }
 
         // 71 shuffleG(a): 판 난수(GRand)로 피셔–예이츠
         public static List<T> ShuffleG<T>(Match m, List<T> a)
@@ -100,26 +104,11 @@ namespace Etherion.Core.Flow
             var pick = new HashSet<int>(uids);
             var back = p.hand.FindAll(it => pick.Contains(it.uid));
             if (back.Count == 0) return;
-            if (m.vlog != null && (p.isAI != true || m.cfg.vlogAI == true))
-                m.vlog.Add(new VlogEntry { t = "mull", p = p.idx, u = back.ConvertAll(it => it.uid) });
+            if (VlogOf(m, p)) m.vlog.Add(new VlogEntry { t = "mull", p = p.idx, u = back.ConvertAll(it => it.uid) });
             p.hand = p.hand.FindAll(it => !pick.Contains(it.uid));
             foreach (var it in back) { p.deck.Add(it.id); if (m.leave != null) m.leave[it.uid] = "deck" + p.idx; }
             ShuffleG(m, p.deck);
             Draw(m, p, back.Count, true);
-        }
-
-        // 1122–1125 replayMull(p): 기록의 맨 앞이 멀리건이면 그대로(핸드에 있는 uid만)
-        //   C#은 그 줄의 p가 이 플레이어일 때만(두 사람 기록 — JS 기록은 0번뿐이라 p가 없다)
-        public static void ReplayMull(Match m, Player p)
-        {
-            var L = m.cfg.replay;
-            if (L == null || L.Count == 0) return;
-            var e = L[0];
-            if (e != null && e.t == "mull" && (e.p == null || e.p == p.idx))
-            {
-                L.RemoveAt(0);
-                if (e.u != null && e.u.Count > 0) Mulligan(m, p, e.u.FindAll(x => p.hand.Exists(it => it.uid == x)));
-            }
         }
     }
 }

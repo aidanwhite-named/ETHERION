@@ -22,7 +22,7 @@ namespace Etherion.Core.Flow
         public int turn, n, uid, idx;
         public string who;                  // "a" 공격하는 유닛 · "d" 방어하는 유닛
         public List<CoinGroup> groups;      // 그 유닛의 이번 맞붙음 코인 묶음 전부(coinGroups(coins))
-        public bool kept;                   // 이 전투에서 이미 정해진 방어 코인(1813 sides[1].kept)
+        public bool kept;                   // 이 전투에서 이미 정해진 방어 코인(1813 sides[1].kept) — 헤드리스(AskCoins)는 그런 코인을 묻지 않아 늘 거짓. 화면 쪽만 참으로 둔다
     }
 
     // runCombat 한 번의 결과: 마지막 기록(다시 던지기를 모두 넣은 뒤)과 전투 시드.

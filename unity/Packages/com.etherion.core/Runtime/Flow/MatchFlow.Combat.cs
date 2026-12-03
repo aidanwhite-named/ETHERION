@@ -121,8 +121,8 @@ namespace Etherion.Core.Flow
             {
                 var nf = p.field.FindAll(x => x != null);
                 while (nf.Count < m.D.RULES.slots) nf.Add(null);
-                for (int i = 0; i < nf.Count; i++) if (!ReferenceEquals(nf[i], i < p.field.Count ? p.field[i] : null)) moved = true;
-                if (nf.Count != p.field.Count) moved = true;
+                // nf.some((x, i) => x !== p.field[i]) — 칸 밖의 p.field[i]는 undefined라 null과도 다르다
+                for (int i = 0; i < nf.Count; i++) if (i >= p.field.Count || !ReferenceEquals(nf[i], p.field[i])) moved = true;
                 p.field = nf;
             }
             return moved;

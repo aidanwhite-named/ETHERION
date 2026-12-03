@@ -7,8 +7,9 @@ using Etherion.Core.State;
 
 namespace Etherion.Core.Flow
 {
-    // game.js 65–69 · 1151–1164 · 1672–1675 · 1977–2019 (기준 커밋 b7deed93): reflipRand · replayCoins · coinSwap · coinNeg · coinBad · canReflip ·
+    // game.js 65–69 · 1672–1675 · 1977–2019 (기준 커밋 b7deed93): reflipRand · coinSwap · coinNeg · coinBad · canReflip ·
     // coinClash decide()의 컴퓨터 판단(AiWantsReflip). 그리고 헤드리스에서 코인 주인에게 묻는 길(AskCoins — 기록기 tools/oracle/record.js 125–147).
+    //   기록한 코인을 다시 두는 replayCoins(1151–1164)는 MatchFlow.Replay.cs.
     //   코인 다시 던지기 = 덮어쓰기 표(over["교전:uid:동전"] = 앞면?)에 한 줄 넣고 같은 시드로 전투를 처음부터 다시 돌린다.
     //   적용한 코인 객체는 고치지 않는다(표 + 다시 돌림) — 그래서 다시 돈 기록이 곧 결과다.
     public static partial class MatchFlow
@@ -19,28 +20,6 @@ namespace Etherion.Core.Flow
         {
             int seed = m.cfg != null && m.cfg.seed != null ? JsMath.ToInt32(m.cfg.seed.Value) : 0;
             return Reflip.Rand(seed, m.turn, n, uid, idx);
-        }
-
-        // 1151–1164 replayCoins(rec, X, run, over): 기록한 코인 다시 던지기(이번 턴 것)를 같은 결과로 — 한 줄마다 전투를 다시 돌린다.
-        //   같은 맞붙음 · 같은 유닛은 한 번만(done). 에테르가 1 아래면 건너뛴다.
-        static (List<Step> rec, CombatCtx X) ReplayCoins(Match m, List<VlogEntry> entries, List<Step> rec, CombatCtx X, Func<(List<Step> rec, CombatCtx X)> run, OrderedMap<string, bool> over)
-        {
-            var done = new HashSet<string>(StringComparer.Ordinal);
-            if (entries == null) return (rec, X);
-            foreach (var e in entries)
-            {
-                if (e == null || e.t != "coin" || e.turn != m.turn) continue;
-                var st = rec.Find(z => z.fx.coin != null && z.fx.coin.n == e.n); if (st == null) continue;
-                var c = st.fx.coin;
-                var side = e.uid == c.a && e.p == c.pa ? c.coinsA : e.uid == c.d && e.p == c.pd ? c.coinsD : null; if (side == null) continue;
-                var k = e.n + ":" + e.uid; if (done.Contains(k)) continue;
-                var gr = Engine.CoinGroups(X, side).Find(o => o.g == e.idx); var P = e.p != null ? Pl(m, e.p.Value) : null;
-                if (gr == null || P == null || Ether(m, P) < 1) continue;
-                done.Add(k);
-                over[e.n + ":" + e.uid + ":" + e.idx] = ReflipRand(m, e.n.Value, e.uid.Value, e.idx.Value) < gr.p; P.spent = P0(P.spent) + 1;
-                (rec, X) = run();
-            }
-            return (rec, X);
         }
 
         // 헤드리스에서 코인 주인에게 묻는다 — 기록기(record.js 125–147)의 replayCoins 감싸개와 같은 차례:
@@ -71,7 +50,8 @@ namespace Etherion.Core.Flow
                     foreach (var o in groups)
                     {
                         if (!(o.p > 0 && o.p < 1 && CoinBad(o, who))) continue;
-                        var ask = new CoinAsk { turn = m.turn, n = n, uid = uid, idx = o.g, who = who, groups = groups, kept = who == "d" && c.keptD && coins != null && coins.Count > 0 };
+                        // kept는 늘 거짓 — 정해진 방어 코인(keptD)은 위에서 이미 건너뛰었다(묻지 않는다). 참은 화면 coinClash(1813)를 옮기는 쪽만 둔다
+                        var ask = new CoinAsk { turn = m.turn, n = n, uid = uid, idx = o.g, who = who, groups = groups, kept = false };
                         if (src.Reflip(m, P, ask)) { pick = o; break; }
                     }
                     if (pick == null) continue;
