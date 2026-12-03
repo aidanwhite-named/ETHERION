@@ -1,0 +1,393 @@
+{
+ "note": "시험용 값만 — tools/csharp_server/crypto_vectors.js가 만듦",
+ "secret": "7e577e577e577e577e577e577e577e577e577e577e577e577e577e577e577e57",
+ "emailEncKey": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+ "scrypt": [
+  {
+   "pw": "test-password-1",
+   "salt": "04e5a998b390806c90f59771c121f6c4",
+   "stored": "scrypt$04e5a998b390806c90f59771c121f6c4$79f6d08e5f97995c66e55efe5438420e2ba5eb351143bcad6905127e38d11298"
+  },
+  {
+   "pw": "",
+   "salt": "a9f3b2579626dc434a0b3fae5e2809f1",
+   "stored": "scrypt$a9f3b2579626dc434a0b3fae5e2809f1$0dde42db8562b97b33f6e90e61337e98e70b240bcc5adabd03e8dca383e5be87"
+  },
+  {
+   "pw": "시험용암호입니다",
+   "salt": "0121455d15b0b130433f5b12745a712f",
+   "stored": "scrypt$0121455d15b0b130433f5b12745a712f$99eb4a3a866d07f4a1c8b4c7506b031c28e770237ba8f34d96ddd39a84699430"
+  },
+  {
+   "pw": "TEST pw with spaces",
+   "salt": "0f4d75050c5df7b0349bbb56053c0857",
+   "stored": "scrypt$0f4d75050c5df7b0349bbb56053c0857$cd9759f259fdd1bc2702edd4148d6dfb55c5fbf8bcadd665e127fabe99fa1314"
+  },
+  {
+   "pw": "a",
+   "salt": "62cd9fa84692c5f3487fb4e982784020",
+   "stored": "scrypt$62cd9fa84692c5f3487fb4e982784020$93b9dee1c4d1fe8f60632bbd0f7ff79a26e96759c230e9fbc3eb5e4eebf96a2c"
+  },
+  {
+   "pw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "salt": "0b9f08a8f18a066f9a4219a068369c6e",
+   "stored": "scrypt$0b9f08a8f18a066f9a4219a068369c6e$fed7f95ebd36fd889c9884cfcf9da53d0b850c85228f5afdb6887bdf2924d35e"
+  },
+  {
+   "pw": "🔑test-이모지-🎴",
+   "salt": "d6aee0ce0d1e6afe497e18469f85edf3",
+   "stored": "scrypt$d6aee0ce0d1e6afe497e18469f85edf3$d4b3fdb6dccb7d8b2f11f6de296fb21ff5e874011fa6c0e859a362ba36eefe68"
+  },
+  {
+   "pw": "tab\tnew\nline",
+   "salt": "9c0544ac53a62f3046f431d6cb300445",
+   "stored": "scrypt$9c0544ac53a62f3046f431d6cb300445$2fdc33dced7261e699d5a55346017b77c296c42b2fa3919a7e6716d372f35d8b"
+  },
+  {
+   "pw": "null\u0000inside",
+   "salt": "63276692b5aaf5a826e5d51f57d66f67",
+   "stored": "scrypt$63276692b5aaf5a826e5d51f57d66f67$3ce9e6391c666456f3d369a9c8067115afa80a7d93c46281544a679a4d6de684"
+  },
+  {
+   "pw": "ÄÖÜ-ß-é",
+   "salt": "a452bcfa24eeb310c7ca51525756cd1e",
+   "stored": "scrypt$a452bcfa24eeb310c7ca51525756cd1e$a109e0a576be4c02e9963c752cb2b9bdf436559a104f33e240443e5ce8ab0443"
+  },
+  {
+   "pw": "test-pw-가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "salt": "6b33b4fda3bf9178aacbe0503dbcc3ac",
+   "stored": "scrypt$6b33b4fda3bf9178aacbe0503dbcc3ac$110ff25647d2f71df334eb6e72cfe865b71e6c04829bb5ad41a50fc41bb4cc24"
+  },
+  {
+   "pw": "1234567890",
+   "salt": "1e038e532df4375540b69e6b6d096883",
+   "stored": "scrypt$1e038e532df4375540b69e6b6d096883$7158f8907e5f11c7e27cf1c102d8335055ab0c3ee08a3203f70e40d420b3af28"
+  },
+  {
+   "pw": "\"quotes\" and \\back",
+   "salt": "6ce0471fbc79336a4d4dc983f6a0ba0d",
+   "stored": "scrypt$6ce0471fbc79336a4d4dc983f6a0ba0d$1fe3a5fc4da98247fd44243839497fe31fdafe5041a43fccaf8fa613af6e489e"
+  },
+  {
+   "pw": "test😀😀",
+   "salt": "4a03c68129b4cce8923cfd3f6780429e",
+   "stored": "scrypt$4a03c68129b4cce8923cfd3f6780429e$923b5b64c6bac8b2123fdf7b0c0d2dc9ffb07e4e313b6ebf63ee7b45fe9788a9"
+  },
+  {
+   "pw": "  lead-trail  ",
+   "salt": "3a187a2592776aac56adcd15317a497b",
+   "stored": "scrypt$3a187a2592776aac56adcd15317a497b$4f58006abd4a336b73d5038059537690a5fc7d16eb9020e00fd67ce80b53547f"
+  },
+  {
+   "pw": "日本語テスト",
+   "salt": "540718f62a0444f94b41e7e47585f9bb",
+   "stored": "scrypt$540718f62a0444f94b41e7e47585f9bb$081566b43e46ec2e8b29c702e539054ee824aed543d0ff4dfcae783fb14cdd2c"
+  },
+  {
+   "pw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "salt": "60f887e441e991d6a62796f8c5425225",
+   "stored": "scrypt$60f887e441e991d6a62796f8c5425225$bd3f12bcd3c546d240ed5a88546ce78e0de11b924eb0b35c9c39448966287abb"
+  },
+  {
+   "pw": "ㅎㅎㅎㅎ",
+   "salt": "7f854424ce0c44cdf578cab2f85c65d7",
+   "stored": "scrypt$7f854424ce0c44cdf578cab2f85c65d7$cccda2442d50410def7ba5cc78ae6cb2e867b6379058669d5540f718cbabd618"
+  },
+  {
+   "pw": "pw$with$dollars",
+   "salt": "1094eb683a529d319175cc72e8492a03",
+   "stored": "scrypt$1094eb683a529d319175cc72e8492a03$2d7c1559f8489e114f6fe1304be4006630dcac6a47639795bcffb7605a5529b8"
+  },
+  {
+   "pw": "end",
+   "salt": "1c12374118ebf235deae366b0fd74a13",
+   "stored": "scrypt$1c12374118ebf235deae366b0fd74a13$5ca16315a9f2f64ae033e2bdad3c6fa10992e1a003a6f7753b7291ff5a8b417b"
+  }
+ ],
+ "hmac": [
+  {
+   "email": "test@example.com",
+   "norm": "test@example.com",
+   "key": "43c6982cbe571ea37676f6809e5c1584025ef620ad4653f370fba14266148ddc"
+  },
+  {
+   "email": "Test.User+tag@Example.COM",
+   "norm": "test.user+tag@example.com",
+   "key": "1975bee7d9b4141fab25a43954356b67f9e758e6fffc545fd4519bee1fd774d0"
+  },
+  {
+   "email": "한글@example.test",
+   "norm": "한글@example.test",
+   "key": "1f880541d0f6c9d191810bac95de524bc61f1d9e506325ca7d9e9fb2bf7b28cc"
+  },
+  {
+   "email": "a.b@c.co",
+   "norm": "a.b@c.co",
+   "key": "7b622d1ebed8f66bac91f2d6bceebe231daefaa727d70c180c6579ee9f7cef09"
+  },
+  {
+   "email": "x_y-z@sub.domain.test",
+   "norm": "x_y-z@sub.domain.test",
+   "key": "5ea56631cd4cf890964aadd227b5b8976eb8626dd298cd2b8b243891146eb458"
+  },
+  {
+   "email": "user@test.io",
+   "norm": "user@test.io",
+   "key": "96c47a11285de493718dc44accd1a228f8d95cb8d6fd3f3188e75e5093c1cea2"
+  },
+  {
+   "email": "u@d.xyz",
+   "norm": "u@d.xyz",
+   "key": "a5579281b335a1756d3e67dcd969eff136e60fddf4ed5144f0eb8265de62af64"
+  },
+  {
+   "email": "longxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@example.test",
+   "norm": "longxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@example.test",
+   "key": "66d0cfd3c315523327fa1c44018cb41e31d9c8e426a73f2da0d6be6a0b571448"
+  },
+  {
+   "email": "e@xn--hxa.test",
+   "norm": "e@xn--hxa.test",
+   "key": "d4209455e390e93d4328f62e25ada3395fbf16b7369ba942c0d1c20283fc983b"
+  },
+  {
+   "email": "o'neil@example.test",
+   "norm": null,
+   "key": "6d424f47dd0a689180f3921e576c668cac51cb69274ef0bb112536934f58891f"
+  }
+ ],
+ "enc": [
+  {
+   "email": "test@example.com",
+   "enc": "v1.8MIhBd9X2XQzyJX2.rzG9yylyX5DZHCeVCCWtpg.Byq9bsgCDvtXQl7hVPz0nQ"
+  },
+  {
+   "email": "Test.User+tag@Example.COM",
+   "enc": "v1.zOd9KGTw8Aj-yQDh.xNEHo9rfAVopynmUtQthKQ.vI8Pp_B9nrXCh_mZfsTCfOXcdt3SpP1bsA"
+  },
+  {
+   "email": "한글@example.test",
+   "enc": "v1.Qcg_Vo20dgTLUFEG.1aaWU59oKjZ8zH49jLmuaQ.UzsUVbpF8DQ0l7o8avzD-0RBAQ"
+  },
+  {
+   "email": "a.b@c.co",
+   "enc": "v1.Gz9IQI_5IshR3OFJ.GKAaQMCRoW4o_Ho6pYEoww.BK8dC3TzODU"
+  },
+  {
+   "email": "x_y-z@sub.domain.test",
+   "enc": "v1.vLye5pQ9tYpRIcH1._DXFmobqhH4K6f1TYMLRPA.J-zlv-XqiAcfPsq-cNVxGUDIgcuI"
+  },
+  {
+   "email": "user@test.io",
+   "enc": "v1.K1tfOGekfW1b_Rj8.iIzjccbnF5O-y2Y365kUkQ.TdkHel0mXLnhtI0L"
+  },
+  {
+   "email": "u@d.xyz",
+   "enc": "v1.gdqGQ9Ik414naWhj.2NdWeX9OB3N6lXrPIhJivg.Tf4BQM8zIA"
+  },
+  {
+   "email": "longxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@example.test",
+   "enc": "v1.O-6grrdFuO1v2oM7.s-Oa6gZRBW14wGqs-dJytw.SNQbUDB6QbsccFTVaSW9Hu8z4m0cwU1dlI7R2v0-rXJ-PKI0bTspUePUfDr7a1VHEwqz_KKaP4vN19K-xiKBrweNxg"
+  },
+  {
+   "email": "e@xn--hxa.test",
+   "enc": "v1.QiLlTouGweRDvm0v.2MX3jpAZdqe6_7bcrF7A5g.vNrStmMlNf6h5DwxYx0"
+  },
+  {
+   "email": "o'neil@example.test",
+   "enc": "v1.JQOLgst_Av94vQCg.3oqlXoNnL4V1BOFbg58f7w.9h0kLMMZfO-2qFkl4ielWuBFsQ"
+  }
+ ],
+ "encBad": [
+  {
+   "enc": "v2.8MIhBd9X2XQzyJX2.rzG9yylyX5DZHCeVCCWtpg.Byq9bsgCDvtXQl7hVPz0nQ",
+   "dec": null
+  },
+  {
+   "enc": "v1.8MIhBd9X2XQzyJX2.rzG9yylyX5DZHCeVCCWtpg.Byq9bsgCDvtXQl7hVPz0",
+   "dec": null
+  },
+  {
+   "enc": "v1.x.y.z",
+   "dec": null
+  },
+  {
+   "enc": "",
+   "dec": null
+  },
+  {
+   "enc": "garbage",
+   "dec": null
+  },
+  {
+   "enc": "v1.AAAAAAAAAAAAAAAAAAAAAA.xNEHo9rfAVopynmUtQthKQ.vI8Pp_B9nrXCh_mZfsTCfOXcdt3SpP1bsA",
+   "dec": null
+  }
+ ],
+ "masks": [
+  {
+   "email": "test@example.com",
+   "mask": "te***@ex***.com"
+  },
+  {
+   "email": "ab@cd.ef",
+   "mask": "ab***@cd***.ef"
+  },
+  {
+   "email": "a@b",
+   "mask": "a***@b***"
+  },
+  {
+   "email": "noatsign",
+   "mask": "***"
+  },
+  {
+   "email": "@example.com",
+   "mask": "***@ex***.com"
+  },
+  {
+   "email": "x@",
+   "mask": "***"
+  },
+  {
+   "email": "한글이름@도메인.한국",
+   "mask": "한글***@도메***.한국"
+  },
+  {
+   "email": "a@b.c.d",
+   "mask": "a***@b.***.d"
+  },
+  {
+   "email": "abc@nodot",
+   "mask": "ab***@no***"
+  },
+  {
+   "email": "a@b@c.d",
+   "mask": "a***@b***"
+  },
+  {
+   "email": "",
+   "mask": "***"
+  },
+  {
+   "email": "abc@.com",
+   "mask": "ab***@.c***"
+  }
+ ],
+ "norm": [
+  {
+   "email": "  Test@Example.com  ",
+   "norm": "test@example.com"
+  },
+  {
+   "email": "a@b.co",
+   "norm": "a@b.co"
+  },
+  {
+   "email": "a@b.c",
+   "norm": null
+  },
+  {
+   "email": "a b@c.de",
+   "norm": null
+  },
+  {
+   "email": "a@b c.de",
+   "norm": null
+  },
+  {
+   "email": "a<b@c.de",
+   "norm": null
+  },
+  {
+   "email": "a@b.c0m",
+   "norm": "a@b.c0m"
+  },
+  {
+   "email": "a@b.-x",
+   "norm": "a@b.-x"
+  },
+  {
+   "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@a.bc",
+   "norm": null
+  },
+  {
+   "email": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@a.bc",
+   "norm": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@a.bc"
+  },
+  {
+   "email": "a@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.cd",
+   "norm": null
+  },
+  {
+   "email": " a@b.cd　",
+   "norm": "a@b.cd"
+  },
+  {
+   "email": "﻿a@b.cd",
+   "norm": "a@b.cd"
+  },
+  {
+   "email": "a@b.cd\n",
+   "norm": "a@b.cd"
+  },
+  {
+   "email": "ab@c.de",
+   "norm": "ab@c.de"
+  },
+  {
+   "email": "İ@b.cd",
+   "norm": "i̇@b.cd"
+  },
+  {
+   "email": "ΑΣ@b.cd",
+   "norm": "ας@b.cd"
+  },
+  {
+   "email": "ΑΣΑ@b.cd",
+   "norm": "ασα@b.cd"
+  },
+  {
+   "email": "a@B.CD",
+   "norm": "a@b.cd"
+  },
+  {
+   "email": "a,b@c.de",
+   "norm": null
+  },
+  {
+   "email": "a@b.ÇD",
+   "norm": null
+  },
+  {
+   "email": "null",
+   "norm": null
+  },
+  {
+   "email": "x@y.zz ",
+   "norm": "x@y.zz"
+  }
+ ],
+ "tokenKey": [
+  {
+   "token": "",
+   "key": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "token": "abc",
+   "key": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  },
+  {
+   "token": "토큰",
+   "key": "eb540501fb3127bf2a14e8872361b25a6b1efba30b2fdacdb8f3dbbb3c6b3ce9"
+  },
+  {
+   "token": "dGVzdC10b2tlbi1mb3ItY3NoYXJw",
+   "key": "0973dcce7a1039f5762ac771fd1d80b6367a721eacb0e5bce2516068b484aa4a"
+  },
+  {
+   "token": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "key": "09ecb6ebc8bcefc733f6f2ec44f791abeed6a99edf0cc31519637898aebd52d8"
+  }
+ ]
+}

@@ -8,6 +8,8 @@
     <RootNamespace>Etherion.Server</RootNamespace>
     <AssemblyName>Etherion.Server</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- scrypt(요청 처리 큐 안에서 돈다)가 Debug에서도 빠르게 — 최적화 끈 JIT는 10배 넘게 느리다 -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Etherion.Core/Etherion.Core.csproj" />
