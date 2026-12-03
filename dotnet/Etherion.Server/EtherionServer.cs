@@ -13,6 +13,7 @@ using Etherion.Server.Config;
 using Etherion.Server.Core;
 using Etherion.Server.Features;
 using Etherion.Server.Json;
+using Etherion.Server.Store;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -39,6 +40,7 @@ namespace Etherion.Server
         public readonly GameData Data;
         public readonly string GameDataDir, WebRoot;
         public readonly MailSettings Mail;
+        public readonly JsonDb Db;
         public readonly HttpApi Api;
         WebApplication _app;
 
@@ -56,6 +58,7 @@ namespace Etherion.Server
             GameDataDir = Cli.Has("--gamedata") ? Path.GetFullPath(Cli.Value("--gamedata")) : ServerPaths.DefaultGameData(o.RepoRoot);
             WebRoot = Cli.Has("--web") ? Path.GetFullPath(Cli.Value("--web")) : ServerPaths.DefaultWeb(o.RepoRoot);
             Data = o.GameData ?? GameData.Load(GameDataDir);
+            Db = JsonDb.Open(Cfg.DataFile, Clock, Log, () => Cfg.BackupKeep);   // 못 읽으면 StartupException (Node처럼 켜기를 멈춤)
             Mail = MailSettings.Of(Cfg["mail"]);
             Api = new HttpApi(this);
         }
@@ -114,6 +117,7 @@ namespace Etherion.Server
         {
             _app = BuildApp();
             await _app.StartAsync();
+            Db.BackupDaily();
             PrintHeader();
             if (Cfg.OpenBrowser) OpenBrowser("http://localhost:" + BoundPort.ToString(CultureInfo.InvariantCulture));
         }
@@ -143,6 +147,7 @@ namespace Etherion.Server
         public async Task ShutdownAsync()
         {
             await StopAsync();
+            try { Db.ForceWrite(); } catch (Exception e) { Log.Error(e); }
         }
 
         public async ValueTask DisposeAsync() { await StopAsync(); }
@@ -153,7 +158,7 @@ namespace Etherion.Server
             Log.Line("\n  ETHERION 서버 v" + Version + " (C#)");
             Log.Line("  게임 주소   http://localhost:" + port.ToString(CultureInfo.InvariantCulture));
             foreach (var ip in LanAddrs()) Log.Line("  같은 와이파이  http://" + ip + ":" + port.ToString(CultureInfo.InvariantCulture));
-            Log.Line("  데이터      " + Cfg.DataFile);
+            Log.Line("  데이터      " + Db.DbPath + "  (모험가 " + ((IUsers)Db).Count.ToString(CultureInfo.InvariantCulture) + "명)");
             Log.Line("  규칙        게임 데이터 " + GameDataDir + " · 카드 " + Data.CARD_LIST.Count.ToString(CultureInfo.InvariantCulture) + "종");
             Log.Line("  메일        " + (Mail.Real ? Mail.Provider + " — 인증 코드를 메일로 보냄" : "시험(코드를 이 창에 찍음) — 바깥에 열 때는 config.json의 mail을 채우세요") + (EmailRequired ? " · 가입에 이메일 필수" : ""));
             Log.Line("  끄기        이 창에서 Ctrl + C\n");
