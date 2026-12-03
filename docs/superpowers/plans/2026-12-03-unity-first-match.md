@@ -171,6 +171,12 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
   - `void Pause()` · `void Resume()`(앱이 내려갔다 올라옴). 생각마다 세대 번호를 두어, 같은 결과가 두 번 오거나 멈춘 동안 온 결과도 **한 번만** 적용한다.
   - `MainThread`: `MonoBehaviour`, `ConcurrentQueue<Action>`을 `Update`마다 비운다. `static void Post(Action)`.
 
+- **만든 것과 계획이 다른 점 (2026-12-04):**
+  - 컴퓨터 수의 판 상태: Core 규약(Task 2 — 생각을 마친 복제본을 판으로 삼음) 때문에 **첫 `ApplyNextAiAct`에서 `M`이 그 컴퓨터 차례가 끝난 판으로 바뀐다.** 수 하나씩 판을 바꿔 가며 두지 않는다 — 화면(Task 8)은 자기가 보던 판에서 `LastAiAct`를 따라 연출한다.
+  - 컴퓨터 쪽 코인 물음은 세션이 곧바로 `MatchFlow.AiWantsReflip`으로 답한다(`AiReflip` 공개 멤버 대신). 생성자 `aiReflips`(기본 참 = 웹판 coinClash처럼 컴퓨터도 다시 던짐 · 거짓 = Headless처럼 묻지 않음 — 견줌 시험용). 사람 쪽은 `AnswerCoin(bool)`.
+  - 그 밖에 `Start()`(이벤트를 단 뒤 첫 차례로) · `Paused` · `LastAiAct` · `AiReady` · `Failed` · `Error`를 더함.
+  - Core `MatchDriver.Need`가 판이 끝났으면(멀리건 중 항복) 멀리건보다 먼저 `Over`를 돌려준다.
+  - 시험 5개: 계획의 셋 + `Session_HumanSeat_PlaysToEnd` · `Surrender_WhileAiThinks_DropsResult`.
 - [ ] **Step 1: 실패하는 시험 쓰기**
   - `AiTurn_ResultAppliedOnce_AfterPauseResume`(Review Focus 1): 가짜 `post`가 생각 결과를 두 번 넘기고, 그 사이에 `Pause` · `Resume` — 수가 한 번만 들어가고 판이 끝까지 가며, 마지막 canon이 같은 cfg의 `Headless.Play`와 같다.
   - `Session_AiVsAi_SameAsHeadless`: `me = −1`, 바로 부르는 `post`, 컴퓨터 수를 모두 바로 적용 · 전투를 바로 `CombatDone` — 시드 1..10의 마지막 canon이 `Headless.Play`와 같다.

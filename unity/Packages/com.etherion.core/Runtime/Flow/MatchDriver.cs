@@ -51,6 +51,7 @@ namespace Etherion.Core.Flow
         {
             get
             {
+                if (M.phase == "over") return new DriverNeed(NeedKind.Over, -1);   // 멀리건 중 항복 등
                 if (!mulled[0]) return new DriverNeed(NeedKind.Mulligan, 0);
                 if (!mulled[1]) return new DriverNeed(NeedKind.Mulligan, 1);
                 if (M.phase == "atkPrep" || M.phase == "defPrep") return new DriverNeed(NeedKind.Prep, MatchFlow.PrepIdx(M));
