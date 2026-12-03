@@ -48,3 +48,14 @@ JS와 일부러 다르게 둔 것. 정답 묶음이 닿는 판에서는 결과�
 | server/matchwork.js:28 · 38 · 46–47 · 84–86 (수의 값) | 받은 JSON 값을 그대로 쓴다(`e.p`가 `"0"` 같은 글이면 `!==`로 bad, 행동 인자가 글 · 소수면 행동 함수가 그대로 받는다) | C# `ServerMove`의 `t` · `fn`은 글, `p` · `turn` · `n` · `uid` · `idx` · `u`는 정수만 담는다(없으면 null) — matchwork.js는 이 값들을 늘 `===`로 정수와 견주므로, 부르는 쪽(서버)이 꼴이 다른 값을 null로(u는 그 원소를 빼고) 넘기면 결과가 JS와 같다. 행동 인자 `a`는 정수 · null(order는 그 목록)만 받고 그 밖은 둘 수 없는 수(bad)로 본다(`MatchFlow.ReplayAct` — 위 `vlog` 행과 같은 규칙. JS는 예: `actMove`의 `to`가 소수면 카드를 배열 속성으로 옮긴다 — `moveField` 행) | Task 16 |
 | server/matchwork.js:122 · 123 · 140 (`why` · `error` 글) | 규칙 안에서 던진 오류의 `e.message`(V8 `TypeError` 글 — 예: `Cannot read properties of undefined (reading 'evName')`)를 120 · 200자까지 자른다 | C# `ServerMatch.Why` · `Error`는 같은 자리에서 던진 .NET 예외의 `Message`(C# Core가 JS 자리를 적은 글 — 예: `game.js:189 actEquip …`)를 같은 길이로 자른다. 거절 여부(bad · error · try)는 JS와 같고 글만 다르다. 나중의 C# 서버는 match.js가 이 글을 보내던 자리에 C# 글을 보낸다 | Task 16 · Task 17 |
 | tools/*/test.js (옛 시험의 카드 · 키워드 글 검사: counter:26 · mermaid:168 · troll:78 등) | 시험이 harness로 읽는 글은 wording.js를 뺀 사슬이라 "~한다 · ~입는다 · ~깎는다" 꼴 정규식 · 같음 검사를 쓴다 | Core 데이터(`Data/keywords.json` · `Data/cards/*.json`)는 export.js의 마지막 사슬(브라우저 사슬 + wording.js)에서 내보내 "~함 · ~입음 · ~깎음" 꼴이다(R45). 옮긴 C# 시험은 같은 검사를 Core 글꼴로 건다(`Legacy/CounterTests` · `MermaidTests` · `TrollTests`) — 뜻을 이루는 조각은 그대로 확인하고 `WHEN_KO` 표(Core에 없음)만 뺀다 | Task 18 |
+
+## 서버 (C# 서버 계획 — docs/superpowers/plans/2026-12-03-unity-server.md)
+
+Node 서버(`server/*.js`)를 `dotnet/Etherion.Server`로 옮기며 본 것. 응답 모양 · 오류 글은 Node와 같게 두고, 다르게 둔 것만 적는다. "Task"는 서버 계획의 Task 번호.
+
+| 파일:줄 (이름) | Node는 | C#은 | Task |
+|---|---|---|---|
+| server/server.js:593–598 (`readBody` 1e6 넘음) | 몸이 1e6바이트를 넘으면 거절하고 곧바로 `req.destroy()` — 400 글을 쓰기 전에 연결이 끊겨 기기는 보통 연결 끊김을 본다 | 같은 400 `{ ok: false, msg: "요청을 읽지 못했습니다." }`를 끝까지 보낸다(끊지 않음) | Task 4 |
+| server/server.js:205–210 (`checkPw` 깨진 해시) | `"scrypt$"` 뒤에 `$`가 모자라면(hex 없음) `Buffer.from(undefined, "hex")`가 던져 그 요청이 500 | `false`(암호 틀림). 모양이 맞는 해시(`scrypt$<hex>$<hex>`)는 같다 — hex 꼬리의 쓰레기를 버리는 `Buffer.from` 읽기까지 같게 | Task 2 |
+| JSON.parse 깊이 (요청 몸 · db.json) | V8은 아주 깊은 중첩도 읽는다 | `JsJson.Parse`는 깊이 512에서 멈추고 읽기 실패(요청은 400, db.json은 켜기를 멈춤). 게임이 쓰는 모양은 깊이 10 안팎 | Task 3 |
+| server/auth.js:18–19 · mailer.js:34 (`SENDERS[provider]`) | `SENDERS`가 보통 객체라 `provider`가 `"toString"` 같은 이름이어도 참으로 본다 | `resend` · `brevo` · `smtp`만 진짜 메일로 본다 | Task 1 |

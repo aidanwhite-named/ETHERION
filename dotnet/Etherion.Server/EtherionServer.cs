@@ -42,6 +42,10 @@ namespace Etherion.Server
         public readonly MailSettings Mail;
         public readonly JsonDb Db;
         public readonly HttpApi Api;
+        public readonly Serial Serial;
+        public readonly Limits Limits;
+        public readonly Sessions Sessions;
+        System.Threading.Timer _sweep;
         WebApplication _app;
 
         EtherionServer(ServerOptions o)
@@ -60,6 +64,11 @@ namespace Etherion.Server
             Data = o.GameData ?? GameData.Load(GameDataDir);
             Db = JsonDb.Open(Cfg.DataFile, Clock, Log, () => Cfg.BackupKeep);   // 못 읽으면 StartupException (Node처럼 켜기를 멈춤)
             Mail = MailSettings.Of(Cfg["mail"]);
+            Serial = new Serial(e => Log.Error("[놓친 오류] " + e));
+            Db.UseRunner(a => Serial.Post(a));   // 300ms 쓰기도 큐 안에서
+            var gap = Cfg["codeGapSec"];
+            Limits = new Limits(Clock, gap == null || gap.Type == JTokenType.Null || gap.Type == JTokenType.Undefined ? (double?)null : JsValue.Num(gap));
+            Sessions = new Sessions(this);
             Api = new HttpApi(this);
         }
 
@@ -118,6 +127,7 @@ namespace Etherion.Server
             _app = BuildApp();
             await _app.StartAsync();
             Db.BackupDaily();
+            _sweep = new System.Threading.Timer(_ => Serial.Post(Limits.Sweep), null, 10 * 60000, 10 * 60000);   // 10분마다 묵은 제한 기록 지우기
             PrintHeader();
             if (Cfg.OpenBrowser) OpenBrowser("http://localhost:" + BoundPort.ToString(CultureInfo.InvariantCulture));
         }
@@ -137,6 +147,7 @@ namespace Etherion.Server
 
         public async Task StopAsync()
         {
+            if (_sweep != null) { _sweep.Dispose(); _sweep = null; }
             if (_app == null) return;
             var a = _app; _app = null;
             await a.StopAsync();
@@ -147,7 +158,7 @@ namespace Etherion.Server
         public async Task ShutdownAsync()
         {
             await StopAsync();
-            try { Db.ForceWrite(); } catch (Exception e) { Log.Error(e); }
+            try { await Serial.Run(Db.ForceWrite); } catch (Exception e) { Log.Error(e); }
         }
 
         public async ValueTask DisposeAsync() { await StopAsync(); }
