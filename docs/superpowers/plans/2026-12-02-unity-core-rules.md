@@ -551,17 +551,23 @@ tools/oracle/
 **Files:**
 - Create: `dotnet/Etherion.Tools/Etherion.Tools.csproj`, `Program.cs` — 명령 `parity [--golden <dir>]`, `sim <판 수> <깃발A> <깃발B> [normal|hard]`
 - Create: `dotnet/Etherion.Core.Tests/Basics/SourceRulesTests.cs`
-- Modify: `docs/unity/QUIRKS.md`(정리), `tools/oracle/README.md`(문턱 넘는 법)
+- Create: `dotnet/Etherion.Core.Tests/Basics/DataShapeTests.cs`
+- Create: `tools/oracle/golden/crafted/match-specs.json` · `matches.jsonl.gz`(짠 판 — R35), `tools/oracle/crafted.js`가 함께 기록
+- Modify: `docs/unity/QUIRKS.md`(정리), `tools/oracle/README.md`(문턱 넘는 법), `dotnet/Etherion.Core.Tests/Parity/FightParityTests.cs`(겹치는 시험 정리), `Parity/MatchParityTests.cs`(짠 판 시험)
 
 **Interfaces:**
 - Produces:
-  - `dotnet run --project dotnet/Etherion.Tools -- parity`: 큰 묶음 전체를 돌려 전투 · 판 · aideck · online 각각 `total / passed / failed`를 찍고, 덮개(활성 카드 689 · op 74)를 다시 센다. 실패가 하나라도 있으면 종료 코드 1.
+  - `dotnet run --project dotnet/Etherion.Tools -- parity`: 큰 묶음 전체를 돌려 전투 · 판 · aideck · online 각각 `total / passed / failed`를 찍고, 덮개(활성 카드 689 · 활성 카드가 쓰는 op 68 — R10)를 다시 센다. 실패가 하나라도 있으면 종료 코드 1.
   - `sim <판 수> <A> <B> [normal|hard]`: `tools/balance/rr.js` 기본 기능(두 덱 승률)을 옮긴 것. `A` · `B`는 깃발(기본 덱), `깃발:elite`(정예 덱), 또는 덱 JSON 경로(`[[id,n],…]`) — 깃발마다 있던 `tools/*/sim.js 150 [base|elite|덱 json]` 쓰임새를 이 하나로 덮는다.
 
 - [ ] **Step 1**: `Core_HasNoForbiddenCalls` — `Runtime/**/*.cs`에서 `(int)` · `Math.Round(` · `.Sort(` · `Convert.ToInt32(` · `UnityEngine` · `static` 가변 필드(`static` 이면서 `readonly`/`const` 아님)를 찾고, 줄 끝 `// js-ok`가 없으면 실패한다.
+  - 같은 파일에 `Core_NoWholeCardListIteration`(R17) — `Runtime/**/*.cs`가 `CARD_LIST` · `CARDS`를 깃발로 거르지 않고 통째로 도는 곳이 없다(C# `CARD_LIST` 차례는 JS와 다르다). 꼭 필요한 줄은 `// js-ok`와 이유.
+  - `DataShapeTests.Data_RejectedOpShapesAbsent`(Task 12 지적): `Engine.SpellOps.cs`의 `OpXNum` · `StKey` · `CoinX`와 `Engine.Hurt.cs`가 `InvalidOperationException("…data shape not in card data")`로 막는 모양(문자열 `x`, 목록 `st` 등)이 그 op를 쓰는 어느 카드에도 없다 — 데이터가 바뀌면 전투 중이 아니라 시험에서 걸린다.
+  - `Matches_Crafted_MatchGolden`(R35): 정답이 닿지 못하는 판 갈래를 짠 판으로 — 판 규칙 `freeItem` · `noSpell` · `noHeal` · `lifeTide` · `handSize` · `text` 각각, 그리고 `Surrender` · `SpellHidden`(가능하면 `EyeOpen`) · 칸 밖 `MoveField`. 판은 기준 JS(`b7deed93`) 헤드리스로 `crafted.js`가 기록하고(botbot과 같은 사람 쪽 봇, `cfg.rules`만 넣음), C#은 Task 13 시험 틀(ParityKit)로 사건마다 견준다. 짠 판 수를 정확히 단언한다.
+  - 겹치는 시험 정리(Task 12 지적): 이제 `Ported`가 모든 열쇠를 덮어 `Fights_Core_MatchGolden` · `Fights_Core_Smoke`가 `Fights_All_*`과 같은 묶음을 돈다 — Core 쪽을 지운다.
 - [ ] **Step 2**: 실패 확인(걸리는 줄이 있으면 `JsMath` · `JsSort`로 고치거나 이유를 달아 `// js-ok`).
 - [ ] **Step 3**: Tools 구현.
-- [ ] **Step 4: 문턱 확인** — `dotnet run --project dotnet/Etherion.Tools -- parity` → 모든 묶음 `failed 0`, 판 수 ≥ 10,000, 덮개 689 / 74. 출력 마지막 줄 `PARITY OK`.
+- [ ] **Step 4: 문턱 확인** — `dotnet run --project dotnet/Etherion.Tools -- parity` → 모든 묶음 `failed 0`, 판 수 ≥ 10,000, 덮개 689 / 68(R10). 출력 마지막 줄 `PARITY OK`.
 - [ ] **Step 5: 커밋** — `Core: 같음 문턱 통과 · parity / sim 도구`
 
 ### Task 18: 옛 규칙 시험 옮기기
