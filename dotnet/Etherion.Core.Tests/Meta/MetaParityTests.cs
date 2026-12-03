@@ -61,6 +61,14 @@ namespace Etherion.Core.Tests.Meta
             Assert.True(Level.NoXp("판매 x") && Level.NoXp("거래 받음") && !Level.NoXp("구매 판매") && !Level.NoXp(""));
         }
 
+        // Task 9: trade.js TradeLocal 서버 쪽(게시판 · 경매 · 맡김 · 기한 정산 · 실시간 거래 · 소식)
+        [Fact]
+        public void Meta_Trade_MatchesGolden()
+        {
+            var rep = Run(MetaFeatures.Only(MetaFeatures.Trade9));
+            Check(rep, MetaFeatures.Trade9.ToArray());
+        }
+
         // 옮긴 함수 전부(MetaApi.Functions) — 아직 안 옮긴 fn의 줄은 건너뛰고 수를 보고한다(Ported 틀)
         [Fact]
         public void Meta_PortedSet()
@@ -68,7 +76,7 @@ namespace Etherion.Core.Tests.Meta
             var rep = Run(MetaApi.Has);
             Assert.True(rep.FailCount == 0, rep.ToString());
             Assert.True(rep.Compared > 0);
-            foreach (var fn in MetaApi.Functions) Assert.True(rep.SameByFn.ContainsKey(fn), fn + " is ported but never compared:\n" + rep);
+            foreach (var fn in MetaApi.Functions) if (!MetaFeatures.NotCalledByRecorder.Contains(fn)) Assert.True(rep.SameByFn.ContainsKey(fn), fn + " is ported but never compared:\n" + rep);
         }
 
         [Fact]

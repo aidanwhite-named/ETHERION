@@ -75,6 +75,23 @@ namespace Etherion.Core.Meta
             t["Store.shopSet"] = (x, g, a) => Store.ShopSet(x, A(x, a, 0), A(x, a, 1));
             t["Store.shopStock"] = (x, g, a) => Store.ShopStock(x, A(x, a, 0), A(x, a, 1));
             t["Store.refundAllRetiredUpgrades"] = (x, g, a) => Js.N(Store.RefundAllRetiredUpgrades(x));
+            // ---- trade.js TradeLocal 서버 쪽 (Task 9) — target = uid 글(sweep · prune은 없음)
+            t["TradeLocal.sweep"] = (x, g, a) => Js.N(TradeLocal.Sweep(x));
+            t["TradeLocal.prune"] = (x, g, a) => { TradeLocal.Prune(x); return null; };
+            t["TradeLocal.board"] = (x, g, a) => TradeLocal.Board(x, g, A(x, a, 0));
+            t["TradeLocal.get"] = (x, g, a) => TradeLocal.Get(x, g, A(x, a, 0));
+            t["TradeLocal.mine"] = (x, g, a) => TradeLocal.Mine(x, g);
+            t["TradeLocal.held"] = (x, g, a) => TradeLocal.Held(x, g);
+            t["TradeLocal.notices"] = (x, g, a) => TradeLocal.Notices(x, g);
+            t["TradeLocal.readAll"] = (x, g, a) => TradeLocal.ReadAll(x, g);
+            t["TradeLocal.create"] = (x, g, a) => TradeLocal.Create(x, g, A(x, a, 0));
+            t["TradeLocal.offer"] = (x, g, a) => TradeLocal.Offer(x, g, A(x, a, 0), A(x, a, 1));
+            t["TradeLocal.withdraw"] = (x, g, a) => TradeLocal.Withdraw(x, g, A(x, a, 0));
+            t["TradeLocal.accept"] = (x, g, a) => TradeLocal.Accept(x, g, A(x, a, 0), A(x, a, 1));
+            t["TradeLocal.cancel"] = (x, g, a) => TradeLocal.Cancel(x, g, A(x, a, 0));
+            t["TradeLocal.forceEnd"] = (x, g, a) => TradeLocal.ForceEnd(x, g, A(x, a, 0));
+            t["TradeLocal.liveSettle"] = (x, g, a) => TradeLocal.LiveSettle(x, g, A(x, a, 0), A(x, a, 1), A(x, a, 2), A(x, a, 3));
+            t["TradeLocal.liveResult"] = (x, g, a) => TradeLocal.LiveResult(x, g, A(x, a, 0), A(x, a, 1));
             return t;
         }
     }

@@ -19,6 +19,16 @@ namespace Etherion.Parity
             "Store.addGold", "Store.buyCard", "Store.sellCard", "Store.restock", "Store.shopSet", "Store.shopStock", "Store.refundAllRetiredUpgrades"
         });
 
+        public static readonly IReadOnlyList<string> Trade9 = Array.AsReadOnly(new[]
+        {
+            "TradeLocal.sweep", "TradeLocal.board", "TradeLocal.get", "TradeLocal.mine", "TradeLocal.held", "TradeLocal.notices", "TradeLocal.readAll",
+            "TradeLocal.create", "TradeLocal.offer", "TradeLocal.withdraw", "TradeLocal.accept", "TradeLocal.cancel", "TradeLocal.forceEnd",
+            "TradeLocal.liveSettle", "TradeLocal.liveResult"
+        });
+
+        // 옮겼지만 기록기가 따로 부르지 않는 것(다른 함수 안에서만 돈다 — TradeLocal.prune은 sweep이 부름)
+        public static readonly IReadOnlyList<string> NotCalledByRecorder = Array.AsReadOnly(new[] { "TradeLocal.prune" });
+
         // 정답 파일: ETHERION_GOLDEN(있으면, 그 폴더의 meta.jsonl.gz) → 없으면 smoke
         public static string GoldenFile { get { return GoldenReader.PathOf("meta.jsonl.gz"); } }
 
