@@ -24,13 +24,7 @@ namespace Etherion.Core.Tests.Parity
         static string MatchesFile { get { return GoldenReader.PathOf("matches.jsonl.gz"); } }
         static string AideckFile { get { return GoldenReader.PathOf("aideck.jsonl"); } }
 
-        // 컴퓨터 쪽 수: game.js 937 · 978 `p.ai === "hard" ? …Hard : …` — mkPlayer(78) cfg.ai || "normal".
-        //   어려움은 생성자 기본 횟수(HARD.sims 10 — 기록기의 헤드리스 · 검산 판과 같다)
-        static IMoveSource Computer(SideCfg s)
-        {
-            var ai = s.ai.HasValue && !string.IsNullOrEmpty(s.ai.Value) ? s.ai.Value : "normal";
-            return ai == "hard" ? (IMoveSource)new AiHard() : new AiNormal();
-        }
+        static IMoveSource Computer(SideCfg s) { return GoldenPlay.Computer(s); }
 
         static void AssertAll(List<Report> rs, Stopwatch sw, ITestOutputHelper output)
         {
@@ -64,61 +58,25 @@ namespace Etherion.Core.Tests.Parity
         }
 
         // aideck.jsonl 첫 줄(record.js deckScoreLine): 깃발마다 deckScore(STARTER_DECKS[g]) · "g:elite" = deckScore(HARD_DECKS[g]) — { total, grade, lv, n } 모두
+        //   (견주기는 Etherion.Parity GoldenAideck — 도구 parity와 같은 것)
         [Fact]
         public void Grades_DeckScore_StarterDecks()
         {
-            var D = TestData.Load();
             string head = null;
             foreach (var (_, text) in GoldenReader.Lines(AideckFile)) { head = text; break; }
             Assert.NotNull(head);
-            var top = Raw(head);
-            Assert.Equal("\"deckScore\"", top["kind"]);
-            var scores = Raw(top["scores"]);
-            var want = new List<string>();
-            foreach (var g in D.Manifest.groups) { want.Add(g); want.Add(g + ":elite"); }
-            JsSort.Stable(want, string.CompareOrdinal);
-            var keys = new List<string>(); foreach (var kv in scores) keys.Add(kv.Key);
-            Assert.Equal(want, keys);                                              // 아홉 깃발 × (기본 · 정예) — 빠지거나 더 있지 않다(canon 열쇠 차례)
-            foreach (var g in D.Manifest.groups)
-            {
-                // 깃발 이름을 앞에 붙여 견준다 — 틀리면 xUnit이 정답과 C# 점수를 둘 다 찍는다
-                Assert.Equal(g + " " + scores[g], g + " " + Canon.WriteValue(Grades.DeckScore(D, D.STARTER_DECKS[g])));
-                Assert.Equal(g + ":elite " + scores[g + ":elite"], g + ":elite " + Canon.WriteValue(Grades.DeckScore(D, D.HARD_DECKS[g])));
-            }
+            var d = GoldenAideck.DeckScores(TestData.Load(), head);
+            Assert.True(d == null, d?.ToString());
         }
 
         // aideck.jsonl 나머지 줄(record.js aideckLine): aiDeckFor(group, myGroup, player, { scale, seed }) — 입력만 C#에 주고(R29) 답 out · score · target · ratio · base를 견준다
         [Fact]
         public void AiDeck_MatchesGolden()
         {
-            var D = TestData.Load();
-            int total = 0, passed = 0;
-            var fails = new List<string>();
-            bool head = true;
-            foreach (var (line, text) in GoldenReader.Lines(AideckFile))
-            {
-                if (head) { head = false; continue; }   // 첫 줄은 덱 점수(Grades_DeckScore_StarterDecks)
-                total++;
-                var x = Raw(text);
-                var player = new OrderedMap<string, int>();   // record.js Object.fromEntries(x.player) — 쌍 차례 그대로
-                foreach (List<object> pr in (List<object>)StrictJson.Parse(x["player"])) player[(string)pr[0]] = JsMath.ToInt32((double)pr[1]);
-                var r = AiDeck.AiDeckFor(D, (string)StrictJson.Parse(x["group"]), (string)StrictJson.Parse(x["myGroup"]), player,
-                    (double)StrictJson.Parse(x["scale"]), (double)StrictJson.Parse(x["seed"]));
-                var outPairs = new List<object>();
-                foreach (var kv in r.cards) outPairs.Add(new List<object> { kv.Key, kv.Value });
-                var got = new OrderedMap<string, string>
-                {
-                    ["out"] = Canon.WriteValue(outPairs), ["score"] = Canon.WriteValue(r.score), ["target"] = Canon.WriteValue(r.target),
-                    ["ratio"] = Canon.WriteValue(r.ratio), ["base"] = Canon.WriteValue(r.@base),
-                };
-                string bad = null;
-                foreach (var kv in got) if (bad == null && !string.Equals(kv.Value, x[kv.Key], StringComparison.Ordinal)) bad = kv.Key + ": expected " + Divergence.Short(x[kv.Key]) + " · actual " + Divergence.Short(kv.Value);
-                if (bad == null) passed++;
-                else if (fails.Count < 5) fails.Add("line " + line + " (" + x["group"] + " ← " + x["myGroup"] + ", seed " + x["seed"] + ") " + bad);
-            }
-            _out.WriteLine(AideckFile + " (" + GoldenReader.Source + "): total " + total + " · passed " + passed + " · failed " + (total - passed));
-            Assert.True(total >= 1, "no aideck lines in " + AideckFile);
-            Assert.True(passed == total, string.Join("\n", fails));
+            var r = GoldenAideck.Run(TestData.Load(), AideckFile, 1);
+            _out.WriteLine(r.ToString());
+            Assert.True(r.total >= 2, "no aideck lines in " + AideckFile);
+            Assert.True(r.failedCount == 0, GoldenPlay.Why(r));
         }
 
         // aiDeckFor의 opt.scale || 1(aideck.js 61) — 정답 묶음의 줄은 모두 scale이 있어 손으로 짠 경우로.
@@ -155,14 +113,6 @@ namespace Etherion.Core.Tests.Parity
             var r = new List<string>();
             foreach (var kv in cards) r.Add(kv.Key + "×" + kv.Value);
             return r;
-        }
-
-        // JSON 객체 글의 맨 위 열쇠 → 원문 값(canon 글 — 차례는 원문 그대로)
-        static OrderedMap<string, string> Raw(string json)
-        {
-            var d = new OrderedMap<string, string>();
-            foreach (var (key, s, e) in RawJson.Members(json, 0)) d[key] = json.Substring(s, e - s);
-            return d;
         }
 
         // bestHost(711–718)의 세트 아이템 갈래 — 세트 아이템(I4-2, 레벨 2 이하 유닛에게)은 정답 묶음의 컴퓨터 덱에 없어 코드에서 읽은 경우로

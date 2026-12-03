@@ -12,5 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="../Etherion.Core/Etherion.Core.csproj" />
     <ProjectReference Include="../Etherion.Parity/Etherion.Parity.csproj" />
+    <!-- 도구 시험(ToolsTests)이 Program.Run을 부른다. 거꾸로(도구 → 시험)는 두지 않는다(R40) -->
+    <ProjectReference Include="../Etherion.Tools/Etherion.Tools.csproj" />
   </ItemGroup>
 </Project>

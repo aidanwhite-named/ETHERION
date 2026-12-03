@@ -27,9 +27,12 @@ namespace Etherion.Core.Flow
 
     // runCombat 한 번의 결과: 마지막 기록(다시 던지기를 모두 넣은 뒤)과 전투 시드.
     // seed는 (GRand() * 2^32) >>> 0 — 32비트 부호 없는 수라 int에 들지 않아 long이다.
+    // start는 전투를 시작한 판(game.js 459 start = G.players.map(cloneForCombat) — 전투마다 이것을 복제해 ctx에 넘긴다).
+    //   기록기(tools/oracle/record.js)가 덮개로 세는 "전투가 시작될 때 전장에 있던 카드"가 이것이다 — 도구 parity가 다시 센다(R10). 고치지 않는다.
     public sealed class CombatResult
     {
         public List<Step> steps;
         public long seed;
+        public Player[] start;
     }
 }

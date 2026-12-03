@@ -917,5 +917,29 @@ namespace Etherion.Core.Tests.ParityKit
             _out.WriteLine(GoldenReader.Dir + " (" + GoldenReader.Source + "): fights " + fights + " · matches " + matches + " · steps " + steps);
             Assert.True(fights > 0 && matches > 0);
         }
+
+        // R10: 덮개를 C#이 둔 판에서 다시 센다(Coverage) — 그 셈이 기록기(record.js playMatch)의 셈과 같은지 smoke로 본다.
+        //   smoke의 coverage.json은 record.js all --smoke가 smoke matches(20판, 덮개 채우기 없음)에서 센 것 — cards(활성 카드)와 ops(SPELL_OPS) 모두 수까지 같아야 한다.
+        //   ETHERION_GOLDEN과 상관없이 늘 smoke(큰 묶음의 셈은 도구 parity가 같은 Coverage.DiffRecorder로 견준다).
+        //   pin 하나만 범위로 견준다(g1Crouch 안의 SPELL_OPS.pin — Coverage.DiffRecorder)
+        [Fact]
+        public void Coverage_Recount_SameAsRecorder_Smoke()
+        {
+            var D = TestData.Load();
+            var smoke = Path.Combine(RepoPaths.Root, "tools", "oracle", "golden", "smoke");
+            var cov = new Coverage();
+            int n = 0;
+            foreach (var gl in GoldenReader.Matches(Path.Combine(smoke, "matches.jsonl.gz")))
+            {
+                var one = new Coverage();
+                GoldenPlay.Play(D, GoldenMatch.Read(gl.json), GoldenPlay.Computer, one);
+                cov.Add(one); n++;
+            }
+            Assert.Equal(20, n);
+            var diff = cov.DiffRecorder(D, File.ReadAllText(Path.Combine(smoke, "coverage.json")));
+            _out.WriteLine("smoke: cards " + Coverage.ActiveCards(D).Count(cov.cards.ContainsKey) + " / " + Coverage.ActiveCards(D).Count + " · ops " + Coverage.ReachableOps(D).Count(cov.ops.ContainsKey) + " / " + Coverage.ReachableOps(D).Count);
+            Assert.True(diff.Count == 0, string.Join("\n", diff));
+            Assert.Contains(cov.cards, kv => D.CARDS[kv.Key].type == "hand");   // 계략 마법(castHand)도 셌다
+        }
     }
 }

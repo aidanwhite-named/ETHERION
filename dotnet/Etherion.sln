@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Etherion.Core.Tests", "Ethe
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Etherion.Parity", "Etherion.Parity\Etherion.Parity.csproj", "{474C8139-C28E-4A6D-B093-D571EE554173}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Etherion.Tools", "Etherion.Tools\Etherion.Tools.csproj", "{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{474C8139-C28E-4A6D-B093-D571EE554173}.Release|x64.Build.0 = Release|Any CPU
 		{474C8139-C28E-4A6D-B093-D571EE554173}.Release|x86.ActiveCfg = Release|Any CPU
 		{474C8139-C28E-4A6D-B093-D571EE554173}.Release|x86.Build.0 = Release|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Debug|x64.Build.0 = Debug|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Debug|x86.Build.0 = Debug|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Release|x64.ActiveCfg = Release|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Release|x64.Build.0 = Release|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Release|x86.ActiveCfg = Release|Any CPU
+		{EF85B3FA-67E1-40DD-B3E2-6B5D228F346E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

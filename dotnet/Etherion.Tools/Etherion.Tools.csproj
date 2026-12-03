@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 도구: parity(같음 문턱 — 큰 정답 묶음 전체) · sim(두 덱 승률 — tools/balance/rr.js를 옮긴 것). 시험 틀은 Etherion.Parity에서(R40 — 시험 어셈블리에 기대지 않는다) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Etherion.Tools</RootNamespace>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Etherion.Core/Etherion.Core.csproj" />
+    <ProjectReference Include="../Etherion.Parity/Etherion.Parity.csproj" />
+  </ItemGroup>
+</Project>

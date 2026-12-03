@@ -105,7 +105,7 @@ namespace Etherion.Core.Flow
             }
             if (m.broken != null) foreach (var b in X.broken) m.broken.Add(b.id);
             if (m.kills != null) foreach (var b in X.broken) if (b.how == "unit" && (b.p == 0 || b.p == 1)) m.kills[1 - b.p]++;
-            var res = new CombatResult { steps = rec, seed = seed };
+            var res = new CombatResult { steps = rec, seed = seed, start = start };
             CompactFields(m);   // 턴이 끝나면 전장을 항상 좌측부터 정렬한다
             if (CheckEnd(m)) return res;
             m.turn++; m.attacker = 1 - m.attacker;

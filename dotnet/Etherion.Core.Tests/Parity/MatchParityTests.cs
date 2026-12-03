@@ -33,6 +33,24 @@ namespace Etherion.Core.Tests.Parity
 
         static bool HasCoin(GoldenMatch g) { return g.timeline.Any(e => e.t == "coin"); }
 
+        // 짠 판(tools/oracle/crafted.js가 golden/crafted/match-specs.json을 기준 JS로 기록 — 커밋) — ETHERION_GOLDEN과 상관없이 늘 이 파일
+        static string CraftedMatches { get { return System.IO.Path.Combine(RepoPaths.CraftedDir, "matches.jsonl.gz"); } }
+
+        // R35: 무작위 정답 묶음이 닿지 못하는 판 갈래 — 원정 판 규칙 defAll · noHeal · lifeTide · handSize(어려움 컴퓨터) · coinMul · hpAll · freeItem ·
+        //   noSpell(거절한 actPlace와 canPlay 글 · 보통 컴퓨터) · text, 나가기(surrender), 가린 마법(spellHidden · [폭풍의 눈] eyeOpen), 칸 밖 actMove(to ≥ 길이 · to < 0).
+        //   crafted.js가 판마다 그 갈래에 닿았는지 확인하고 썼다(README "짠 판"). 사건마다 · 끝의 result(reason까지)를 견주고, 판 수를 정확히 단언한다
+        [Fact]
+        public void Matches_Crafted_MatchGolden()
+        {
+            var sw = Stopwatch.StartNew();
+            var r = GoldenPlay.Run(TestData.Load(), CraftedMatches, new[] { "crafted" }, g => true, (D, g) => GoldenPlay.Play(D, g, GoldenPlay.Computer))[0];
+            sw.Stop();
+            _out.WriteLine(r + "\nruntime " + sw.Elapsed.TotalSeconds.ToString("0.0") + " s");
+            Assert.True(r.failedCount == 0, GoldenPlay.Why(r));
+            Assert.Equal(14, r.total);
+            Assert.Equal(14, r.passed);
+        }
+
         // botbot 판 모두: 사건마다 state · 전투마다 steps · 끝의 result가 정답과 같다
         [Fact]
         public void Matches_BotVsBot_MatchGolden()

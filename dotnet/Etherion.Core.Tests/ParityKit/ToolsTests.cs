@@ -1,0 +1,77 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Etherion.Parity;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Etherion.Core.Tests.ParityKit
+{
+    // 도구(dotnet/Etherion.Tools)를 프로그램 그대로(Program.Run) 부른다 — 시험이 도구에 기대고, 도구는 시험 어셈블리에 기대지 않는다(R40)
+    public class ToolsTests
+    {
+        readonly ITestOutputHelper _out;
+        public ToolsTests(ITestOutputHelper o) { _out = o; }
+
+        static (int code, string[] lines) Run(params string[] args)
+        {
+            var w = new StringWriter();
+            int code = Etherion.Tools.Program.Run(args, w);
+            return (code, w.ToString().Replace("\r", "").TrimEnd('\n').Split('\n'));
+        }
+
+        // sim 2 B1 B2: 승수의 합이 판 수(2). 같은 인자면 같은 결과(시드 = 1 + k) — 갈래 수와 상관없이
+        [Fact]
+        public void Sim_TwoGames_WinsSumToTwo()
+        {
+            var (code, lines) = Run("sim", "2", "B1", "B2", "--jobs", "1");
+            foreach (var l in lines) _out.WriteLine(l);
+            Assert.Equal(0, code);
+            var m = Regex.Match(lines.Last(), @"^wins A (\d+) · B (\d+) · draw (\d+) · games 2 ");
+            Assert.True(m.Success, lines.Last());
+            Assert.Equal(2, int.Parse(m.Groups[1].Value) + int.Parse(m.Groups[2].Value) + int.Parse(m.Groups[3].Value));
+            var (code2, again) = Run("sim", "2", "B1", "B2", "--jobs", "2");
+            Assert.Equal(0, code2);
+            Assert.Equal(Regex.Replace(lines.Last(), @" · [\d.]+ s$", ""), Regex.Replace(again.Last(), @" · [\d.]+ s$", ""));
+        }
+
+        [Fact]
+        public void Sim_BadArgs_Usage()
+        {
+            Assert.Equal(2, Run("sim", "2", "B1").code);
+            Assert.Equal(2, Run("sim", "0", "B1", "B2").code);
+            Assert.Equal(2, Run("sim", "2", "B1", "ZZ").code);
+            Assert.Equal(2, Run("sim", "2", "B1", "B2", "easy").code);
+            Assert.Equal(2, Run("bogus").code);
+        }
+
+        // parity를 smoke에: 문턱 없이(--no-threshold)는 PARITY OK(0). 문턱을 두면 판 20 < 10,000 · 덮개 미달로 PARITY FAILED(1) — 실패한 판 때문은 아니다
+        [Fact]
+        public void Parity_Smoke_OkWithoutThreshold_FailsThreshold()
+        {
+            var (code, lines) = Run("parity", "--golden", "tools/oracle/golden/smoke", "--no-threshold", "--jobs", "4");
+            foreach (var l in lines) _out.WriteLine(l);
+            Assert.Equal("PARITY OK", lines.Last());
+            Assert.Equal(0, code);
+            var rows = lines.Where(l => Regex.IsMatch(l, @"^\S+\s+total ")).ToList();
+            Assert.Equal(new[] { "fights", "fights:crafted", "matches:botbot", "matches:botnormal", "matches:normal", "matches:hard", "matches:crafted", "aideck", "online" },
+                rows.Select(l => l.Split(' ')[0]).ToArray());
+            Assert.All(rows, l => Assert.Matches(@"failed\s+0 ", l));
+            Assert.Contains(rows, l => l.StartsWith("matches:crafted") && Regex.IsMatch(l, @"total\s+14 · passed\s+14 "));
+
+            var (code2, lines2) = Run("parity", "--golden", "tools/oracle/golden/smoke", "--jobs", "4");
+            Assert.Equal(1, code2);
+            Assert.StartsWith("PARITY FAILED: matches 20 < 10000 · coverage ", lines2.Last());
+        }
+
+        // Par.Ordered: 몇 갈래로 돌든 sink는 원래 차례로
+        [Fact]
+        public void Par_Ordered_KeepsOrder()
+        {
+            var got = new List<int>();
+            Par.Ordered(Enumerable.Range(0, 500), 8, i => { if (i % 7 == 0) System.Threading.Thread.Sleep(1); return i * 3; }, got.Add);
+            Assert.Equal(Enumerable.Range(0, 500).Select(i => i * 3), got);
+        }
+    }
+}
