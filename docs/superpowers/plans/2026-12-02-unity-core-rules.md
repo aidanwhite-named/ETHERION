@@ -565,6 +565,7 @@ tools/oracle/
   - `DataShapeTests.Data_RejectedOpShapesAbsent`(Task 12 지적): `Engine.SpellOps.cs`의 `OpXNum` · `StKey` · `CoinX`와 `Engine.Hurt.cs`가 `InvalidOperationException("…data shape not in card data")`로 막는 모양(문자열 `x`, 목록 `st` 등)이 그 op를 쓰는 어느 카드에도 없다 — 데이터가 바뀌면 전투 중이 아니라 시험에서 걸린다.
   - `Matches_Crafted_MatchGolden`(R35): 정답이 닿지 못하는 판 갈래를 짠 판으로 — 판 규칙 `freeItem` · `noSpell` · `noHeal` · `lifeTide` · `handSize` · `text` 각각, 그리고 `Surrender` · `SpellHidden`(가능하면 `EyeOpen`) · 칸 밖 `MoveField`. 판은 기준 JS(`b7deed93`) 헤드리스로 `crafted.js`가 기록하고(botbot과 같은 사람 쪽 봇, `cfg.rules`만 넣음), C#은 Task 13 시험 틀(ParityKit)로 사건마다 견준다. 짠 판 수를 정확히 단언한다.
   - 겹치는 시험 정리(Task 12 지적): 이제 `Ported`가 모든 열쇠를 덮어 `Fights_Core_MatchGolden` · `Fights_Core_Smoke`가 `Fights_All_*`과 같은 묶음을 돈다 — Core 쪽을 지운다.
+  - 기본 시험은 smoke만(R36): 큰 묶음 판 시험이 47분을 넘는다. 정답 위치 규칙을 "환경 변수 `ETHERION_GOLDEN`이 있으면 그것, 없으면 `smoke/`"로 바꾸고(큰 묶음이 있어도 저절로 쓰지 않는다), 큰 묶음은 `ETHERION_GOLDEN=tools/oracle/golden` 또는 `parity` 도구로 돌린다. `tools/oracle/README.md`에 적는다.
 - [ ] **Step 2**: 실패 확인(걸리는 줄이 있으면 `JsMath` · `JsSort`로 고치거나 이유를 달아 `// js-ok`).
 - [ ] **Step 3**: Tools 구현.
 - [ ] **Step 4: 문턱 확인** — `dotnet run --project dotnet/Etherion.Tools -- parity` → 모든 묶음 `failed 0`, 판 수 ≥ 10,000, 덮개 689 / 68(R10). 출력 마지막 줄 `PARITY OK`.
