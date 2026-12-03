@@ -23,9 +23,12 @@ namespace Etherion.Core.Flow
     {
         public static Match Play(GameData D, MatchCfg cfg, IMoveSource s0, IMoveSource s1) { return Play(D, cfg, s0, s1, null); }
 
-        public static Match Play(GameData D, MatchCfg cfg, IMoveSource s0, IMoveSource s1, Action<Match, HeadlessEv> watch)
+        public static Match Play(GameData D, MatchCfg cfg, IMoveSource s0, IMoveSource s1, Action<Match, HeadlessEv> watch) { return Play(D, cfg, s0, s1, watch, null); }
+
+        // rand: JS cfg.rand(판 난수 — playHeadless가 startMatch에 그대로 넘긴다. server/matchwork.js는 HMAC 흐름). null이면 mulberry32(cfg.seed)
+        public static Match Play(GameData D, MatchCfg cfg, IMoveSource s0, IMoveSource s1, Action<Match, HeadlessEv> watch, Func<double> rand)
         {
-            var m = MatchFlow.Start(D, cfg);
+            var m = MatchFlow.Start(D, cfg, rand);
             Func<Player, IMoveSource> src = p => p.idx == 0 ? s0 : s1;
             Func<Player, IMoveSource> need = p => src(p) ?? throw new ArgumentNullException(p.idx == 0 ? "s0" : "s1", "no move source for player " + p.idx);
             if (watch != null) watch(m, new HeadlessEv { t = "start" });

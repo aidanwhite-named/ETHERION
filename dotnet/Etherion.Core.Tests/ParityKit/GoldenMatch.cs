@@ -66,7 +66,7 @@ namespace Etherion.Core.Tests.ParityKit
             return g;
         }
 
-        static SideCfg Side(OrderedMap<string, object> o)
+        public static SideCfg Side(OrderedMap<string, object> o)
         {
             var cards = new OrderedMap<string, int>();
             foreach (List<object> pair in (List<object>)o["cards"]) cards[(string)pair[0]] = Int(pair[1], "cards");

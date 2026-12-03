@@ -41,13 +41,19 @@ namespace Etherion.Core.State
         public void WriteCanon(CanonWriter w)
         {
             w.BeginObject();
+            WriteProps(w);
+            w.EndObject();
+        }
+
+        // 열쇠들만(객체 괄호 없이) — 서버가 보여 줄 판(Online.ServerPlayerView)이 deck · hand · field를 비운 복사본에 열쇠를 더해 같은 객체로 쓴다
+        internal void WriteProps(CanonWriter w)
+        {
             w.Prop("ai", ai); w.Prop("back", back); w.Prop("bonus", bonus); w.Prop("bonusNow", bonusNow); w.Prop("burn", burn);
             w.Prop("committed", committed); w.Prop("crysBank", crysBank); w.Prop("crystals", crystals); w.Prop("deck", deck); w.Prop("faction", faction);
             w.Prop("fell", fell); w.Prop("field", field); w.Prop("gain", gain); w.Prop("group", group); w.Prop("hand", hand);
             w.Prop("idx", idx); w.Prop("isAI", isAI); w.Prop("life", life); w.Prop("light", light); w.Prop("made", made);
             w.Prop("name", name); w.Prop("rec", rec); w.Prop("reload", reload); w.Prop("reloadNow", reloadNow); w.Prop("shuffled", shuffled);
             w.Prop("spent", spent); w.Prop("upkeepNow", upkeepNow);
-            w.EndObject();
         }
 
         internal static Player Read(JToken t, At at)

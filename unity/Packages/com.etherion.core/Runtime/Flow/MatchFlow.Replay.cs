@@ -46,8 +46,9 @@ namespace Etherion.Core.Flow
             return false;
         }
 
-        // REPLAY_ACTS[fn](p, ...a.slice(0, 3)) — 정수가 아닌 값은 둘 수 없는 수로 본다(C#의 행동은 정수 · null만 받는다)
-        static bool ReplayAct(Match m, Player p, string fn, List<object> a)
+        // REPLAY_ACTS[fn](p, ...a.slice(0, 3)) — 정수가 아닌 값은 둘 수 없는 수로 본다(C#의 행동은 정수 · null만 받는다).
+        //   server/matchwork.js 46–47(Online.ServerMatch.ReplayPrep)도 이것으로 둔다
+        internal static bool ReplayAct(Match m, Player p, string fn, List<object> a)
         {
             int?[] x = new int?[3]; bool[] ok = new bool[3];
             for (int i = 0; i < 3; i++) ok[i] = ArgOf(a, i, out x[i]);
@@ -69,11 +70,21 @@ namespace Etherion.Core.Flow
         {
             v = null;
             if (i >= a.Count || a[i] == null) return true;
-            switch (a[i])
+            int n;
+            if (!IntOf(a[i], out n)) return false;
+            v = n;
+            return true;
+        }
+
+        // 값 x가 정수 n인 JS 수인가(=== · SameValueZero로 정수와 같을 수 있는 값) — int · long · 정수 값 double. 글 · 참거짓 · 소수 · null은 아니다
+        internal static bool IntOf(object x, out int n)
+        {
+            n = 0;
+            switch (x)
             {
-                case int n: v = n; return true;
-                case long l when l >= int.MinValue && l <= int.MaxValue: v = JsMath.ToInt32(l); return true;
-                case double d when d == Math.Floor(d) && d >= int.MinValue && d <= int.MaxValue: v = JsMath.ToInt32(d); return true;
+                case int i: n = i; return true;
+                case long l when l >= int.MinValue && l <= int.MaxValue: n = JsMath.ToInt32(l); return true;
+                case double d when d == Math.Floor(d) && d >= int.MinValue && d <= int.MaxValue: n = JsMath.ToInt32(d); return true;
             }
             return false;
         }
