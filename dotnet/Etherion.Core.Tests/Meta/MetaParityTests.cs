@@ -135,6 +135,29 @@ namespace Etherion.Core.Tests.Meta
             Assert.Equal("481af28266b693dd1ee28ebed9bde95cc12a35d3", Convert.ToHexString(sha).ToLowerInvariant());
         }
 
+        // Task 11: quests.js 수첩 · 등급 · 초대(upgradeCard는 quests.js가 감싼 뜻)
+        [Fact]
+        public void Meta_Quests_MatchesGolden()
+        {
+            Check(Run(MetaFeatures.Only(MetaFeatures.Quests11)), MetaFeatures.Quests11.ToArray());
+        }
+
+        // Task 11: inviteParse의 글 꼴 · decodeURIComponent(잘못된 %는 null)
+        [Fact]
+        public void Meta_InviteParse_Shapes()
+        {
+            var x = new MetaCtx(_md.Value, new Newtonsoft.Json.Linq.JObject(), () => 0, () => 0);
+            Func<string, string> p = s => JsJson.Stringify(Quests.InviteParse(x, s));
+            Assert.Equal("{\"from\":\"친구\",\"group\":\"B1\"}", p("INV:친구:b1"));
+            Assert.Equal("{\"from\":\"친구\",\"group\":\"G2\"}", p("https://x/?invite=%EC%B9%9C%EA%B5%AC.G2#a"));
+            Assert.Equal("null", p("x?invite=%E0%A4%A"));
+            Assert.Equal("{\"from\":\"ab\",\"group\":\"B1\"}", p("  ab.b1 "));
+            Assert.Equal("{\"from\":\"a:b\",\"group\":\"B2\"}", p("inv:a:b:B2"));
+            Assert.Equal("{\"from\":\"a\",\"group\":\"B1\"}", p("?invite=a.b1&invite=c.b2"));
+            Assert.Equal("null", p(".B1"));
+            Assert.Equal("null", p("a.ZZ"));
+        }
+
         [Fact]
         public void Meta_ApplyAfter_And_Fnv()
         {

@@ -102,6 +102,18 @@ namespace Etherion.Core.Meta
             t["Store.wheelSpin"] = (x, g, a) => Quests.WheelSpin(x, U(x, g));
             t["Store.pilgrimClaim"] = (x, g, a) => Quests.PilgrimClaim(x, U(x, g), A(x, a, 0), A(x, a, 1), A(x, a, 2));
             t["Store.fuseRare"] = (x, g, a) => Quests.FuseRare(x, U(x, g), A(x, a, 0), A(x, a, 1));
+            // ---- quests.js (Task 11) — upgradeCard도 quests.js가 감싼 것
+            t["Store.upgradeCard"] = (x, g, a) => Quests.UpgradeCard(x, U(x, g), A(x, a, 0));
+            t["Store.questSync"] = (x, g, a) => Quests.QuestSync(x, U(x, g));
+            t["Store.questClaim"] = (x, g, a) => Quests.QuestClaim(x, U(x, g), A(x, a, 0), A(x, a, 1));
+            t["Store.questReroll"] = (x, g, a) => Quests.QuestReroll(x, U(x, g), A(x, a, 0));
+            t["Store.starClaim"] = (x, g, a) => Quests.StarClaim(x, U(x, g), A(x, a, 0));
+            t["Store.achClaim"] = (x, g, a) => Quests.AchClaim(x, U(x, g), A(x, a, 0));
+            t["Store.bookClaim"] = (x, g, a) => Quests.BookClaim(x, U(x, g), A(x, a, 0), A(x, a, 1));
+            t["Store.titleSet"] = (x, g, a) => Quests.TitleSet(x, U(x, g), A(x, a, 0));
+            t["Store.rankClaim"] = (x, g, a) => Quests.RankClaim(x, U(x, g));
+            t["Store.inviteApply"] = (x, g, a) => Quests.InviteApply(x, U(x, g), A(x, a, 0));
+            t["inviteParse"] = (x, g, a) => Quests.InviteParse(x, A(x, a, 0));
             return t;
         }
     }
