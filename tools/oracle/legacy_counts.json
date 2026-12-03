@@ -1,0 +1,62 @@
+{
+  "counts": {
+    "abilcap": 22,
+    "abilfx": 19,
+    "abyss": 30,
+    "celestial": 34,
+    "coin": 11,
+    "counter": 26,
+    "curse": 47,
+    "elf": 49,
+    "firstturn": 19,
+    "gnome": 25,
+    "goblin": 48,
+    "itemrework": 24,
+    "mermaid": 61,
+    "newabil": 55,
+    "orc": 43,
+    "rares": 37,
+    "spellorder": 5,
+    "troll": 47,
+    "upgrade": 38,
+    "upkeep": 7
+  },
+  "deferred": {
+    "admin": {
+      "count": 56,
+      "reason": "서버/화면 (server plan)"
+    },
+    "auth": {
+      "count": 69,
+      "reason": "서버/화면 (server plan)"
+    },
+    "fxlab": {
+      "count": 0,
+      "reason": "ok() 호출 0 — 옮길 검사 없음"
+    },
+    "match": {
+      "count": 33,
+      "reason": "서버/화면 (server plan)"
+    },
+    "odds": {
+      "count": 22,
+      "reason": "규칙서 · odds HTML · pachinko (menu/server plan)"
+    },
+    "oracle": {
+      "count": 0,
+      "reason": "ok() 호출 0 — 옮길 검사 없음 (check()로 묶음 하나씩 — 골든 도구가 대신함)"
+    },
+    "pilgrim": {
+      "count": 82,
+      "reason": "경제 · 진행 (pilgrim-rules.js — server plan)"
+    },
+    "resume": {
+      "count": 24,
+      "reason": "서버/화면 (server plan)"
+    },
+    "rooms": {
+      "count": 70,
+      "reason": "서버/화면 (server plan)"
+    }
+  }
+}
