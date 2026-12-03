@@ -9,7 +9,7 @@ using Etherion.Core.Flow;
 using Etherion.Core.Js;
 using Etherion.Core.State;
 
-namespace Etherion.Core.Tests.ParityKit
+namespace Etherion.Parity
 {
     // 정답과 처음 갈라진 자리를 들고 판을 멈춘다
     public sealed class DivergedException : Exception

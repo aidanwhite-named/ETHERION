@@ -6,12 +6,12 @@ using System.IO.Compression;
 using System.Text;
 using Etherion.Core.Js;
 
-namespace Etherion.Core.Tests.Basics
+namespace Etherion.Parity
 {
-    // 시험용 엄격한 JSON 읽개 → OrderedMap<string,object> · List<object> · double · string · bool · null.
+    // 정답 묶음 · 시험용 엄격한 JSON 읽개 → OrderedMap<string,object> · List<object> · double · string · bool · null.
     // Newtonsoft는 짝 없는 서로게이트(\ud800)를 U+FFFD로 바꾸고 큰 정수를 BigInteger로 읽어서, 글자 단위 비교에는 이것을 쓴다.
     // 수는 원문 조각을 double.Parse(가장 가까운 값 — JS Number()와 같음).
-    public static class TestJson
+    public static class StrictJson
     {
         public static object Parse(string s)
         {

@@ -11,5 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Etherion.Core/Etherion.Core.csproj" />
+    <ProjectReference Include="../Etherion.Parity/Etherion.Parity.csproj" />
   </ItemGroup>
 </Project>

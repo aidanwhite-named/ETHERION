@@ -7,9 +7,8 @@ using Etherion.Core.Canonical;
 using Etherion.Core.Combat;
 using Etherion.Core.Js;
 using Etherion.Core.State;
-using Etherion.Core.Tests.Basics;
 
-namespace Etherion.Core.Tests.ParityKit
+namespace Etherion.Parity
 {
     // 정답 파일 하나를 돈 결과
     public sealed class Report
@@ -91,7 +90,7 @@ namespace Etherion.Core.Tests.ParityKit
 
         static OrderedMap<string, object> ParseCanon(string line)
         {
-            var root = TestJson.Parse(line) as OrderedMap<string, object>;
+            var root = StrictJson.Parse(line) as OrderedMap<string, object>;
             if (root == null) throw new InvalidDataException("golden line is not a JSON object");
             if (!string.Equals(Canon.WriteValue(root), line, StringComparison.Ordinal)) throw new InvalidDataException("golden line is not canonical JSON");
             return root;

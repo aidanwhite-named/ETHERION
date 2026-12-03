@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Etherion.Core.Rng;
+using Etherion.Parity;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Xunit;

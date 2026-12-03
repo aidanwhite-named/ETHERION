@@ -12,17 +12,19 @@ using Etherion.Core.Data;
 using Etherion.Core.Js;
 using Etherion.Core.State;
 using Etherion.Core.Tests.Basics;
+using Etherion.Parity;
 using Xunit;
 using Xunit.Abstractions;
 
 namespace Etherion.Core.Tests.ParityKit
 {
-    // 큰 정답 묶음 전체를 도는 시험: ETHERION_FULL=1 일 때만 돈다(아니면 건너뜀으로 보인다 — 조용히 통과하지 않는다)
+    // 큰 정답 묶음에서만 뜻이 있는 시험: ETHERION_GOLDEN을 줄 때만 돈다(기본 smoke면 건너뜀으로 보인다 — 조용히 통과하지 않는다. R36)
     public sealed class FullGoldenFactAttribute : FactAttribute
     {
         public FullGoldenFactAttribute()
         {
-            if (Environment.GetEnvironmentVariable("ETHERION_FULL") != "1") Skip = "ETHERION_FULL=1 일 때만(큰 정답 묶음 전체를 돈다)";
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(GoldenReader.EnvVar)))
+                Skip = "큰 정답 묶음 전용 — " + GoldenReader.EnvVar + "=tools/oracle/golden 일 때만 돈다(기본은 smoke)";
         }
     }
 
@@ -43,7 +45,7 @@ namespace Etherion.Core.Tests.ParityKit
         {
             foreach (var g in GoldenReader.Fights(SmokeFights))
             {
-                var steps = Arr(Obj(TestJson.Parse(g.json))["steps"]);
+                var steps = Arr(Obj(StrictJson.Parse(g.json))["steps"]);
                 if (steps.Count >= n && Obj(Obj(Obj(steps[3])["snap"])["units"]).Count > 0) return g;
             }
             throw new Exception("no smoke fight with " + n + " steps");
@@ -61,7 +63,7 @@ namespace Etherion.Core.Tests.ParityKit
             Assert.Equal(new[] { "vanilla" }, f[0].tags);
             Assert.Equal(1, f[0].line);
             Assert.Equal(100, f[99].line);
-            Assert.Equal(TestJson.GzLines(SmokeFights).First(), f[0].json);   // 원문 그대로
+            Assert.Equal(StrictJson.GzLines(SmokeFights).First(), f[0].json);   // 원문 그대로
             Assert.All(f, g => { Assert.False(string.IsNullOrEmpty(g.id)); Assert.NotEmpty(g.tags); });
             Assert.Equal(30, f.Count(g => g.set == "vanilla"));
             Assert.Equal(50, f.Count(g => g.set == "card"));
@@ -133,21 +135,25 @@ namespace Etherion.Core.Tests.ParityKit
             Directory.CreateDirectory(Path.Combine(golden, "smoke"));
             try
             {
-                // 큰 묶음이 없으면 smoke
+                // 환경 변수가 없으면 smoke
                 var r = GoldenReader.Resolve(null, root);
                 Assert.Equal(Path.Combine(golden, "smoke"), r.dir); Assert.Equal("smoke", r.source);
                 Assert.Equal("smoke", GoldenReader.Resolve("", root).source);
-                // fights.jsonl.gz가 있으면 큰 묶음
+                // 큰 묶음(fights.jsonl.gz)이 있어도 저절로 쓰지 않는다(R36 — 큰 묶음 판 시험은 한 시간을 넘는다)
                 File.WriteAllBytes(Path.Combine(golden, "fights.jsonl.gz"), new byte[0]);
                 r = GoldenReader.Resolve(null, root);
-                Assert.Equal(golden, r.dir); Assert.Equal("full", r.source);
-                // 환경 변수가 먼저
+                Assert.Equal(Path.Combine(golden, "smoke"), r.dir); Assert.Equal("smoke", r.source);
+                // 환경 변수가 있으면 그것 — 절대 길
                 var other = Path.Combine(root, "elsewhere");
                 Directory.CreateDirectory(other);
                 r = GoldenReader.Resolve(other, root);
                 Assert.Equal(Path.GetFullPath(other), r.dir); Assert.Equal("ETHERION_GOLDEN", r.source);
+                // 상대 길은 저장소 뿌리에서(dotnet test의 작업 폴더는 bin/…라 README의 ETHERION_GOLDEN=tools/oracle/golden이 거기서 풀리면 안 된다)
+                r = GoldenReader.Resolve(Path.Combine("tools", "oracle", "golden"), root);
+                Assert.Equal(golden, r.dir); Assert.Equal("ETHERION_GOLDEN", r.source);
                 // 없는 폴더를 가리키면 던진다(조용히 smoke로 가지 않는다)
                 Assert.Throws<DirectoryNotFoundException>(() => GoldenReader.Resolve(Path.Combine(root, "nope"), root));
+                Assert.Throws<DirectoryNotFoundException>(() => GoldenReader.Resolve("nope", root));
             }
             finally { Directory.Delete(root, true); }
             // 지금 쓰는 위치
@@ -179,7 +185,7 @@ namespace Etherion.Core.Tests.ParityKit
         public void StepDiff_FindsAlteredField()
         {
             var want = ParityRun.ExpectedSteps(FightWithSteps(6).json);
-            var s3 = Obj(TestJson.Parse(want[3]));
+            var s3 = Obj(StrictJson.Parse(want[3]));
             var units = Obj(Obj(s3["snap"])["units"]);
             var uid = units.Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).First();
             var u = Obj(units[uid]);
@@ -195,12 +201,12 @@ namespace Etherion.Core.Tests.ParityKit
             Assert.Equal(JsMath.NumberToString(dmg), d.expected);
             Assert.Equal(JsMath.NumberToString(dmg + 1), d.actual);
             // 뒤 걸음이 또 달라도 첫 걸음만
-            var s5 = Obj(TestJson.Parse(want[5]));
+            var s5 = Obj(StrictJson.Parse(want[5]));
             Obj(s5)["dur"] = 1.0;
             got[5] = Canon.WriteValue(s5);
             Assert.Equal(3, StepDiff.First(want, got).step);
             // 앞 걸음이 다르면 그것
-            var s1 = Obj(TestJson.Parse(want[1]));
+            var s1 = Obj(StrictJson.Parse(want[1]));
             var p0 = Obj(Arr(Obj(s1["snap"])["players"])[0]);
             p0["life"] = (double)p0["life"] - 1;
             got[1] = Canon.WriteValue(s1);
@@ -282,7 +288,7 @@ namespace Etherion.Core.Tests.ParityKit
             foreach (var g in GoldenReader.Fights(SmokeFights))
             {
                 lines++;
-                var root = Obj(TestJson.Parse(g.json));
+                var root = Obj(StrictJson.Parse(g.json));
                 // 줄 전체가 canon과 같다 → 줄 안 걸음의 canon = 그 걸음의 원문 조각
                 Assert.True(g.json == Canon.WriteValue(root), g.id + ": generic canon differs from recorded line");
                 var want = Arr(root["steps"]).Select(Canon.WriteValue).ToList();
@@ -317,7 +323,7 @@ namespace Etherion.Core.Tests.ParityKit
             int combats = 0, steps = 0;
             foreach (var g in GoldenReader.Matches(SmokeMatches))
             {
-                var root = Obj(TestJson.Parse(g.json));
+                var root = Obj(StrictJson.Parse(g.json));
                 foreach (var ev in Arr(root["timeline"]))
                 {
                     var e = Obj(ev);
@@ -365,7 +371,7 @@ namespace Etherion.Core.Tests.ParityKit
           ""wardUsed"":false,""wardP"":[],""thornsP"":[],""thorns"":0,""taunt"":false,""lock"":false,""rest"":false,""thrown"":false,""noCoin"":false,""coins"":[],""floor"":{},""keep"":{},""killer"":null}},
    ""toks"":{""900301"":""TK-U-WOLF"",""900302"":""TK-U-ROOT""}}}";
 
-        static string CanonOf(string json) { return Canon.WriteValue(TestJson.Parse(json)); }
+        static string CanonOf(string json) { return Canon.WriteValue(StrictJson.Parse(json)); }
         static string Line(params string[] steps) { return "{\"id\":\"hand\",\"steps\":[" + string.Join(",", steps) + "]}"; }
 
         [Fact]
@@ -429,7 +435,7 @@ namespace Etherion.Core.Tests.ParityKit
         public void StepJson_RejectsUnknownKey()
         {
             var g = GoldenReader.Fights(SmokeFights).First();
-            var root = Obj(TestJson.Parse(g.json));
+            var root = Obj(StrictJson.Parse(g.json));
             Obj(Obj(Arr(root["steps"])[2])["fx"])["zzz"] = 1.0;
             var e = Assert.Throws<DataException>(() => StepJson.ReadSteps(Canon.WriteValue(root)));
             Assert.Equal("fight " + g.id + ": unknown key 'steps[2].fx.zzz'", e.Message);
@@ -501,7 +507,7 @@ namespace Etherion.Core.Tests.ParityKit
         [Fact]
         public void CombatRecordModel_CoversAllGoldenKeys()
         {
-            var full = Obj(TestJson.Parse(File.ReadAllText(Golden("fields.json"))));
+            var full = Obj(StrictJson.Parse(File.ReadAllText(Golden("fields.json"))));
             var problems = new List<string>();
             int cats = 0, keys = 0;
             var seen = new HashSet<string>();
@@ -715,7 +721,7 @@ namespace Etherion.Core.Tests.ParityKit
         // run은 답(steps · after)을 뺀 줄을 받는다(R26) — 시험의 run은 id로 원래 줄을 찾아 답을 돌려준다
         static readonly Lazy<Dictionary<string, string>> SmokeById = new Lazy<Dictionary<string, string>>(
             () => GoldenReader.Fights(SmokeFights).ToDictionary(g => g.id, g => g.json, StringComparer.Ordinal));
-        static string Full(string question) { return SmokeById.Value[(string)Obj(TestJson.Parse(question))["id"]]; }
+        static string Full(string question) { return SmokeById.Value[(string)Obj(StrictJson.Parse(question))["id"]]; }
         static IReadOnlyList<Step> Echo(string line) { return StepJson.ReadSteps(Full(line)); }
         static HashSet<string> AllTags() { return new HashSet<string>(GoldenReader.Fights(SmokeFights).SelectMany(g => g.tags)); }
 
@@ -857,10 +863,10 @@ namespace Etherion.Core.Tests.ParityKit
             Assert.Equal(200, seen.Count);
             foreach (var q in seen)
             {
-                var o = Obj(TestJson.Parse(q));
+                var o = Obj(StrictJson.Parse(q));
                 Assert.False(o.ContainsKey("steps")); Assert.False(o.ContainsKey("after"));
                 // 물음 열쇠는 그대로(원래 줄의 차례 · 값)
-                var full = Obj(TestJson.Parse(Full(q)));
+                var full = Obj(StrictJson.Parse(Full(q)));
                 foreach (var k in new[] { "ai", "id", "seed", "set", "sides", "tags", "turn" })
                     Assert.Equal(Canon.WriteValue(full[k]), Canon.WriteValue(o[k]));
                 Assert.Equal(full.Count - 2, o.Count);
@@ -877,7 +883,7 @@ namespace Etherion.Core.Tests.ParityKit
             foreach (var g in GoldenReader.Fights(GoldenReader.PathOf("fights.jsonl.gz")))
             {
                 fights++;
-                var root = Obj(TestJson.Parse(g.json));
+                var root = Obj(StrictJson.Parse(g.json));
                 Assert.True(g.json == Canon.WriteValue(root), g.id + ": generic canon differs");
                 var want = Arr(root["steps"]).Select(Canon.WriteValue).ToList();
                 var got = StepJson.ReadSteps(g.json);
@@ -893,7 +899,7 @@ namespace Etherion.Core.Tests.ParityKit
             foreach (var g in GoldenReader.Matches(GoldenReader.PathOf("matches.jsonl.gz")))
             {
                 matches++;
-                var root = Obj(TestJson.Parse(g.json));
+                var root = Obj(StrictJson.Parse(g.json));
                 foreach (var ev in Arr(root["timeline"]))
                 {
                     var e = Obj(ev);

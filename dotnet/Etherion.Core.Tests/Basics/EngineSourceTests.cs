@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Etherion.Parity;
 using Xunit;
 
 namespace Etherion.Core.Tests.Basics

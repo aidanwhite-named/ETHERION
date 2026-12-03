@@ -3,10 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
-using Etherion.Core.Tests.Basics;
 using Newtonsoft.Json;
 
-namespace Etherion.Core.Tests.ParityKit
+namespace Etherion.Parity
 {
     // 정답 묶음 한 줄: 원문 JSON 그대로 + 읽은 머리(id · set · tags)
     public sealed class GoldenLine
@@ -29,23 +28,23 @@ namespace Etherion.Core.Tests.ParityKit
         static readonly Lazy<(string dir, string source)> _dir =
             new Lazy<(string dir, string source)>(() => Resolve(Environment.GetEnvironmentVariable(EnvVar), RepoPaths.Root));
 
-        // 시험이 쓰는 정답 묶음 폴더와 어디서 정했는가("ETHERION_GOLDEN" · "full" · "smoke")
+        // 시험이 쓰는 정답 묶음 폴더와 어디서 정했는가("ETHERION_GOLDEN" · "smoke")
         public static string Dir { get { return _dir.Value.dir; } }
         public static string Source { get { return _dir.Value.source; } }
         public static string PathOf(string name) { return Path.Combine(Dir, name); }
 
-        // 환경 변수 ETHERION_GOLDEN(있으면 — 없는 폴더면 던진다) → <repo>/tools/oracle/golden(fights.jsonl.gz가 있으면 — 큰 묶음) → <repo>/tools/oracle/golden/smoke
+        // R36: 환경 변수 ETHERION_GOLDEN(있으면 — 상대 길은 저장소 뿌리에서, 없는 폴더면 던진다) → 없으면 <repo>/tools/oracle/golden/smoke.
+        //   큰 묶음(tools/oracle/golden)이 있어도 저절로 쓰지 않는다 — 큰 묶음 판 시험은 한 시간을 넘는다.
+        //   큰 묶음은 ETHERION_GOLDEN=tools/oracle/golden 또는 dotnet run --project dotnet/Etherion.Tools -- parity로 돈다(tools/oracle/README.md)
         public static (string dir, string source) Resolve(string env, string repoRoot)
         {
             if (!string.IsNullOrEmpty(env))
             {
-                var d = Path.GetFullPath(env);
+                var d = Path.GetFullPath(Path.Combine(repoRoot, env));   // env가 절대 길이면 그것
                 if (!Directory.Exists(d)) throw new DirectoryNotFoundException(EnvVar + " points to a missing folder: " + d);
                 return (d, EnvVar);
             }
-            var full = Path.Combine(repoRoot, "tools", "oracle", "golden");
-            if (File.Exists(Path.Combine(full, "fights.jsonl.gz"))) return (full, "full");
-            return (Path.Combine(full, "smoke"), "smoke");
+            return (Path.Combine(repoRoot, "tools", "oracle", "golden", "smoke"), "smoke");
         }
 
         // fights 줄: id · set · tags 모두 있어야 한다

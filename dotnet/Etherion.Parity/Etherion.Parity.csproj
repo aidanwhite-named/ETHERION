@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 정답 묶음 시험 틀(R40): 정답 읽기 · 견주기 · 판 다시 두기. 시험(Etherion.Core.Tests)과 도구(Etherion.Tools)가 같이 쓴다 — xUnit에 기대지 않는다 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Etherion.Parity</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Etherion.Core/Etherion.Core.csproj" />
+  </ItemGroup>
+</Project>

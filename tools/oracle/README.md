@@ -42,6 +42,13 @@ node tools/oracle/crafted.js                 # 짠 전투: golden/crafted/specs.
 - smoke는 all의 부분 집합이다(같은 id = 같은 줄). 경우마다 덱 · 전장 · 시드는 id에서 정한다(`scenarios.js`, FNV-1a + mulberry32).
 - 경우마다 vm 문맥을 새로 읽는다(판 · 전투 사이에 남는 전역이 없게).
 
+## C# 시험이 쓰는 정답 묶음 (R36)
+
+- `dotnet test dotnet/Etherion.Core.Tests`는 **늘 smoke**(`tools/oracle/golden/smoke/`, 커밋됨)를 쓴다. 큰 묶음(`tools/oracle/golden/`)이 있어도 저절로 쓰지 않는다 — 큰 묶음의 판 시험만 한 시간을 넘는다(보통 컴퓨터 ≈47분 · 어려움 ≈20분).
+- 큰 묶음으로 돌리려면 환경 변수 `ETHERION_GOLDEN=tools/oracle/golden`(상대 길은 저장소 뿌리에서 · 없는 폴더면 시험이 멈춘다) 또는 `dotnet run --project dotnet/Etherion.Tools -c Release -- parity`(아래 "같음 문턱").
+- 큰 묶음에서만 뜻이 있는 시험(`Step_RoundTrip_FullGolden`)은 `ETHERION_GOLDEN`이 없으면 까닭을 달고 건너뛴다.
+- 짠 전투 · 짠 판(`golden/crafted/`)은 `ETHERION_GOLDEN`과 상관없이 늘 돈다.
+
 ## 파일
 
 - `load.js` — `loadRules({ wording = true } = {})` → vm 문맥(`ev(src)` · `seed(n)` · `playHeadless(cfg)` · `getG()`).

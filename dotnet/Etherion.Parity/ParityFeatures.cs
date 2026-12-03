@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Etherion.Core.Tests.ParityKit
+namespace Etherion.Parity
 {
     // C#으로 옮긴 기능 열쇠(fights 줄의 tags — golden-formats.md "기능 열쇠"). Task 8~12가 늘렸다 — Task 12 끝에 정답 묶음의 열쇠 전부.
     // 열쇠 꼴: gift · item 능력 열쇠, 마법 op 이름, u:<유니크>, aura, pin, amp · lifeEquip(evName 능력), flag:<깃발>, vanilla(능력 없는 전투).

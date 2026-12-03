@@ -4,9 +4,8 @@ using System.IO;
 using System.Linq;
 using Etherion.Core.Js;
 using Etherion.Core.State;
-using Etherion.Core.Tests.Basics;
 
-namespace Etherion.Core.Tests.ParityKit
+namespace Etherion.Parity
 {
     // 정답 사건 하나: 열쇠 → 원문 값(state · steps는 답, 나머지는 물음)
     public sealed class GoldenEv
@@ -15,7 +14,7 @@ namespace Etherion.Core.Tests.ParityKit
         public OrderedMap<string, string> members = new OrderedMap<string, string>();
         public string t;
 
-        public object Q(string k) { return members.ContainsKey(k) ? TestJson.Parse(members[k]) : null; }
+        public object Q(string k) { return members.ContainsKey(k) ? StrictJson.Parse(members[k]) : null; }
     }
 
     // 물음만 남긴 사람 쪽 수(R29: GoldenMoves는 state · steps · result를 보지 않는다)
@@ -44,12 +43,12 @@ namespace Etherion.Core.Tests.ParityKit
                 var raw = line.Substring(s, e - s);
                 switch (k)
                 {
-                    case "id": g.id = (string)TestJson.Parse(raw); break;
-                    case "set": g.set = (string)TestJson.Parse(raw); break;
-                    case "seed": g.seed = Long((double)TestJson.Parse(raw), "seed"); break;
-                    case "verify": g.verify = (bool)TestJson.Parse(raw); break;
-                    case "p0": g.p0 = Side((OrderedMap<string, object>)TestJson.Parse(raw)); break;
-                    case "p1": g.p1 = Side((OrderedMap<string, object>)TestJson.Parse(raw)); break;
+                    case "id": g.id = (string)StrictJson.Parse(raw); break;
+                    case "set": g.set = (string)StrictJson.Parse(raw); break;
+                    case "seed": g.seed = Long((double)StrictJson.Parse(raw), "seed"); break;
+                    case "verify": g.verify = (bool)StrictJson.Parse(raw); break;
+                    case "p0": g.p0 = Side((OrderedMap<string, object>)StrictJson.Parse(raw)); break;
+                    case "p1": g.p1 = Side((OrderedMap<string, object>)StrictJson.Parse(raw)); break;
                     case "result": g.result = raw; break;
                     case "timeline":
                         foreach (var (es, ee) in RawJson.Elements(line, s))

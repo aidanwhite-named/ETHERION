@@ -9,7 +9,7 @@ using Etherion.Core.Flow;
 using Etherion.Core.Js;
 using Etherion.Core.State;
 using Etherion.Core.Tests.Basics;
-using Etherion.Core.Tests.ParityKit;
+using Etherion.Parity;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -82,7 +82,7 @@ namespace Etherion.Core.Tests.Parity
             }
             Assert.True(found != null, "no golden botbot match with non-alphabetical cards");
             var m = MatchFlow.Start(D, found.Cfg());
-            var st = (OrderedMap<string, object>)TestJson.Parse(found.timeline[0].members["state"]);
+            var st = (OrderedMap<string, object>)StrictJson.Parse(found.timeline[0].members["state"]);
             Assert.Equal("start", found.timeline[0].t);
             var players = (List<object>)st["players"];
             for (int i = 0; i < 2; i++)

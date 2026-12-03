@@ -3,9 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Etherion.Core.Canonical;
 using Etherion.Core.Js;
-using Etherion.Core.Tests.Basics;
 
-namespace Etherion.Core.Tests.ParityKit
+namespace Etherion.Parity
 {
     // 정답과 C#이 처음 갈라진 자리
     public sealed class Divergence
@@ -52,7 +51,7 @@ namespace Etherion.Core.Tests.ParityKit
         {
             if (string.Equals(expected, actual, StringComparison.Ordinal)) return null;
             object e, a;
-            try { e = TestJson.Parse(expected); a = TestJson.Parse(actual); }
+            try { e = StrictJson.Parse(expected); a = StrictJson.Parse(actual); }
             catch (Exception) { return new Divergence { step = step, path = root, expected = expected, actual = actual }; }
             return Walk(e, a, root, step) ?? new Divergence { step = step, path = root, expected = expected, actual = actual };
         }

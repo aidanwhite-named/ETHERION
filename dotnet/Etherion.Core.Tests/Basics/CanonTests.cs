@@ -4,6 +4,7 @@ using System.IO;
 using Etherion.Core.Canonical;
 using Etherion.Core.Js;
 using Etherion.Core.State;
+using Etherion.Parity;
 using Xunit;
 
 namespace Etherion.Core.Tests.Basics
@@ -16,13 +17,13 @@ namespace Etherion.Core.Tests.Basics
         [Fact]
         public void Canon_Fixtures_MatchJs()
         {
-            var cases = (List<object>)TestJson.Parse(File.ReadAllText(Oracle("fixtures", "canon_cases.json")));
+            var cases = (List<object>)StrictJson.Parse(File.ReadAllText(Oracle("fixtures", "canon_cases.json")));
             Assert.True(cases.Count >= 50, "canon_cases.json has " + cases.Count + " cases");
             int thrown = 0;
             for (int i = 0; i < cases.Count; i++)
             {
                 var c = (List<object>)cases[i];
-                var input = TestJson.Markers(c[0]);
+                var input = StrictJson.Markers(c[0]);
                 var want = (string)c[1];
                 if (want == null)
                 {
@@ -105,10 +106,10 @@ namespace Etherion.Core.Tests.Basics
         {
             var D = TestData.Load();
             int lines = 0, states = 0, itemAbsent = 0, itemNull = 0, scorchTNull = 0, scorchTInt = 0, burnsByNull = 0, burnsByInt = 0;
-            foreach (var line in TestJson.GzLines(SmokeMatches))
+            foreach (var line in StrictJson.GzLines(SmokeMatches))
             {
                 lines++;
-                var root = (OrderedMap<string, object>)TestJson.Parse(line);
+                var root = (OrderedMap<string, object>)StrictJson.Parse(line);
                 // 줄 전체가 canon(JS 기록기 출력)과 같다 → 줄 안 state의 canon = 그 state의 원문 조각
                 Assert.True(line == Canon.WriteValue(root), "line " + lines + ": generic canon differs from recorded line");
                 foreach (var ev in (List<object>)root["timeline"])

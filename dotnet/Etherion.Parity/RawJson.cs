@@ -1,8 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
-using Etherion.Core.Tests.Basics;
 
-namespace Etherion.Core.Tests.ParityKit
+namespace Etherion.Parity
 {
     // canon JSON 글을 나무로 만들지 않고 값의 경계만 찾는다 — 큰 matches 줄의 state · steps는 원문 조각 그대로 견준다
     // (정답 줄은 canon이라 조각 = 그 값의 canon 글).
@@ -43,7 +42,7 @@ namespace Etherion.Core.Tests.ParityKit
             for (;;)
             {
                 int k0 = i; i = Skip(s, i);
-                var key = (string)TestJson.Parse(s.Substring(k0, i - k0));
+                var key = (string)StrictJson.Parse(s.Substring(k0, i - k0));
                 if (s[i] != ':') throw new InvalidDataException("':' expected at " + i);
                 int v0 = ++i; i = Skip(s, i);
                 r.Add((key, v0, i));

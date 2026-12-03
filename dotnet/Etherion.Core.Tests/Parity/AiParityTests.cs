@@ -8,7 +8,7 @@ using Etherion.Core.Flow;
 using Etherion.Core.Js;
 using Etherion.Core.State;
 using Etherion.Core.Tests.Basics;
-using Etherion.Core.Tests.ParityKit;
+using Etherion.Parity;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -101,9 +101,9 @@ namespace Etherion.Core.Tests.Parity
                 total++;
                 var x = Raw(text);
                 var player = new OrderedMap<string, int>();   // record.js Object.fromEntries(x.player) — 쌍 차례 그대로
-                foreach (List<object> pr in (List<object>)TestJson.Parse(x["player"])) player[(string)pr[0]] = JsMath.ToInt32((double)pr[1]);
-                var r = AiDeck.AiDeckFor(D, (string)TestJson.Parse(x["group"]), (string)TestJson.Parse(x["myGroup"]), player,
-                    (double)TestJson.Parse(x["scale"]), (double)TestJson.Parse(x["seed"]));
+                foreach (List<object> pr in (List<object>)StrictJson.Parse(x["player"])) player[(string)pr[0]] = JsMath.ToInt32((double)pr[1]);
+                var r = AiDeck.AiDeckFor(D, (string)StrictJson.Parse(x["group"]), (string)StrictJson.Parse(x["myGroup"]), player,
+                    (double)StrictJson.Parse(x["scale"]), (double)StrictJson.Parse(x["seed"]));
                 var outPairs = new List<object>();
                 foreach (var kv in r.cards) outPairs.Add(new List<object> { kv.Key, kv.Value });
                 var got = new OrderedMap<string, string>

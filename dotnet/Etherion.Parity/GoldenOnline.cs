@@ -8,9 +8,8 @@ using Etherion.Core.Data;
 using Etherion.Core.Js;
 using Etherion.Core.Online;
 using Etherion.Core.State;
-using Etherion.Core.Tests.Basics;
 
-namespace Etherion.Core.Tests.ParityKit
+namespace Etherion.Parity
 {
     // 정답 묶음 online 한 줄(tools/oracle/record.js runOnline):
     //   { id, key: "<hex>", p0, p1, log: [수], views: [{ after, who, view }], result }
@@ -35,11 +34,11 @@ namespace Etherion.Core.Tests.ParityKit
                 var raw = line.Substring(s, e - s);
                 switch (k)
                 {
-                    case "id": g.id = (string)TestJson.Parse(raw); break;
-                    case "key": g.key = (string)TestJson.Parse(raw); break;
-                    case "p0": g.p0 = GoldenMatch.Side((OrderedMap<string, object>)TestJson.Parse(raw)); break;
-                    case "p1": g.p1 = GoldenMatch.Side((OrderedMap<string, object>)TestJson.Parse(raw)); break;
-                    case "log": foreach (var x in (List<object>)TestJson.Parse(raw)) g.log.Add(Move((OrderedMap<string, object>)x)); break;
+                    case "id": g.id = (string)StrictJson.Parse(raw); break;
+                    case "key": g.key = (string)StrictJson.Parse(raw); break;
+                    case "p0": g.p0 = GoldenMatch.Side((OrderedMap<string, object>)StrictJson.Parse(raw)); break;
+                    case "p1": g.p1 = GoldenMatch.Side((OrderedMap<string, object>)StrictJson.Parse(raw)); break;
+                    case "log": foreach (var x in (List<object>)StrictJson.Parse(raw)) g.log.Add(Move((OrderedMap<string, object>)x)); break;
                     case "result": g.result = raw; break;
                     case "views":
                         foreach (var (vs, ve) in RawJson.Elements(line, s))
@@ -48,8 +47,8 @@ namespace Etherion.Core.Tests.ParityKit
                             foreach (var (vk, a, b) in RawJson.Members(line, vs))
                             {
                                 var vr = line.Substring(a, b - a);
-                                if (vk == "after") after = GoldenMatch.Int(TestJson.Parse(vr), "after");
-                                else if (vk == "who") who = GoldenMatch.Int(TestJson.Parse(vr), "who");
+                                if (vk == "after") after = GoldenMatch.Int(StrictJson.Parse(vr), "after");
+                                else if (vk == "who") who = GoldenMatch.Int(StrictJson.Parse(vr), "who");
                                 else if (vk == "view") view = vr;
                                 else throw new InvalidDataException("online views: unknown key " + vk);
                             }

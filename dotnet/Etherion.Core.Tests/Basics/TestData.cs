@@ -1,12 +1,13 @@
 using System;
 using System.IO;
 using Etherion.Core.Data;
+using Etherion.Parity;
 
 namespace Etherion.Core.Tests.Basics
 {
     public static class TestData
     {
-        public static string DataDir { get { return Path.Combine(RepoPaths.Root, "unity", "Packages", "com.etherion.core", "Data"); } }
+        public static string DataDir { get { return RepoPaths.DataDir; } }
 
         // 시험 클래스들이 나란히 돌므로 한 번만 읽게 잠근다(?? 대입은 둘이 함께 읽어 다른 인스턴스를 낼 수 있었다 — StateTests.ReadMatchState_RebuildsReg가 가끔 깨짐)
         static readonly Lazy<GameData> _shared = new Lazy<GameData>(() => GameData.Load(DataDir));

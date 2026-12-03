@@ -13,7 +13,7 @@ using Etherion.Core.Online;
 using Etherion.Core.Rng;
 using Etherion.Core.State;
 using Etherion.Core.Tests.Basics;
-using Etherion.Core.Tests.ParityKit;
+using Etherion.Parity;
 using Xunit;
 using Xunit.Abstractions;
 

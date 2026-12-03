@@ -8,41 +8,12 @@ using Etherion.Core.Data;
 using Etherion.Core.Js;
 using Etherion.Core.State;
 using Etherion.Core.Tests.Basics;
-using Etherion.Core.Tests.ParityKit;
+using Etherion.Parity;
 using Xunit;
 using Xunit.Abstractions;
 
 namespace Etherion.Core.Tests.Parity
 {
-    // 기록기 fight()(tools/oracle/record.js 251-259 · tools/goblin/test.js)와 같은 순서로 전투 하나를 돈다:
-    //   정답의 sides를 복사 → 전장 유닛마다 resetTurn(atk 없음) → ctx(P, ai, turn, [], { seed }) → runCombatCore → resetRng.
-    //   기록기는 전투마다 새 JS 맥락이라 CRULES = {}(setCombatRules를 부르지 않음) · IM_KEPT도 비어 있다.
-    public static class FightCase
-    {
-        public static List<Step> Run(GameData D, string json) { return (List<Step>)RunWithAfter(D, json).steps; }
-
-        public static FightOut RunWithAfter(GameData D, string json)
-        {
-            var root = (OrderedMap<string, object>)TestJson.Parse(json);
-            var P = StepJson.ReadSides(json).ToArray();
-            int ai = Num(root, "ai"), turn = Num(root, "turn");
-            double seed = (double)root["seed"];
-            var crules = new MatchRules();
-            foreach (var p in P) foreach (var it in p.field) if (it != null && Engine.IsUnit(D, it)) Engine.ResetTurn(D, it, false, crules);
-            var X = Engine.Ctx(D, P, ai, turn, new List<Step>(), new CtxOpts { seed = seed, crules = crules });
-            Engine.RunCombatCore(X);
-            Engine.ResetRng(X);
-            return new FightOut { steps = X.rec, after = X.P };
-        }
-
-        static int Num(OrderedMap<string, object> o, string k)
-        {
-            var v = (double)o[k];
-            if (v != Math.Floor(v)) throw new InvalidDataException(k + " is not an integer");
-            return JsMath.ToInt32(v);
-        }
-    }
-
     public class FightParityTests
     {
         readonly ITestOutputHelper _out;
@@ -51,7 +22,7 @@ namespace Etherion.Core.Tests.Parity
         static string SmokeFights { get { return Path.Combine(RepoPaths.Root, "tools", "oracle", "golden", "smoke", "fights.jsonl.gz"); } }
 
         // 짠 전투(tools/oracle/crafted.js가 golden/crafted/specs.json을 기준 JS로 기록) — ETHERION_GOLDEN과 상관없이 늘 이 파일
-        static string CraftedFights { get { return Path.Combine(RepoPaths.Root, "tools", "oracle", "golden", "crafted", "fights.jsonl.gz"); } }
+        static string CraftedFights { get { return Path.Combine(RepoPaths.CraftedDir, "fights.jsonl.gz"); } }
 
         Report RunAll(string file, Func<IReadOnlyList<string>, bool> pick = null, bool gated = true)
         {
@@ -67,15 +38,6 @@ namespace Etherion.Core.Tests.Parity
         {
             var head = r.failed.Count > 0 ? "first divergence: " + r.failed[0].id + " @ " + r.failed[0].d.path + "\n" : "";
             return head + r;
-        }
-
-        // Task 8 바탕: 정답 묶음(GoldenReader.Dir — 큰 묶음이 있으면 그것, 없으면 smoke)에서 tags가 모두 Ported인 전투
-        [Fact]
-        public void Fights_Core_MatchGolden()
-        {
-            var r = RunAll(GoldenReader.PathOf("fights.jsonl.gz"));
-            Assert.True(r.failedCount == 0, Why(r));
-            Assert.True(r.passed >= 1, Why(r));
         }
 
         // Task 9 마법 등록부 · 소환(engine.js 864–1343): tags가 모두 Ported이고 이 Task의 op 열쇠(ParityFeatures.SpellOps)가 하나라도 든 전투
@@ -146,15 +108,6 @@ namespace Etherion.Core.Tests.Parity
             Assert.True(r.skipped == 0, Why(r));
             Assert.True(r.failedCount == 0, Why(r));
             Assert.True(r.passed == r.total, Why(r));
-        }
-
-        // 커밋된 smoke 묶음(언제나 있음) — 큰 묶음이 없는 곳에서도 바탕이 돈다
-        [Fact]
-        public void Fights_Core_MatchSmoke()
-        {
-            var r = RunAll(SmokeFights);
-            Assert.True(r.failedCount == 0, Why(r));
-            Assert.True(r.passed >= 1, Why(r));
         }
 
         // CardFns가 글 앞머리로 보는 ON_EQUIP_KW가 데이터의 정규식과 같다

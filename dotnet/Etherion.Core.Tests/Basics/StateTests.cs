@@ -8,6 +8,7 @@ using Etherion.Core.Canonical;
 using Etherion.Core.Data;
 using Etherion.Core.Js;
 using Etherion.Core.State;
+using Etherion.Parity;
 using Xunit;
 
 namespace Etherion.Core.Tests.Basics
@@ -28,8 +29,8 @@ namespace Etherion.Core.Tests.Basics
         [Fact]
         public void StateModel_CoversAllGoldenKeys()
         {
-            var full = (OrderedMap<string, object>)TestJson.Parse(File.ReadAllText(Golden("fields.json")));
-            var smoke = (OrderedMap<string, object>)TestJson.Parse(File.ReadAllText(Golden("smoke", "fields.json")));
+            var full = (OrderedMap<string, object>)StrictJson.Parse(File.ReadAllText(Golden("fields.json")));
+            var smoke = (OrderedMap<string, object>)StrictJson.Parse(File.ReadAllText(Golden("smoke", "fields.json")));
             // smoke ⊆ full (열쇠 · 값 종류)
             foreach (var cat in smoke)
             {
@@ -208,7 +209,7 @@ namespace Etherion.Core.Tests.Basics
   {""idx"":1, ""name"":""P1"", ""life"":30, ""reload"":0, ""bonus"":0, ""field"":[null,null,null,null,null], ""burn"":[], ""crystals"":[]}
  ]}";
 
-        static string CanonOf(string json) { return Canon.WriteValue(TestJson.Parse(json)); }
+        static string CanonOf(string json) { return Canon.WriteValue(StrictJson.Parse(json)); }
         static Match ReadHand() { return StateJson.ReadMatchState(CanonOf(HandState), TestData.Load()); }
 
         [Fact]
@@ -314,10 +315,10 @@ namespace Etherion.Core.Tests.Basics
         {
             var states = new List<Match> { ReadHand() };
             int n = 0;
-            foreach (var line in TestJson.GzLines(CanonTests.SmokeMatches))
+            foreach (var line in StrictJson.GzLines(CanonTests.SmokeMatches))
             {
                 if (n++ >= 3) break;
-                var root = (OrderedMap<string, object>)TestJson.Parse(line);
+                var root = (OrderedMap<string, object>)StrictJson.Parse(line);
                 var tl = (List<object>)root["timeline"];
                 var last = (OrderedMap<string, object>)tl[tl.Count - 1];
                 states.Add(StateJson.ReadMatchState(Canon.WriteValue(last["state"]), TestData.Load()));
