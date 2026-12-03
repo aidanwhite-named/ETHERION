@@ -35,6 +35,12 @@ namespace Etherion.Server.Features
         double Gold(JObject u);
         // LEVEL.of(xp) — 방 · 대기실이 보이는 레벨
         int LevelOf(double xp);
+        // Store.ownsGroup(u, g) · Store.deckPlayable(u, g) · Store.deck(u, g) — 방(rooms.js flagOf · startSrv)
+        bool OwnsGroup(JObject u, string g);
+        bool DeckPlayable(JObject u, string g);
+        JObject Deck(JObject u, string g);
+        // R.ctx.trialDeckOf(u) — 친구 초대 체험 덱(u.trial) 또는 null
+        JObject TrialDeckOf(JObject u);
     }
 
     // ※ 임시 구현 — Core Meta(Store · Economy · Trade · Level · Quests)가 들어오면 이것을 지우고 그 구현으로 바꾼다.
@@ -44,6 +50,7 @@ namespace Etherion.Server.Features
     //   - InviteParse: quests.js 374–383 그대로 / InviteApply: 덱 검사(deckPlayable)를 "저장한 덱 · 깃발 보유"로 줄임
     //   - LevelOf: level.js LEVEL.of (meta.json LEVEL.table)
     //   - RefundAllRetiredUpgrades: 0(아무 일 안 함) · Held: sweep 없이 열린 거래만 셈 · AddGold: 지갑만(경험치 · 기록 없음)
+    //   - OwnsGroup · Deck · DeckPlayable(validateDeck): store.js 122–145 · 185–188 그대로 · TrialDeckOf: quests.js 385 그대로
     public sealed class TempMetaRules : IMetaRules
     {
         public const string AdminId = "admin", AdminPw = "etherion", GuestId = "필멸자", GuestOld = "손님";
@@ -308,6 +315,109 @@ namespace Etherion.Server.Features
         {
             u["gold"] = JsValue.NumToken(Gold(u) + n);
             _save();
+        }
+
+        // store.js 59 allCards · 121 ownedCount · 122 ownsGroup
+        static bool AllCards(JObject u) { return u != null && (JsValue.Truthy(u["admin"]) || JsValue.Truthy(u["guest"])); }
+
+        public bool OwnsGroup(JObject u, string g)
+        {
+            if (AllCards(u)) return true;
+            var owned = u["owned"];
+            if (owned == null || owned.Type == JTokenType.Null || owned.Type == JTokenType.Undefined) throw new InvalidOperationException("u.owned is undefined");   // JS TypeError
+            return owned is JObject o && Own(o, g) && JsValue.Truthy(o[g]);
+        }
+
+        int OwnedCount(JObject u, CardDef c)
+        {
+            if (AllCards(u)) return MaxCopies(c);
+            var col = u["collection"] as JObject;
+            double have = col != null && Own(col, c.id) && JsValue.Truthy(col[c.id]) ? JsValue.Num(col[c.id]) : 0;
+            return (int)Math.Min(MaxCopies(c), have);
+        }
+
+        static JObject Decks(JObject u)
+        {
+            var d = u["decks"];
+            if (d == null || d.Type == JTokenType.Null || d.Type == JTokenType.Undefined) throw new InvalidOperationException("u.decks is undefined");   // JS TypeError
+            return d as JObject;
+        }
+
+        // store.js 123–126 deck(u, g): 없고 깃발이 있으면 기본 덱을 만들어 넣는다
+        public JObject Deck(JObject u, string g)
+        {
+            var decks = Decks(u);
+            if (decks == null) return null;
+            if (!(Own(decks, g) && JsValue.Truthy(decks[g])) && OwnsGroup(u, g)) decks[g] = FreshDeck(g);
+            return Own(decks, g) ? decks[g] as JObject : null;
+        }
+
+        // store.js 33–40 cleanCount · cleanCards · cardsExact
+        static double CleanCount(JToken x)
+        {
+            double d = Math.Floor(JsValue.Num(x));
+            return !double.IsNaN(d) && !double.IsInfinity(d) && d > 0 ? Math.Min(d, 9999) : 0;
+        }
+
+        OrderedMap<string, int> CleanCards(JToken m)
+        {
+            var o = new OrderedMap<string, int>();
+            if (m is JObject mo) foreach (var p in JsJson.KeyOrder(mo)) { double k = CleanCount(p.Value); if (k > 0 && _d.CARDS.ContainsKey(p.Name)) o[p.Name] = (int)k; }
+            return o;
+        }
+
+        static bool CardsExact(JToken m, OrderedMap<string, int> clean)
+        {
+            if (!(m is JObject mo)) return false;
+            foreach (var p in mo.Properties())
+            {
+                bool num = p.Value.Type == JTokenType.Integer || p.Value.Type == JTokenType.Float;
+                if (num && JsJson.NumberOf((JValue)p.Value) == 0) continue;
+                int c;
+                if (!num || !clean.TryGetValue(p.Name, out c) || JsJson.NumberOf((JValue)p.Value) != c) return false;
+            }
+            return true;
+        }
+
+        // store.js 130–145 validateDeck(u, f, cards) → null(된다) 또는 까닭 글
+        public string ValidateDeck(JObject u, string f, JToken cards)
+        {
+            if (!_d.T.GROUPS.ContainsKey(f)) return "없는 깃발입니다.";
+            var cc = CleanCards(cards);
+            if (!CardsExact(cards, cc)) return "덱의 카드 장수가 올바르지 않습니다.";
+            int n = 0; foreach (var kv in cc) n += kv.Value;
+            int size = _d.RULES.deckSize;
+            if (n < size) return "카드가 부족합니다. (" + n + " / " + size + "장)";
+            if (n > size) return "카드가 너무 많습니다. (" + n + " / " + size + "장)";
+            foreach (var kv in cc)
+            {
+                var c = _d.CARDS[kv.Key];
+                if (c.retired) return "레거시 카드는 덱에 넣을 수 없습니다: " + c.name;
+                if (c.group != f) return "다른 단체의 카드는 넣을 수 없습니다. 덱은 한 단체의 카드로만 만듭니다.";
+                if (kv.Value > MaxCopies(c)) return "같은 카드는 " + MaxCopies(c) + "장까지입니다: " + c.name;
+                if (kv.Value > OwnedCount(u, c)) return "보유하지 않은 카드가 있습니다: " + c.name;
+            }
+            if (CardFns.UniqueKinds(_d, cc).Count > _d.T.UNIQUE_DECK_MAX) return "유니크는 덱에 " + _d.T.UNIQUE_DECK_MAX + "종까지 넣을 수 있습니다.";
+            return null;
+        }
+
+        // store.js 185–188 deckPlayable(u, f)
+        public bool DeckPlayable(JObject u, string g)
+        {
+            var decks = Decks(u);
+            var d = decks != null && Own(decks, g) ? decks[g] : null;
+            if (!JsValue.Truthy(d) || !OwnsGroup(u, g)) return false;
+            return ValidateDeck(u, g, d["cards"]) == null;
+        }
+
+        // quests.js 385 trialDeckOf(u): T && T.cards && GROUPS[T.group] && Date.now() < T.until ? T : null
+        public JObject TrialDeckOf(JObject u)
+        {
+            var T = u == null ? null : u["trial"] as JObject;
+            if (T == null || !JsValue.Truthy(T["cards"])) return null;
+            var g = T["group"];
+            if (g == null || g.Type != JTokenType.String || !_d.T.GROUPS.ContainsKey((string)g)) return null;
+            return Now < JsValue.Num(T["until"]) ? T : null;
         }
 
         double[] _lvTable;

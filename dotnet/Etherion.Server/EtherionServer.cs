@@ -51,7 +51,12 @@ namespace Etherion.Server
         public readonly Billing Billing;
         public readonly Accounts Accounts;
         public readonly StaticFiles Static;
-        System.Threading.Timer _sweep, _prune;
+        public readonly Streams Streams;
+        public readonly Relay Relay;
+        public readonly IMatchHost Match;
+        public readonly Rooms Rooms;
+        public readonly Lobby Lobby;
+        System.Threading.Timer _sweep, _prune, _roomSweep, _relaySweep, _lobbySweep;
         WebApplication _app;
 
         EtherionServer(ServerOptions o)
@@ -98,8 +103,18 @@ namespace Etherion.Server
             });
             Auth.Migrate();
             Accounts = new Accounts(this);
+            // 방 · 중계 · (서버 판) · 대기실 — 메모리에만, 서버를 다시 켜면 사라진다
+            Streams = new Streams(Serial);
+            Relay = new Relay(this);
+            Match = o.Match != null ? o.Match(this) : new NoMatchHost();   // ※ 임시: 서버 판은 뒤 Task
+            Rooms = new Rooms(this, Relay, Match);
+            Lobby = new Lobby(this);
+            Accounts.RoomsForget = Rooms.Forget; Accounts.MatchesForget = Match.Forget; Accounts.LobbyForget = Lobby.Forget;
             Api = new HttpApi(this);
             Accounts.Mount(Api);
+            Relay.Mount(Api);
+            Lobby.Mount(Api);
+            Rooms.Mount(Api);
             Accounts.MountSession(Api);
             Static = new StaticFiles(WebRoot, () => Now, e => Log.Error(e));   // 전환 기간 어댑터 (S6)
             Api.Static = ctx => Static.Serve(ctx, HttpApi.RawUrl(ctx));
@@ -165,6 +180,9 @@ namespace Etherion.Server
             Db.BackupDaily();
             _sweep = new System.Threading.Timer(_ => Serial.Post(Limits.Sweep), null, 10 * 60000, 10 * 60000);   // 10분마다 묵은 제한 기록 지우기
             _prune = new System.Threading.Timer(_ => Serial.Post(Sessions.Prune), null, 6 * 3600000, 6 * 3600000);   // 6시간마다 로그인 정리
+            _roomSweep = new System.Threading.Timer(_ => Serial.Post(Rooms.Sweep), null, 5000, 5000);      // 방: 응답 없는 사람 · 오래된 방
+            _relaySweep = new System.Threading.Timer(_ => Serial.Post(Relay.Sweep), null, 10000, 10000);   // 중계: 닫혔거나 소식 없는 것
+            _lobbySweep = new System.Threading.Timer(_ => Serial.Post(Lobby.Sweep), null, 60000, 60000);   // 대기실: 접속 수 · 같은 글 기록
             PrintHeader();
             if (Cfg.OpenBrowser) OpenBrowser("http://localhost:" + BoundPort.ToString(CultureInfo.InvariantCulture));
         }
@@ -186,6 +204,8 @@ namespace Etherion.Server
         {
             if (_sweep != null) { _sweep.Dispose(); _sweep = null; }
             if (_prune != null) { _prune.Dispose(); _prune = null; }
+            foreach (var t in new[] { _roomSweep, _relaySweep, _lobbySweep }) if (t != null) t.Dispose();
+            _roomSweep = _relaySweep = _lobbySweep = null;
             if (_app == null) return;
             var a = _app; _app = null;
             await a.StopAsync();

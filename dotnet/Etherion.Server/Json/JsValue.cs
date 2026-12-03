@@ -122,5 +122,32 @@ namespace Etherion.Server.Json
         public static JToken S(string s) { return s == null ? JValue.CreateNull() : new JValue(s); }
 
         public static bool Own(JObject o, string k) { return o != null && o.Property(k, StringComparison.Ordinal) != null; }
+
+        // `+x || 0` — NaN · 0 · -0이면 0
+        public static double NumOr0(JToken t) { double d = Num(t); return double.IsNaN(d) || d == 0 ? 0 : d; }
+
+        // s.replace(/\s+/g, " ") — JS 공백이 이어진 곳을 빈칸 하나로
+        public static string Collapse(string s)
+        {
+            var sb = new System.Text.StringBuilder(s.Length);
+            bool sp = false;
+            foreach (char c in s)
+            {
+                if (IsJsSpace(c)) { if (!sp) sb.Append(' '); sp = true; }
+                else { sb.Append(c); sp = false; }
+            }
+            return sb.ToString();
+        }
+
+        // s.slice(0, n) — UTF-16 단위
+        public static string Slice(string s, int n) { return s.Length > n ? s.Substring(0, n) : s; }
+
+        // s.toUpperCase() — 글자마다 (ß는 SS)
+        public static string Upper(string s)
+        {
+            var sb = new System.Text.StringBuilder(s.Length);
+            foreach (var r in s.EnumerateRunes()) sb.Append(r.Value == 0xDF ? "SS" : System.Text.Rune.ToUpperInvariant(r).ToString());
+            return sb.ToString();
+        }
     }
 }
