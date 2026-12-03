@@ -311,6 +311,7 @@ namespace Etherion.Core.Tests.Basics
                 One(ForbiddenIn(L), rel + ":" + L.Count + ":");
             }
 
+            Assert.Contains(RuntimeFiles(), f => f.rel.StartsWith("Meta/", StringComparison.Ordinal));   // 서버 계획 Task 12: 메타 규칙(Runtime/Meta)도 본다
             var bad = ForbiddenIn(RuntimeLines());
             Assert.True(bad.Count == 0, bad.Count + " forbidden line(s) in Runtime (fix with JsMath/JsSort, or end the line with // js-ok <reason>):\n" + string.Join("\n", bad));
         }

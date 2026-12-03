@@ -158,6 +158,15 @@ namespace Etherion.Core.Tests.Meta
             Assert.Equal("null", p("a.ZZ"));
         }
 
+        // Task 12 문턱: smoke 메타 묶음의 모든 fn이 옮겨졌다(건너뜀 0) · 모두 같다
+        [Fact]
+        public void Meta_AllPorted()
+        {
+            var rep = GoldenMeta.Run(_md.Value, MetaFeatures.Lines(MetaFeatures.SmokeFile), MetaApi.Has);
+            _out.WriteLine(rep.ToString());
+            Assert.True(rep.Skipped == 0 && rep.FailCount == 0 && rep.Compared > 0, rep.ToString());
+        }
+
         [Fact]
         public void Meta_ApplyAfter_And_Fnv()
         {

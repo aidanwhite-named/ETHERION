@@ -80,8 +80,9 @@ namespace Etherion.Core.Tests.ParityKit
         {
             var (code, lines) = Run("parity", "--golden", "tools/oracle/golden/smoke", "--no-threshold", "--jobs", "4");
             foreach (var l in lines) _out.WriteLine(l);
-            Assert.Equal("PARITY OK", lines.Last());
+            Assert.Equal("PARITY OK (meta 3628줄)", lines.Last());   // 서버 계획 Task 12: 메타 규칙(smoke meta.jsonl.gz)까지
             Assert.Equal(0, code);
+            Assert.Contains(lines, l => Regex.IsMatch(l, @"^meta\s+lines\s+3628 · compared\s+3311 · same\s+3311 · failed\s+0 · skipped\s+0 "));
             var rows = lines.Where(l => Regex.IsMatch(l, @"^\S+\s+total ")).ToList();
             Assert.Equal(new[] { "fights", "fights:crafted", "matches:botbot", "matches:botnormal", "matches:normal", "matches:hard", "matches:crafted", "aideck", "online" },
                 rows.Select(l => l.Split(' ')[0]).ToArray());

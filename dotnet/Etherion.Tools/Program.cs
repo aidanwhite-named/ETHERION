@@ -10,7 +10,8 @@ using Etherion.Parity;
 namespace Etherion.Tools
 {
     // dotnet run --project dotnet/Etherion.Tools -c Release -- <명령>
-    //   parity  같음 문턱(Task 17): 정답 묶음 전체를 C#으로 돌려 묶음마다 total / passed / failed와 덮개(R10)를 찍는다
+    //   parity  같음 문턱(Task 17): 정답 묶음 전체를 C#으로 돌려 묶음마다 total / passed / failed와 덮개(R10)를 찍는다 — 메타 규칙(서버 계획 Task 12)까지
+    //   parity meta  메타 규칙만(meta.jsonl.gz)
     //   sim     두 덱 승률(tools/balance/rr.js의 기본 기능 — 컴퓨터끼리)
     public static class Program
     {
@@ -28,6 +29,11 @@ namespace Etherion.Tools
       --golden <폴더>  정답 묶음 폴더(상대 길은 저장소 뿌리에서). 없으면 환경 변수 ETHERION_GOLDEN, 그것도 없으면 tools/oracle/golden(큰 묶음)
       --jobs n         함께 돌릴 갈래 수(기본 CPU 수). 결과는 갈래 수와 상관없이 같다(줄 차례로 모은다)
       --no-threshold   판 수 · 덮개 문턱은 찍기만(smoke 같은 작은 묶음) — failed 0과 위의 '늘'은 본다
+      메타(서버 계획 Task 12): 같은 폴더의 meta.jsonl.gz(없으면 이 저장소의 tools/oracle/golden/meta.jsonl.gz)를 C# 메타 규칙(Runtime/Meta · MetaApi)으로
+        다시 불러 돌려준 값 · db · 난수 수를 견준다. 문턱: 줄 1개 이상 · 건너뜀(옮기지 않은 fn) 0 · 어긋남 0. 통과하면 PARITY OK (meta N줄).
+
+  parity meta [--golden <폴더>]
+      메타 규칙만 견준다(위의 메타 문턱). 마지막 줄 PARITY OK (meta N줄) 또는 PARITY FAILED.
 
   sim <판 수> <A> <B> [normal|hard] [--seed s] [--jobs n]
       덱 A(0번)와 덱 B(1번)를 컴퓨터끼리(기본 normal — 둘 다 같은 수준) 판 수만큼 두고 승수를 찍는다(tools/balance/rr.js · tools/*/sim.js의 기본 기능).
@@ -79,9 +85,10 @@ namespace Etherion.Tools
 
         static int Parity(string[] a, TextWriter o)
         {
-            string golden = null; int jobs = Environment.ProcessorCount; bool threshold = true;
+            string golden = null; int jobs = Environment.ProcessorCount; bool threshold = true; bool metaOnly = false;
             for (int i = 0; i < a.Length; i++)
             {
+                if (i == 0 && a[i] == "meta") { metaOnly = true; continue; }
                 if (a[i] == "--golden") { if (i + 1 >= a.Length) throw new UsageException("--golden 뒤에 폴더가 없다"); golden = a[++i]; }
                 else if (a[i] == "--jobs") jobs = IntArg(a, ref i, "--jobs", 1);
                 else if (a[i] == "--no-threshold") threshold = false;
@@ -92,6 +99,14 @@ namespace Etherion.Tools
             if (golden != null) { (dir, _) = GoldenReader.Resolve(golden, root); source = "--golden"; }
             else if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(GoldenReader.EnvVar))) (dir, source) = GoldenReader.Resolve(Environment.GetEnvironmentVariable(GoldenReader.EnvVar), root);
             else { dir = Path.Combine(root, "tools", "oracle", "golden"); source = "full"; }
+            if (metaOnly)
+            {
+                var mwhy = new List<string>();
+                int n = Meta(dir, o, mwhy);
+                if (mwhy.Count > 0) { o.WriteLine("PARITY FAILED: " + string.Join(" · ", mwhy)); return 1; }
+                o.WriteLine("PARITY OK (meta " + n + "줄)");
+                return 0;
+            }
             var need = new[] { "fights.jsonl.gz", "matches.jsonl.gz", "aideck.jsonl", "online.jsonl.gz" };
             foreach (var f in need)
                 if (!File.Exists(Path.Combine(dir, f))) throw new UsageException("정답 묶음에 " + f + "가 없다: " + dir + " (큰 묶음은 node tools/oracle/record.js all --jobs 6 — tools/oracle/README.md)");
@@ -135,6 +150,8 @@ namespace Etherion.Tools
                 new[] { "crafted" }, g => true, (d, g, c) => GoldenPlay.Play(d, g, GoldenPlay.Computer), jobs, null)[0]);
             Row("aideck", () => GoldenAideck.Run(D, Path.Combine(dir, "aideck.jsonl"), jobs));
             Row("online", () => GoldenServer.Run(D, Path.Combine(dir, "online.jsonl.gz"), jobs));
+            var metaWhy = new List<string>();
+            int metaLines = Meta(dir, o, metaWhy);
 
             // 덮개(R10)
             var cards = Coverage.ActiveCards(D); var ops = Coverage.ReachableOps(D); var dead = Coverage.UnreachableOps(D);
@@ -176,9 +193,30 @@ namespace Etherion.Tools
                 if (missC.Count > 0 || missO.Count > 0 || coveredC != ActiveCardsWant || coveredO != ReachableOpsWant)
                     why.Add("coverage " + coveredC + " / " + coveredO + " (want " + ActiveCardsWant + " / " + ReachableOpsWant + ")");
             }
+            why.AddRange(metaWhy);
             if (why.Count > 0) { o.WriteLine("PARITY FAILED: " + string.Join(" · ", why)); return 1; }
-            o.WriteLine("PARITY OK");
+            o.WriteLine("PARITY OK (meta " + metaLines + "줄)");
             return 0;
+        }
+
+        // 메타 규칙(서버 계획 Task 12): meta.jsonl.gz를 C# 메타 규칙으로 다시 불러 견준다 → 줄 수. 문턱에 걸리면 why에 까닭
+        static int Meta(string dir, TextWriter o, List<string> why)
+        {
+            var file = Path.Combine(dir, "meta.jsonl.gz");
+            if (!File.Exists(file)) file = Path.Combine(RepoPaths.Root, "tools", "oracle", "golden", "meta.jsonl.gz");   // 큰 메타 묶음은 따로 기록한다(node tools/oracle/meta_record.js)
+            if (!File.Exists(file)) { why.Add("meta.jsonl.gz missing (node tools/oracle/meta_record.js)"); return 0; }
+            var sw = Stopwatch.StartNew();
+            var md = new Etherion.Core.Meta.MetaData(GameData.Load(RepoPaths.DataDir));
+            var rep = GoldenMeta.Run(md, GoldenReader.Lines(file).Select(l => l.text), Etherion.Core.Meta.MetaApi.Has);
+            sw.Stop();
+            o.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0,-18} lines {1,6} · compared {2,6} · same {3,6} · failed {4,4} · skipped {5,3} · {6,7:0.0} s  ({7})",
+                "meta", rep.Lines, rep.Compared, rep.Same, rep.FailCount, rep.Skipped, sw.Elapsed.TotalSeconds, file));
+            foreach (var f in rep.Fails) o.WriteLine("    " + f.Replace("\n", "\n    "));
+            foreach (var kv in rep.SkippedByFn) o.WriteLine("    skipped " + kv.Key + " " + kv.Value);
+            if (rep.Lines == 0) why.Add("meta empty");
+            if (rep.FailCount > 0) why.Add("meta failed " + rep.FailCount);
+            if (rep.Skipped > 0) why.Add("meta skipped " + rep.Skipped);
+            return rep.Lines;
         }
     }
 }

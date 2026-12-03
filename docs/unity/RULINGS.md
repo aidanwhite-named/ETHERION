@@ -68,6 +68,7 @@ JS의 이상한 동작을 그대로 옮긴 것은 `QUIRKS.md`, 기준 커밋은 
 - T16 · 검토: 병렬 시험의 12자리 결과는 구현자의 실행 결과로 받아들임(R38(4) 판단과 함께).
 - T17 · 검토: parity 문턱(Program.cs 150–160)에는 거짓 PARITY OK 길이 없음(예외는 실패/종료 1, 덮개는 C# 결과로만 셈). 구현자의 큰 실행 출력 · 짠 판 결정성/돌연변이 주장은 증거로 받아들임. 재검토 때 committed spec json이 없으면 Program.cs가 던지는 것은 그대로 받아들임.
 - T13 · 검토: AI 가지(Headless.Play의 AI 멀리건 · "ai" watch 시점, `AiWantsReflip`)는 정답이 없어 T14/T15 정답이 처음 확인함(틈이 아님), JS server/replay.js 대 C# vlog 모양은 서버를 C#이 다시 만들어 `ServerMove` 로그가 맡으므로 틈이 아님(R34).
+- 서버 계획 Task 7~12 · 메타 규칙: JS 메타 규칙(store · economy · trade(TradeLocal 서버 쪽) · level · pilgrim-rules · expedition 판 규칙 · rewards · fusion · quests)을 `Runtime/Meta`의 static 함수(`MetaCtx`를 받음, static 가변 상태 없음 — `Store._srvCall`은 `MetaCtx.SrvCall`)로 옮겼다. 돌려준 값 · db는 JsJson 글로 견준다(S2). quests.js가 감싼 함수(upgradeCard · fuseRare · wheelSpin · pilgrimClaim)는 감싼 뒤의 뜻이 정답, level.js가 덮은 addGold도 그렇다. 표의 JS 함수(퀘스트 need · on · text, 업적 v)는 meta.json에 없어 id마다 옮겼다. 순례(`PILGRIM.open` false) 길은 옮겼지만 정답에 없다(QUIRKS). 문턱: `parity`가 메타까지 돌려 `PARITY OK (meta N줄)` · 틀리면 표 함수를 바꿀 때 C# 쪽도 손으로 바꿔야 한다.
 
 ## 다음 계획으로 넘긴 것
 
