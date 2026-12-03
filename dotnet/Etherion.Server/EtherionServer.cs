@@ -83,7 +83,7 @@ namespace Etherion.Server
             var gap = Cfg["codeGapSec"];
             Limits = new Limits(Clock, gap == null || gap.Type == JTokenType.Null || gap.Type == JTokenType.Undefined ? (double?)null : JsValue.Num(gap));
             Sessions = new Sessions(this);
-            Meta = o.Meta != null ? o.Meta(this) : new TempMetaRules(Data, () => Db.Root, Db.MarkDirty, Clock);
+            Meta = o.Meta != null ? o.Meta(this) : new CoreMetaRules(Data, () => Db.Root, Db.MarkDirty, Clock);
             // server.js 켤 때의 차례: 없앤 카드 돌려주기 → 옛 원문 토큰 열쇠 옮기기 → 메일 · 계정 · 결제 → 계정 번호 채우기
             {
                 int n = Meta.RefundAllRetiredUpgrades();

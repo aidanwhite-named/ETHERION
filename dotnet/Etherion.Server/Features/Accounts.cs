@@ -141,7 +141,7 @@ namespace Etherion.Server.Features
                 return Regex.IsMatch(JsValue.Str(_s.Cfg["adminHash"]), "^scrypt\\$[0-9a-f]{32}\\$[0-9a-f]{64}\\z") ? null : "관리자 암호 해시(adminHash)가 깨졌습니다 — node server/admin.js set 으로 다시 정하세요";
             string pw = _s.Cfg.AdminPassword;
             if (pw.Length == 0) return "관리자 암호가 정해지지 않았습니다";
-            if (pw == "etherion" || pw == TempMetaRules.AdminPw) return "관리자 암호가 공개된 기본값(etherion)입니다";
+            if (pw == "etherion" || pw == CoreMetaRules.AdminPw) return "관리자 암호가 공개된 기본값(etherion)입니다";
             if (pw.Length < 10) return "관리자 암호가 10자보다 짧습니다";
             return null;
         }
@@ -151,10 +151,10 @@ namespace Etherion.Server.Features
         {
             var u = Own(Users, AdminName) ? Users[AdminName] as JObject : null;
             if (u != null) return JsValue.Truthy(u["admin"]) ? u : null;
-            string AID = TempMetaRules.AdminId;
+            string AID = CoreMetaRules.AdminId;
             var old = Own(Users, AID) ? Users[AID] as JObject : null;
             if (AdminName != AID && old != null && JsValue.Truthy(old["admin"])) { _s.Sessions.DropSessions(AID, null); u = old; }
-            else { Meta.Login(AID, TempMetaRules.AdminPw); Db.Root["session"] = null; u = Own(Users, AID) ? Users[AID] as JObject : null; }
+            else { Meta.Login(AID, CoreMetaRules.AdminPw); Db.Root["session"] = null; u = Own(Users, AID) ? Users[AID] as JObject : null; }
             Users.Remove(AID);
             if (u == null) throw new InvalidOperationException("TypeError: Cannot set properties of undefined (setting 'id')");
             u["id"] = AdminName; u.Remove("pw"); Users[AdminName] = u;
@@ -215,7 +215,7 @@ namespace Etherion.Server.Features
                 Log("로그인", id, "(이메일 + 암호)");
                 return Merge(new JObject { ["ok"] = true, ["token"] = _s.Sessions.NewSession(id) }, Snapshot(mu));
             }
-            if (SameName(id, AdminName) || SameName(id, TempMetaRules.AdminId))
+            if (SameName(id, AdminName) || SameName(id, CoreMetaRules.AdminId))
             {
                 if (!SameName(id, AdminName)) return Bad("관리자 암호가 맞지 않습니다.");   // 관리자 이름을 바꿨으면 옛 이름(admin)으로는 못 들어온다
                 if (!Limits.AdminPlaceOk(_s.Cfg.AdminFrom, ip)) { Log("관리자 로그인 거절", "바깥 주소", ip); return Fail("관리자는 이 주소에서 로그인할 수 없습니다."); }

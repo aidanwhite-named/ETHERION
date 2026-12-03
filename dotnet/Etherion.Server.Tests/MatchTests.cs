@@ -162,7 +162,7 @@ namespace Etherion.Server.Tests
             var lastView = ((JArray)g["views"]).Last(v => (int)v["who"] == 1)["view"];
             Assert.True(JToken.DeepEquals(lastView, end["view"]), "마지막 view가 정답과 다름");
             Assert.Null(await r.S.Serial.Run(() => r.M.Of(who[0])));
-            var meta = (TempMetaRules)r.S.Meta;
+            var meta = (CoreMetaRules)r.S.Meta;
             Assert.Equal(1, meta.MatchSrvEnds);
             Assert.Equal(who[0], (string)meta.LastMatchSrvEnd.u0["id"]); Assert.Equal(who[1], (string)meta.LastMatchSrvEnd.u1["id"]);
             Assert.Equal(id, (string)meta.LastMatchSrvEnd.r["id"]); Assert.Equal((int)gr["turn"], (int)meta.LastMatchSrvEnd.r["turns"]);
@@ -346,7 +346,7 @@ namespace Etherion.Server.Tests
             await r.S.Serial.Run(() => r.M.Forget("누리"));
             var f = await r.S.Serial.Run(() => r.M.Get(id3).Result);
             Assert.Equal("quit", (string)f["how"]); Assert.Equal(0, (int)f["winner"]);
-            Assert.Equal(3, ((TempMetaRules)r.S.Meta).MatchSrvEnds);
+            Assert.Equal(3, ((CoreMetaRules)r.S.Meta).MatchSrvEnds);
         }
     }
 }

@@ -378,7 +378,7 @@ namespace Etherion.Server.Tests
             }
             // 보상 자리: 판 끝(MatchSrvEnd) 한 번 · 봇도 사람 기기처럼 matchStart를 불렀다
             await Task.Delay(300);
-            var meta = (TempMetaRules)r.S.Meta;
+            var meta = (CoreMetaRules)r.S.Meta;
             Assert.Equal(1, meta.MatchSrvEnds);
             Assert.True(meta.MatchStarts >= 1);
             Assert.DoesNotContain("Exception", r.Out.ToString());

@@ -136,7 +136,7 @@ namespace Etherion.Server.Tests
                 + "delete u.pw;delete u.created;for(const g in u.decks)delete u.decks[g].savedAt;process.stdout.write(JSON.stringify(u));";
             Assert.Equal(NodeJsRun(node, js), JsJson.Stringify(mine));
             // 관리자 계정 (Store.login(admin))
-            var t = new TempMetaRules(TestKit.Data, () => r.S.Db.Root, () => { }, r.Clock);
+            var t = new CoreMetaRules(TestKit.Data, () => r.S.Db.Root, () => { }, r.Clock);
             Assert.Null(t.Login("admin", "etherion"));
             var adm = (JObject)((IUsers)r.S.Db).Get("admin").DeepClone();
             adm.Remove("created"); foreach (var d in ((JObject)adm["decks"]).Properties()) ((JObject)d.Value).Remove("savedAt");
@@ -342,10 +342,10 @@ namespace Etherion.Server.Tests
             Assert.Equal(200, (int)(await r.Get("/api/me", tG2))["status"]);
             Assert.Equal("{\"ok\":false,\"msg\":\"없는 주소입니다.\",\"status\":200}", JsJson.Stringify(await r.Post("/api/account/nope", null, tG2)));
             // 탈퇴: 맡긴 것이 있으면 거절 → 없으면 지움 · 이름 30일 잠금
-            r.S.Db.Root["trade"] = new JObject { ["listings"] = new JObject { ["L1"] = new JObject { ["state"] = "open", ["owner"] = "미라", ["give"] = new JObject { ["cards"] = new JObject(), ["shards"] = 5 }, ["offers"] = new JArray() } }, ["notices"] = new JObject { ["미라"] = new JArray(new JObject { ["read"] = false }) } };
+            r.S.Db.Root["trade"] = new JObject { ["v"] = 1, ["seq"] = 2, ["live"] = new JObject(), ["listings"] = new JObject { ["L1"] = new JObject { ["state"] = "open", ["owner"] = "미라", ["give"] = new JObject { ["cards"] = new JObject(), ["shards"] = 5 }, ["offers"] = new JArray() } }, ["notices"] = new JObject { ["미라"] = new JArray(new JObject { ["read"] = false }) } };
             Assert.Equal(1, (int)(await r.Get("/api/me", tB))["unread"]);
             Assert.Equal("지금 암호가 맞지 않습니다.", (string)(await r.Post("/api/account/delete", new JObject { ["cur"] = "wrongwrong" }, tB))["msg"]);
-            Assert.StartsWith("교역소에 맡겨 둔", (string)(await r.Post("/api/account/delete", new JObject { ["cur"] = "newpassword1" }, tB))["msg"]);
+            Assert.StartsWith("교역소에 맡겨 둔", (string)(await r.Post("/api/account/delete", new JObject { ["cur"] = "newpassword1" }, tB))["msg"]);   // trade.js db(): v 1이 아니면 새 장부
             r.S.Db.Root["trade"]["listings"]["L1"]["state"] = "closed";
             var del = await r.Post("/api/account/delete", new JObject { ["cur"] = "newpassword1" }, tB);
             Assert.Equal("{\"ok\":true,\"gone\":true,\"status\":200}", JsJson.Stringify(del));

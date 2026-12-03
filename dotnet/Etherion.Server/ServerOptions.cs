@@ -14,7 +14,7 @@ namespace Etherion.Server
         public TextWriter Out, Err;
         public string RepoRoot = ServerPaths.RepoRoot();
         public GameData GameData;
-        // 메타 규칙 (null이면 임시 구현 TempMetaRules — Core Meta가 들어오면 그것)
+        // 메타 규칙 (null이면 Core Meta를 부르는 CoreMetaRules)
         public Func<EtherionServer, Etherion.Server.Features.IMetaRules> Meta;   // null이면 --gamedata(또는 기본 자리)에서 읽음
         // 서버 판 (null이면 임시 NoMatchHost — 늘 "판을 시작하지 못했습니다.")
         public Func<EtherionServer, Etherion.Server.Features.IMatchHost> Match;
