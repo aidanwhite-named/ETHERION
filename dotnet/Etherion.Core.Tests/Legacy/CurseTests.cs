@@ -140,7 +140,7 @@ namespace Etherion.Core.Tests.Legacy
                     Engine.ResetTurn(D, u, false, null); Ok(Cur(u, "fear") == 3, "다음 턴 resetTurn에 두 번 옮지 않음");
                     { var h = o.hand[2]; var t0 = h.t; Engine.ResetTurn(D, h, false, null); h.t = t0; Ok(h.hc != null && h.hc["plague"] == 2, "컴퓨터가 미리 놓아 보고 되돌려도 핸드 저주가 남음"); }
                     var X = Ctx(m.players, 0, 5); Tick(X);
-                    Ok(u.t.cursed != null && u.t.cursed.fear == 3 && u.t.cursed.plague != null && u.t.d == Card("B2-06").d - 2, "오른 그 턴 첫 전투에 발동(드워프 방어 −2)");
+                    Ok(u.t.cursed != null && u.t.cursed.fear == 3 && u.t.cursed.plague == true && u.t.d == Card("B2-06").d - 2, "오른 그 턴 첫 전투에 발동(드워프 방어 −2)");
                 }
 
                 /* 지옥불: 방어가 가장 높은 1기 방어 D → −D · 체력 −D */

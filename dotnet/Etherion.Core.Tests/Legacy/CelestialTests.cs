@@ -104,7 +104,8 @@ namespace Etherion.Core.Tests.Legacy
                 card("NA2-1", "구원의 빛", "any", 3, "common");
                 card("SA2-07", "심판의 저울", "any", 2, "common");
                 card("RS-A2-2", "응보의 빛", "def", 3, "rare");
-                Skip("짧은 문구 · 서사(lore.js · 카드 설명)", "source-text: js/lore.js · js/celestial.js 소스 글(정규식)");
+                // 카드마다 flavor(CardDef.flavor)의 낱말은 Core 데이터에 있다. js/celestial.js 소스의 `brief: "` 7개 세기만 소스 글이라 뺀다(not-in-core)
+                Ok(new[] { ("SA2-03", "침묵"), ("NA2-1", "빛이 내려앉은"), ("SA2-07", "저울") }.All(t => (Card(t.Item1).flavor ?? "").Contains(t.Item2)) && (Card("RS-A2-2").flavor ?? "").Contains("칼날"), "짧은 문구 · 서사(lore.js · 카드 설명)");
 
                 // ---------- 침묵의 기도 ----------
                 {

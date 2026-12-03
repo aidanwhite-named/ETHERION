@@ -151,7 +151,8 @@ namespace Etherion.Core.Tests.Legacy
                     Engine.NwRegenTick(X); var r = new[] { a, Engine.HpLeft(u) };
                     Ok(r[0] == 1 && r[1] == 3, "[재생 2]가 체력 1 → 3으로 채운다 (" + string.Join(",", r) + ")");
                 }
-                Skip("카드 글(고목 내려찍기 · 뿌리 파고들기)", "not-in-core: 카드 글 옛 문체(harness는 wording 없이 읽어 NG2-1 \"입는다\", Core 데이터는 브라우저 차례(wording 켬)의 \"입음\" — 같은 시험을 wording 켠 문맥에서 돌려도 JS가 실패)");
+                // R45: NG2-1은 JS "피해를 입는다" ↔ Core 데이터(wording 적용) "피해를 입음" — 그 한 조각만 Core 글꼴로 건다
+                Ok(Has("1만 남기고", Card("SG2-05").text) && Has("절반이 되고\\(내림\\), 감소한 만큼 방어력이 1 이상인", Card("SG2-08").text) && Has("각자의 방어 \\+1의 피해를 입음", Card("NG2-1").text), "카드 글(고목 내려찍기 · 뿌리 파고들기)");
 
                 // ---------- v3.82 숲의 무게(MG-14): 아군 체력 합을 몫으로 맨 앞부터 공격 → 방어 → 체력 (v3.83), 남은 몫은 다음으로 ----------
                 card("MG-14", "숲의 무게", "any", 3);

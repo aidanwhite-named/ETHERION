@@ -16,10 +16,10 @@ namespace Etherion.Core.Tests.Legacy
     // tools/itemrework/test.js — v3.80 아이템 등급 규칙 · v3.81 스페셜 아이템 능력 9가지
     public class ItemreworkTests
     {
-        static int TU = 8000000;
+        int TU = 8000000;
 
         // JS side(idx, ids, life): ids의 원소는 카드 id · { id, item, summoned } — itemrework의 side는 summoned도 받는다
-        static Player ISide(int idx, params (string id, string item, int? summoned)[] ids)
+        Player ISide(int idx, params (string id, string item, int? summoned)[] ids)
         {
             var f = new List<CardInst>();
             foreach (var o in ids)
@@ -36,7 +36,8 @@ namespace Etherion.Core.Tests.Legacy
 
         static CombatCtx X0(Player[] P, int ai, int turn = 1) { return Ctx(P, ai, turn, 5); }
 
-        static string Plain(int min)
+        // JS는 CARD_LIST를 훑지만 여기는 AllCards(D.CARDS 차례)를 훑는다 — 조건(레벨 · 특수 · 고유 아님 등)에 맞는 체력 최대 카드를 .First()로 고르므로 같은 id가 나온다(체력 최대 동률이면 차례가 갈릴 수 있음)
+        string Plain(int min)
         {
             return AllCards.Where(x => x.type == "unit" && (x.co == null || x.co.Count == 0) && x.gift == null && x.pin == null && x.@lock == null && !x.special && !x.unique && x.h >= min)
                 .OrderByDescending(x => x.h).First().id;

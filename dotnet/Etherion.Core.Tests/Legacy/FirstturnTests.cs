@@ -18,9 +18,8 @@ namespace Etherion.Core.Tests.Legacy
     //   - 컴퓨터(보통 · 어려움)는 선공이든 후공이든 첫 턴에 결정화한다. 판은 끝까지 간다(멈추지 않는다)
     public class FirstturnTests
     {
-        // 옛 시험은 어려움도 9판을 돌렸다. 어려움은 한 판이 길어(디버그 빌드 판당 수십 초) 스모크 시간을 위해 3판으로 줄였다(깃발 짝 i = 0 · 1 · 2는 그대로).
-        // 어려움의 첫 턴 결정화는 판 전체 정답 묶음(matches:hard)이 같은 판으로 따로 지킨다.
-        const int HardGames = 3;
+        // 어려움도 옛 시험과 같은 9판.
+        const int HardGames = 9;
 
         static SideCfg AiSide(string name, string g, string ai)
         {

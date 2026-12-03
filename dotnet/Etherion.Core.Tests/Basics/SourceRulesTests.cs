@@ -57,7 +57,7 @@ namespace Etherion.Core.Tests.Basics
         // 파일 전체를 한 번에 읽는다 — 줄을 넘는 /* */ · @"…" · 보간 구멍을 따라가므로 여러 줄 글 뒤의 코드도 코드로 본다.
         //   글: "…" · @"…" · $"…" · $@"…" · @$"…" · '…'. 보간 글의 {구멍}은 코드(같은 규칙으로 다시 읽음 — 구멍 안의 글 · 보간도), {{ · }}는 글,
         //   구멍의 괄호 깊이 0인 : 뒤(형식 지정)는 글. Core는 C# 9(LangVersion 9.0)라 원시 글("""…""")은 없다.
-        static (string code, Dictionary<int, string> comments) StripFile(string s)
+        internal static (string code, Dictionary<int, string> comments) StripFile(string s)
         {
             var o = s.ToCharArray();
             var at = new Dictionary<int, string>();   // 주석 시작 자리 → 주석 글

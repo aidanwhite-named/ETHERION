@@ -17,9 +17,8 @@ namespace Etherion.Core.Tests.Legacy
     // 마지막에 무효 마법을 넣은 덱으로 실제 대전(보통 · 어려움) — 고정 시드로 Headless.Play.
     public class CounterTests
     {
-        // 옛 시험은 어려움도 9판을 돌렸다. 어려움은 한 판이 길어(디버그 빌드) 스모크 시간을 위해 3판으로 줄였다(짝 i = 0 · 1 · 2는 그대로).
-        // 어려움 판 전체는 정답 묶음(matches:hard)이 따로 지킨다.
-        const int HardGames = 3;
+        // 어려움도 옛 시험과 같은 9판.
+        const int HardGames = 9;
 
         static CombatCtx Fight(Player[] P, int att, int turn = 2, int seed = 7)
         {
@@ -60,7 +59,8 @@ namespace Etherion.Core.Tests.Legacy
                 // 짧은 문구(COUNTER_SPELLS의 brief)는 SPELL_BRIEF로 들어간다
                 Ok(IDS.All(id => Regex.Replace(Card(id).name, "\\s", "").Length <= 6 && !string.IsNullOrEmpty(D.KW.SPELL_BRIEF[id]) && Has("\\[무효\\]", Card(id).text)), "이름 6글자 이하 · 짧은 문구 · 글에 [무효]");
                 Ok(D.CARD_LIST.Select(c => c.name).Distinct().Count() == D.CARD_LIST.Select(c => c.id).Distinct().Count() || IDS.All(id => D.CARD_LIST.Count(c => c.name == Card(id).name) == 1), "이름이 다른 카드와 겹치지 않음");
-                Skip("[무효] 말풍선 뜻", "not-in-core: SPELL_KW 옛 글(harness는 wording.js 없이 읽어 \"부서진다\", Core 데이터는 브라우저 차례(wording 켬)의 \"부서짐\"이다 — 같은 시험을 wording 켠 문맥에서 돌려도 JS가 실패)");
+                // R45: JS는 wording 없이 읽어 "부서진다", Core 데이터(wording 적용)는 "부서짐" — 같은 뜻 검사(발동하지 않고 + 부서짐)를 Core 글꼴로 건다
+                Ok(Has("발동하지 않고 부서짐", D.KW.SPELL_KW["무효"].Replace("{n}", "")), "[무효] 말풍선 뜻");
                 Skip("씻김의 노래: 해제 키워드는 빨간 칩, [무효]는 아님", "screen: js/view.js spellKwOff(키워드 칩 화면 함수)");
 
                 // 1 맨 앞 마법을 무효 — 발동하지 않고 상대 소각장으로

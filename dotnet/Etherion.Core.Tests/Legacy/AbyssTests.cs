@@ -24,7 +24,7 @@ namespace Etherion.Core.Tests.Legacy
             {
                 // 카드 글
                 foreach (var id in new[] { "SA1-06", "SA1-01", "MA-04", "SA1-02", "MC-05", "SA1-04", "MA-16", "MA-01", "RS-A1-1", "US-A1-1", "CS-A1", "PS-A1-2" }) Ok(D.CARDS.ContainsKey(id), id + " 있음");
-                Ok(Card("MA-01").cost == null || (Card("MA-01").cost.life == 0 && !Has("\\[제물", Card("MA-01").text)), "MA-01 공포의 칼날은 제물을 내지 않는다 (v3.95 — 전: 피의 칼날 [제물 2])");
+                Ok((Card("MA-01").cost == null || Card("MA-01").cost.life == 0) && !Has("\\[제물", Card("MA-01").text), "MA-01 공포의 칼날은 제물을 내지 않는다 (v3.95 — 전: 피의 칼날 [제물 2])");
                 // v3.95 피의 칼날이 [제물]을 내지 않게 되어, 생명 2를 내는 자리는 시험용 마법 T-PAY2(효과 없음 · [제물 2])로 본다
                 UseData(DataWith("cards/A1.json", o =>
                 {

@@ -254,7 +254,11 @@ namespace Etherion.Core.Tests.Legacy
                     var a2 = SetT(Mk("B1-01"), 4, 0, 20); var d2 = SetT(Mk("G3-01"), 0, 1, 20); d2.t.thorns = 2; d2.t.thornsP = new List<int> { 2 }; d2.t.noCoin = true; a2.t.noCoin = true;
                     Fight(new[] { S(0, a2), S(1, d2) }, 0); Ok(d2.t.dmg == 3 && a2.t.dmg == 2, "깎이면 가시 2 (" + a2.t.dmg + ")");
                 }
-                Skip("2026-11-24 사용자 문구", "not-in-core: WHEN_KO(js/cards.js 화면 글표) · ITEM_KW 옛 글(harness는 wording 없이 읽어 \"깎는다\", Core 데이터는 브라우저 차례의 \"깎음\")");
+                // R45: WHEN_KO(js/cards.js 화면 글표, manifest chainOnly)는 Core에 없어 `WHEN_KO.both === "공/방"` 한 조각만 뺀다. "방어 이용"은 JS "깎는다" ↔ Core 데이터 "깎음"(wording 적용)
+                {
+                    var ik = D.KW.ITEM_KW;
+                    Ok((ik["방패 반격"] ?? "").StartsWith("방어/반격 시") && Has("^유닛에게 공격 당해 체력이 깎이면", ik["가시"] ?? "") && !ik.ContainsKey("마력 공격") && ik["방어 이용"] == "공격할 때 상대 방어를 더해서 체력을 깎음(최대 {n}).", "2026-11-24 사용자 문구");
+                }
             });
         }
     }

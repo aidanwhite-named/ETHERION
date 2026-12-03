@@ -14,16 +14,16 @@ namespace Etherion.Core.Tests.Legacy
     // 3) 연출 끄기 설정이 js/impact.js applyFx · js/game.js RM · 설정 창에 이어져 있는지(글 검사) — 건너뜀(source-text)
     public class AbilfxTests
     {
-        static int UIDN = 1000;   // JS var UIDN = 1000 — 이 시험 하나가 쓰는 번호(시험 클래스는 한 번에 하나만 돈다)
+        int UIDN = 1000;   // JS var UIDN = 1000 — 이 시험 하나가 쓰는 번호(시험 클래스는 한 번에 하나만 돈다)
 
-        static CardInst Mk(string id, bool unitTurn = true)
+        CardInst Mk(string id, bool unitTurn = true)
         {
             var it = new CardInst { uid = ++UIDN, id = id, item = JsNullable<ItemInst>.Null, summoned = 0 };
             if (Engine.IsUnit(D, it) && unitTurn) Engine.ResetTurn(D, it, false, null);
             return it;
         }
 
-        static Player FxSide(int idx, params CardInst[] f)
+        Player FxSide(int idx, params CardInst[] f)
         {
             var field = new List<CardInst>(f);
             while (field.Count < D.RULES.slots) field.Add(null);
