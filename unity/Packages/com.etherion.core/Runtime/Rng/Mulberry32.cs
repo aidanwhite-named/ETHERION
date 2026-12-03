@@ -14,9 +14,9 @@ namespace Etherion.Core.Rng
             {
                 _a = _a + 0x6D2B79F5;
                 int a = _a;
-                int t = JsMath.Imul(a ^ (int)((uint)a >> 15), 1 | a);
-                t = (t + JsMath.Imul(t ^ (int)((uint)t >> 7), 61 | t)) ^ t;
-                return (uint)(t ^ (int)((uint)t >> 14)) / 4294967296.0;
+                int t = JsMath.Imul(a ^ JsMath.UshrBits(a, 15), 1 | a);
+                t = (t + JsMath.Imul(t ^ JsMath.UshrBits(t, 7), 61 | t)) ^ t;
+                return (uint)(t ^ JsMath.UshrBits(t, 14)) / 4294967296.0;
             }
         }
     }

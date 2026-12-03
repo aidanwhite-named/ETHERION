@@ -10,7 +10,7 @@ namespace Etherion.Core.Rng
             unchecked
             {
                 int h = seed
-                    ^ JsMath.Imul(turn + 1, (int)2654435761u)
+                    ^ JsMath.Imul(turn + 1, JsMath.ToInt32(2654435761.0))   // Math.imul은 2654435761을 ToInt32로 본다
                     ^ JsMath.Imul(n + 7, 40503)
                     ^ JsMath.Imul(uid + 13, 69069)
                     ^ JsMath.Imul(idx + 3, 1103515245);

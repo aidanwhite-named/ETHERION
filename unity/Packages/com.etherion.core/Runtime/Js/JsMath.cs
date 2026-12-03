@@ -11,8 +11,11 @@ namespace Etherion.Core.Js
         // JS ToInt32: NaN · ±Infinity → 0, 0쪽으로 자른 뒤 2^32로 나머지
         public static int ToInt32(double x)
         {
-            return unchecked((int)ToUint32(x));
+            return unchecked((int)ToUint32(x));   // js-ok: ToInt32 그 자체 — uint32 비트를 그대로 int32로
         }
+
+        // JS a >>> n 을 다음 비트 연산(^ · | · Math.imul — 모두 ToInt32)에 넘길 때의 값: 부호 없이 민 비트를 int32로 본다
+        public static int UshrBits(int a, int n) { return unchecked((int)((uint)a >> n)); }   // js-ok: >>>의 비트를 그대로 int32로
 
         public static uint ToUint32(double x)
         {

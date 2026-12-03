@@ -99,8 +99,8 @@ namespace Etherion.Core.Data
             {
                 switch (prop.Name)
                 {
-                    case "STARTER_DECKS": d.STARTER_DECKS = ReadDecks(prop.Value, new At("decks.json", prop.Name), d.CARDS); break;
-                    case "HARD_DECKS": d.HARD_DECKS = ReadDecks(prop.Value, new At("decks.json", prop.Name), d.CARDS); break;
+                    case "STARTER_DECKS": d.STARTER_DECKS = ReadDecks(prop.Value, new At("decks.json", prop.Name), d.CARDS); break;   // js-ok: ReadDecks는 카드 id를 찾기만 한다(ContainsKey) — 돌지 않는다
+                    case "HARD_DECKS": d.HARD_DECKS = ReadDecks(prop.Value, new At("decks.json", prop.Name), d.CARDS); break;   // js-ok: 위와 같음
                     default: throw new At("decks.json", "").Unknown(prop.Name);
                 }
             }
