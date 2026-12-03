@@ -92,6 +92,16 @@ namespace Etherion.Core.Meta
             t["TradeLocal.forceEnd"] = (x, g, a) => TradeLocal.ForceEnd(x, g, A(x, a, 0));
             t["TradeLocal.liveSettle"] = (x, g, a) => TradeLocal.LiveSettle(x, g, A(x, a, 0), A(x, a, 1), A(x, a, 2), A(x, a, 3));
             t["TradeLocal.liveResult"] = (x, g, a) => TradeLocal.LiveResult(x, g, A(x, a, 0), A(x, a, 1));
+            // ---- rewards.js · pilgrim-rules.js · fusion.js · expedition.js 판 규칙 (Task 10) — wheelSpin · pilgrimClaim · fuseRare는 quests.js가 감싼 것
+            t["Store.matchStart"] = (x, g, a) => Store.MatchStart(x, U(x, g), A(x, a, 0));
+            t["Store.matchArcade"] = (x, g, a) => Store.MatchArcade(x, U(x, g), A(x, a, 0), A(x, a, 1), A(x, a, 2));
+            t["Store.matchEnd"] = (x, g, a) => Store.MatchEnd(x, U(x, g), A(x, a, 0), A(x, a, 1));
+            t["Store.matchSettle"] = (x, g, a) => Store.MatchSettle(x, U(x, g), A(x, a, 0), A(x, a, 1));
+            t["Store.matchSrvEnd"] = (x, g, a) => { Store.MatchSrvEnd(x, A(x, a, 0), A(x, a, 1), A(x, a, 2)); return null; };
+            t["Store.matchSweep"] = (x, g, a) => Js.N(Store.MatchSweep(x));
+            t["Store.wheelSpin"] = (x, g, a) => Quests.WheelSpin(x, U(x, g));
+            t["Store.pilgrimClaim"] = (x, g, a) => Quests.PilgrimClaim(x, U(x, g), A(x, a, 0), A(x, a, 1), A(x, a, 2));
+            t["Store.fuseRare"] = (x, g, a) => Quests.FuseRare(x, U(x, g), A(x, a, 0), A(x, a, 1));
             return t;
         }
     }

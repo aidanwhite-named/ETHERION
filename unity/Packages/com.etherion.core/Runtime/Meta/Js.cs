@@ -121,7 +121,7 @@ namespace Etherion.Core.Meta
             return -1;
         }
 
-        static bool JsSpace(char c)
+        internal static bool JsSpace(char c)
         {
             return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f' || c == '\u00a0' || c == '\ufeff'
                 || c == '\u1680' || (c >= '\u2000' && c <= '\u200a') || c == '\u2028' || c == '\u2029' || c == '\u202f' || c == '\u205f' || c == '\u3000';
@@ -325,5 +325,149 @@ namespace Etherion.Core.Meta
             var s = sb.ToString();
             return neg && s != "0" ? "-" + s : s;
         }
+            // ---------- Task 10~11 ----------
+
+        // (x).toString(radix) — V8 DoubleToRadixCString 그대로(소수 자리는 입력 double의 정밀도까지, 짝수 쪽 반올림)
+        public static string ToRadix(double value, int radix)
+        {
+            const string chars = "0123456789abcdefghijklmnopqrstuvwxyz";
+            if (double.IsNaN(value)) return "NaN";
+            if (double.IsInfinity(value)) return value > 0 ? "Infinity" : "-Infinity";
+            if (value == 0) return "0";
+            bool negative = value < 0;
+            if (negative) value = -value;
+            double integer = Math.Floor(value);
+            double fraction = value - integer;
+            double delta = 0.5 * (NextDouble(value) - value);
+            delta = Math.Max(NextDouble(0.0), delta);
+            var frac = new StringBuilder();
+            if (fraction >= delta)
+            {
+                frac.Append('.');
+                do
+                {
+                    fraction *= radix;
+                    delta *= radix;
+                    int digit = JsMath.ToInt32(Math.Floor(fraction));
+                    frac.Append(chars[digit]);
+                    fraction -= digit;
+                    if (fraction > 0.5 || (fraction == 0.5 && (digit & 1) != 0))
+                    {
+                        if (fraction + delta > 1)
+                        {
+                            // 올림: 이미 쓴 자리를 거슬러 고친다
+                            while (true)
+                            {
+                                int last = frac.Length - 1;
+                                if (last == 0) { integer += 1; frac.Length = 1; break; }
+                                char c = frac[last];
+                                int d = c > '9' ? (c - 'a' + 10) : (c - '0');
+                                frac.Length = last;
+                                if (d + 1 < radix) { frac.Append(chars[d + 1]); break; }
+                            }
+                            break;
+                        }
+                    }
+                } while (fraction >= delta);
+                if (frac.Length == 1) frac.Length = 0;
+            }
+            var ip = new StringBuilder();
+            while (Exponent(integer / radix) > 0) { integer /= radix; ip.Insert(0, '0'); }
+            do
+            {
+                double rem = integer % radix;
+                ip.Insert(0, chars[JsMath.ToInt32(rem)]);
+                integer = (integer - rem) / radix;
+            } while (integer > 0);
+            return (negative ? "-" : "") + ip + frac;
+        }
+
+        static double NextDouble(double d)
+        {
+            if (double.IsPositiveInfinity(d)) return d;
+            return BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(d) + 1);
+        }
+
+        // V8 Double::Exponent(): 2진 지수 − 52 (비정규 수는 −1074)
+        static int Exponent(double d)
+        {
+            long bits = BitConverter.DoubleToInt64Bits(d);
+            int be = JsMath.ToInt32((bits >> 52) & 0x7FF);
+            return be == 0 ? -1074 : be - 1075;
+        }
+
+        // decodeURIComponent(s) — 잘못된 %XX · UTF-8이면 null(JS URIError)
+        public static string DecodeUriComponent(string s)
+        {
+            var sb = new StringBuilder();
+            int i = 0;
+            while (i < s.Length)
+            {
+                char c = s[i];
+                if (c != '%') { sb.Append(c); i++; continue; }
+                int b = PctByte(s, i);
+                if (b < 0) return null;
+                i += 3;
+                if (b < 0x80) { sb.Append((char)b); continue; }
+                int n = (b & 0xE0) == 0xC0 ? 1 : (b & 0xF0) == 0xE0 ? 2 : (b & 0xF8) == 0xF0 ? 3 : -1;
+                if (n < 0) return null;
+                int cp = b & (0x3F >> n);
+                for (int k = 0; k < n; k++)
+                {
+                    if (i >= s.Length || s[i] != '%') return null;
+                    int cb = PctByte(s, i);
+                    if (cb < 0 || (cb & 0xC0) != 0x80) return null;
+                    cp = (cp << 6) | (cb & 0x3F);
+                    i += 3;
+                }
+                int min = n == 1 ? 0x80 : n == 2 ? 0x800 : 0x10000;
+                if (cp < min || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return null;
+                sb.Append(char.ConvertFromUtf32(cp));
+            }
+            return sb.ToString();
+        }
+
+        static int PctByte(string s, int i)
+        {
+            if (i + 2 >= s.Length) return -1;
+            int h = HexVal(s[i + 1]), l = HexVal(s[i + 2]);
+            return h < 0 || l < 0 ? -1 : h * 16 + l;
+        }
+
+        // pilDayKey(t): 지역 날짜 "YYYY-MM-DD"
+        public static string DayKey(double t, double offsetMs)
+        {
+            int y, m0, d, wd, h;
+            LocalParts(t, offsetMs, out y, out m0, out d, out wd, out h);
+            return JsMath.NumberToString(y) + "-" + Pad2(m0 + 1) + "-" + Pad2(d);
+        }
+
+        // pilWeekKey(t, dow): 그 주가 시작한 날(가장 가까운 지난 dow 요일)의 날짜
+        public static string WeekKey(double t, double offsetMs, int dow)
+        {
+            var days = Math.Floor((t + offsetMs) / 86400000.0);
+            var wd = ((days % 7) + 11) % 7;
+            var back = ((wd - dow) % 7 + 7) % 7;
+            return DayKey((days - back) * 86400000.0 - offsetMs, offsetMs);
+        }
+
+        // questSeason(t): 지역 "YYYY-MM"
+        public static string MonthKey(double t, double offsetMs)
+        {
+            int y, m0, d, wd, h;
+            LocalParts(t, offsetMs, out y, out m0, out d, out wd, out h);
+            return JsMath.NumberToString(y) + "-" + Pad2(m0 + 1);
+        }
+
+        // Object.assign(target, src) — src의 열쇠를 JS 차례로 target에 넣는다(있던 열쇠는 그 자리)
+        public static JObject Assign(JObject target, JToken src)
+        {
+            var o = src as JObject;
+            if (o != null) foreach (var k in Keys(o)) target[k] = o[k].DeepClone();
+            return target;
+        }
+
+        // Object.prototype.hasOwnProperty.call(o, k)
+        public static bool HasOwn(JToken o, string k) { var ob = o as JObject; return ob != null && ob.ContainsKey(k); }
     }
 }

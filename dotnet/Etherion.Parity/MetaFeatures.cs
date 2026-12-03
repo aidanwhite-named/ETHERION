@@ -26,6 +26,20 @@ namespace Etherion.Parity
             "TradeLocal.liveSettle", "TradeLocal.liveResult"
         });
 
+        // Task 10: rewards.js · pilgrim-rules.js · fusion.js · expedition.js 판 규칙(wheelSpin · pilgrimClaim · fuseRare는 quests.js가 감싼 뜻)
+        public static readonly IReadOnlyList<string> Rewards10 = Array.AsReadOnly(new[]
+        {
+            "Store.matchStart", "Store.matchArcade", "Store.matchEnd", "Store.matchSettle", "Store.matchSrvEnd", "Store.matchSweep",
+            "Store.wheelSpin", "Store.pilgrimClaim", "Store.fuseRare"
+        });
+
+        // Task 11: quests.js(수첩 · 등급 · 초대 — upgradeCard는 quests.js가 감싼 뜻)
+        public static readonly IReadOnlyList<string> Quests11 = Array.AsReadOnly(new[]
+        {
+            "Store.upgradeCard", "Store.questSync", "Store.questClaim", "Store.questReroll", "Store.starClaim", "Store.achClaim", "Store.bookClaim",
+            "Store.titleSet", "Store.rankClaim", "Store.inviteApply", "inviteParse"
+        });
+
         // 옮겼지만 기록기가 따로 부르지 않는 것(다른 함수 안에서만 돈다 — TradeLocal.prune은 sweep이 부름)
         public static readonly IReadOnlyList<string> NotCalledByRecorder = Array.AsReadOnly(new[] { "TradeLocal.prune" });
 

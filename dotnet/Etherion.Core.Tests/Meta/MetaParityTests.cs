@@ -79,6 +79,62 @@ namespace Etherion.Core.Tests.Meta
             foreach (var fn in MetaApi.Functions) if (!MetaFeatures.NotCalledByRecorder.Contains(fn)) Assert.True(rep.SameByFn.ContainsKey(fn), fn + " is ported but never compared:\n" + rep);
         }
 
+        // Task 10: rewards.js 판 길(시작 · 작은 게임 · 끝 — 검산 대기열 m.job · 온라인 맞물림 · 서버 판 · 시계 작업 · 하루 상한 · 덱 검사) · 수레바퀴
+        [Fact]
+        public void Meta_Rewards_MatchesGolden()
+        {
+            var set = new[] { "Store.matchStart", "Store.matchArcade", "Store.matchEnd", "Store.matchSettle", "Store.matchSrvEnd", "Store.matchSweep", "Store.wheelSpin" };
+            Check(Run(MetaFeatures.Only(set)), set);
+        }
+
+        // Task 10: 순례 첫 승(pilgrimClaim — 날짜 열쇠 · 확률표 · pilPickCard)
+        [Fact]
+        public void Meta_Pilgrim_MatchesGolden()
+        {
+            Check(Run(MetaFeatures.Only(new[] { "Store.pilgrimClaim" })), "Store.pilgrimClaim");
+        }
+
+        // Task 10: 승화(fuseRare — rareFuseOdds 확률 · 운명의 구슬)
+        [Fact]
+        public void Meta_Fusion_MatchesGolden()
+        {
+            Check(Run(MetaFeatures.Only(new[] { "Store.fuseRare" })), "Store.fuseRare");
+        }
+
+        // Task 10: 원정 판 규칙(DRAGONS · VOID_SEAT — 검산 일의 rules) · _checkExp — 정답 줄은 matchEnd가 지키고, 여기는 규칙 표 자체
+        [Fact]
+        public void Meta_ExpeditionRules()
+        {
+            var md = _md.Value;
+            var x = new MetaCtx(md, new Newtonsoft.Json.Linq.JObject(), () => 0, () => 0);
+            Assert.Equal("{}", JsJson.Stringify(Store.RewardExpRule(x, null)));
+            Assert.Equal("{\"defAll\":1,\"name\":\"대지\",\"text\":\"\",\"who\":\"\"}", JsJson.Stringify(Store.RewardExpRule(x, JsJson.Parse("{\"name\":\"대지\",\"defAll\":1}"))));
+            Assert.Equal("{\"noSpell\":true,\"name\":\"\",\"text\":\"\",\"who\":\"\"}", JsJson.Stringify(Store.RewardExpRule(x, JsJson.Parse("{\"noSpell\":true}"))));
+            Assert.Null(Store.RewardExpRule(x, JsJson.Parse("{\"lifeTide\":9,\"name\":\"?\"}")));
+            Assert.Null(Store.RewardExpRule(x, JsJson.Parse("{\"defAll\":1,\"noHeal\":true}")));
+        }
+
+        // Task 10: rewardRid의 Number.prototype.toString(36)(V8 DoubleToRadixCString) — 값은 node로 뽑은 것
+        [Fact]
+        public void Meta_ToRadix36_MatchesV8()
+        {
+            Assert.Equal("0.i", Etherion.Core.Meta.Js.ToRadix(0.5, 36));
+            Assert.Equal("0.3lllllllllm", Etherion.Core.Meta.Js.ToRadix(0.1, 36));
+            Assert.Equal("0.4fzzzxjylrx", Etherion.Core.Meta.Js.ToRadix(0.123456789, 36));
+            Assert.Equal("0.zzzzzzzzzza", Etherion.Core.Meta.Js.ToRadix(0.9999999999999999, 36));
+            Assert.Equal("0.c", Etherion.Core.Meta.Js.ToRadix(1.0 / 3, 36));
+            Assert.Equal("miqo5xc0", Etherion.Core.Meta.Js.ToRadix(1764806400000, 36));
+            Assert.Equal("0.0001ogs5wo29m8", Etherion.Core.Meta.Js.ToRadix(0.000001, 36));
+            Assert.Equal("0.0000020zd2w3ik9", Etherion.Core.Meta.Js.ToRadix(Math.Pow(2, -30), 36));
+            // mulberry32(12345) 2000번의 (x).toString(36)을 ","로 이은 글의 SHA-1
+            var r = new Etherion.Core.Rng.Mulberry32(12345);
+            var parts = new string[2000];
+            for (int i = 0; i < parts.Length; i++) parts[i] = Etherion.Core.Meta.Js.ToRadix(r.Next(), 36);
+            Assert.Equal("0.z9q79vcb43", parts[0]);
+            var sha = System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join(",", parts)));
+            Assert.Equal("481af28266b693dd1ee28ebed9bde95cc12a35d3", Convert.ToHexString(sha).ToLowerInvariant());
+        }
+
         [Fact]
         public void Meta_ApplyAfter_And_Fnv()
         {

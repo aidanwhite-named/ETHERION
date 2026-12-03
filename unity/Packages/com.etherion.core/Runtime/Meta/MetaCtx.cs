@@ -85,6 +85,8 @@ namespace Etherion.Core.Meta
         public bool TradeServer = true;
         // 지역 시간대(ms, 지역 − UTC). 하루 · 주 · 시즌 열쇠가 지역 시각 — 운영 · 정답은 Asia/Seoul(+9시간, 서머타임 없음)
         public double TzOffsetMs = 9 * 3600000.0;
+        // Store._srvCall (rewards.js matchSrvEnd가 matchEnd를 부르는 동안만 참 — 이 부르기 하나의 상태)
+        public bool SrvCall;
 
         readonly Func<double> _clock;
         readonly Func<double> _random;
