@@ -1,0 +1,18 @@
+using System;
+using System.IO;
+using Etherion.Core.Data;
+using Etherion.Server.Core;
+
+namespace Etherion.Server
+{
+    // 서버를 짜는 데 바깥에서 넣는 것 — 시험은 시계 · 출력 · 경로 · 미리 읽은 게임 데이터를 바꿔 끼운다
+    public sealed class ServerOptions
+    {
+        public string[] Args = new string[0];
+        public Func<string, string> Env = Environment.GetEnvironmentVariable;
+        public IClock Clock = new SystemClock();
+        public TextWriter Out, Err;
+        public string RepoRoot = ServerPaths.RepoRoot();
+        public GameData GameData;   // null이면 --gamedata(또는 기본 자리)에서 읽음
+    }
+}

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- ETHERION C# 서버 (설계 5단계 · docs/superpowers/plans/2026-12-03-unity-server.md) — Node server/*.js를 옮긴 것. 규칙 · 경제는 Etherion.Core 한 벌 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Etherion.Server</RootNamespace>
+    <AssemblyName>Etherion.Server</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Etherion.Core/Etherion.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 배포본은 출력 폴더의 Data/에서 게임 데이터를 읽는다 (저장소 안에서는 unity/Packages/com.etherion.core/Data를 바로) -->
+    <None Include="../../unity/Packages/com.etherion.core/Data/**/*" LinkBase="Data" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Etherion.Server.Tests" />
+  </ItemGroup>
+</Project>
