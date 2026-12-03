@@ -23,6 +23,9 @@ namespace Etherion.Parity
         // 기준과 견줄 길(저장소 뿌리 기준)
         public static readonly string[] Paths = { "js", "index.html", "server", "tools/balance/harness.js" };
 
+        // 견줌에서 뺄 파일 — server/traffic_guard.js(오라클 트래픽 차단기, d23e0bb8): 규칙 파일이 읽지 않는 운영 도구
+        public static readonly string[] Excluded = { "server/traffic_guard.js" };
+
         public const string Procedure = "기준이 움직이면 — docs/superpowers/specs/2026-12-02-unity-migration-design.md §7 \"기준이 움직이면\"의 절차를 따른다(AGENTS.md 'Unity 이전 중의 JS 규칙' 참고).";
 
         public static Result Check() { return Check(RepoPaths.Root, Etherion.Core.CoreInfo.BaselineCommit); }
@@ -42,12 +45,14 @@ namespace Etherion.Parity
 
             var args = new List<string> { "diff", "--name-status", baseline, "--" };
             args.AddRange(Paths);
+            foreach (var x in Excluded) args.Add(":(exclude)" + x);
             if (!Git(root, out o, out code, args.ToArray()) || code != 0)
             { r.outcome = Outcome.Skipped; r.detail = "git diff 가 실패함(종료 코드 " + code + ")"; return r; }
             var changed = o.Trim();
 
             var un = new List<string> { "ls-files", "--others", "--exclude-standard", "--" };
             un.AddRange(Paths);
+            foreach (var x in Excluded) un.Add(":(exclude)" + x);
             string o2;
             if (Git(root, out o2, out code, un.ToArray()) && code == 0 && o2.Trim().Length > 0)
                 changed += (changed.Length > 0 ? "\n" : "") + "?\t" + o2.Trim().Replace("\n", "\n?\t");   // 새 파일(추적 안 함)도 달라진 것
