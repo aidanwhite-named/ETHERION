@@ -1,0 +1,34 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Etherion.Core.Meta;
+
+namespace Etherion.Parity
+{
+    // 메타 정답의 fn을 Task별로(서버 계획 Task 7~11). 시험이 "이 Task의 줄만 견줌"에 쓴다. 옮긴 전체는 MetaApi.Functions.
+    public static class MetaFeatures
+    {
+        public static readonly IReadOnlyList<string> Store7 = Array.AsReadOnly(new[]
+        {
+            "Store.register", "Store.login", "Store.saveDeck", "Store.setDraft", "Store.clearDraft", "Store.draftAdd",
+            "Store.grantCard", "Store.grantGroup", "Store.revokeGroup", "Store.grantAllCards"
+        });
+
+        // 정답 파일: ETHERION_GOLDEN(있으면, 그 폴더의 meta.jsonl.gz) → 없으면 smoke
+        public static string GoldenFile { get { return GoldenReader.PathOf("meta.jsonl.gz"); } }
+
+        public static string SmokeFile { get { return Path.Combine(RepoPaths.Root, "tools", "oracle", "golden", "smoke", "meta.jsonl.gz"); } }
+
+        public static IEnumerable<string> Lines(string file)
+        {
+            foreach (var (n, text) in GoldenReader.Lines(file)) yield return text;
+        }
+
+        // set에 든 fn만 견주고(옮겼어야 함), 나머지는 건너뜀
+        public static Func<string, bool> Only(IEnumerable<string> set)
+        {
+            var h = new HashSet<string>(set, StringComparer.Ordinal);
+            return fn => h.Contains(fn) && MetaApi.Has(fn);
+        }
+    }
+}

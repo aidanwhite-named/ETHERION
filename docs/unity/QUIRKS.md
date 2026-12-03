@@ -62,3 +62,15 @@ Node 서버(`server/*.js`)를 `dotnet/Etherion.Server`로 옮기며 본 것. 응
 | server/server.js:270 (`register` 기록 줄) | `(b.groups \|\| []).join(" · ")`가 배열이 아닌 참 값(글 `"B1"` 등)이면 TypeError → 500. 그 앞에서 모험가는 이미 만들어져 저장된다(`Store.register`는 글 하나도 받음) | 같다 — C#도 기록 줄에서 던져 500, 모험가는 남는다(`AccountTests.Register_Rules_AndSnapshot`). 또 `registerCheck`의 "이름에 @는 쓸 수 없습니다."는 앞의 `NAME_RE`가 `@`를 먼저 막아 닿지 않는다 — 그대로 둠 | Task 13 |
 | server/server.js:324–336 (`guest` 열린 길) | `GUEST_OPEN`이 상수 `false`라 닫힘 글 뒤의 코드(필멸자 만들기)는 돌지 않는다 | 닫힘 글만 옮겼다. 다시 열려면 그때 옮긴다(남은 필멸자 세션 끊기 · 정리는 옮김) | Task 13 |
 | server/server.js 전역 `Store` · `TradeLocal` · `R.ctx` (임시) | 계정이 부르는 메타 규칙(`Store.register` · `login` · `inviteApply` · `shopCfg` · `refundAllRetiredUpgrades` · `addGold` · `TradeLocal.held` · `LEVEL.of`)을 규칙 문맥에서 바로 부른다 | `Features/MetaRules.cs`의 `IMetaRules` 뒤로. **임시 구현 `TempMetaRules`** — register · login(관리자 만들기) · shopCfg · inviteParse · LEVEL.of는 JS 그대로(register · 관리자 계정 · shopCfg는 `AccountTests.Register_MatchesNodeStore`가 Node와 견줌), 나머지는 줄임: `refundAllRetiredUpgrades` = 0, `held` = sweep 없이 열린 거래만, `inviteApply` = 덱 검사를 "저장한 덱 + 깃발 보유"로, `addGold` = 지갑만(경험치 · 기록 없음). Core Meta가 들어오면 바꾼다 | Task 13 (임시) |
+
+## 메타 규칙 (서버 계획 Task 7~12 — `Runtime/Meta`)
+
+JS 메타 규칙(`js/store.js` · `economy.js` · `trade.js` · `level.js` · `pilgrim-rules.js` · `expedition.js` · `rewards.js` · `fusion.js` · `quests.js`, 서버 문맥)을 `Runtime/Meta`로 옮기며 본 것. 사용자 기록은 JObject 그대로(S1)라 키 차례 · 없음/null · 숫자 모양까지 JS와 같게 둔다. 정답 = `tools/oracle/golden/**/meta.jsonl.gz`.
+
+| 파일:줄 (이름) | 무엇이 | 왜 이상한지(또는 C#은) | Task |
+|---|---|---|---|
+| 보통 객체 찾기 전반 (`users[id]` · `u.owned[g]` · `ACH[id]` …) | 열쇠가 `constructor` · `__proto__` · `toString` 같은 Object.prototype 이름이면 JS는 물려받은 함수(참)를 돌려준다 — 예: `register("constructor", …)`는 "이미 있는 이름", `login("constructor")`은 암호가 undefined일 때만 세션이 됨 | 그대로(`Js.IsProtoName` · `Js.HasTruthy`). 단 **깃발 id**(`GROUPS[g]`)가 그런 이름이면 JS는 깃발이 있는 것으로 보고 더 나아가지만(`DECK_LISTS[g].name` = "Object" …) C#은 "없는 깃발"로 멈춘다 — 의도한 차이(정답에 없는 길, 클라이언트는 깃발 id만 보냄) | Task 7 |
+| store.js:63 · 81 (`register` · `login`) | 이름이 글이 아닌 참 값(수 · 객체)이면 `.trim()`에서 TypeError | `JsError`를 던진다(서버가 오류로 답함) | Task 7 |
+| store.js:69 (`register` 암호) | `!pw \|\| pw.length < 2` — 암호가 수(예: 12345)면 `length`가 undefined라 검사를 지나 수 그대로 저장된다 | 그대로 | Task 7 |
+| store.js:214 (`grantCard`) | 카드 id를 확인하지 않는다 — 모르는 id도 `RULES.maxCopies`까지 보유에 들어간다 | 그대로(관리자 도구만 부름) | Task 7 |
+| store.js:222 (`grantGroup`) | 없는 깃발이면 `u.owned[g] = true`를 쓴 뒤 `freshDeck`에서 TypeError — 반쯤 고친 채 던진다 | 그대로(`JsError`, owned는 남음) | Task 7 |
