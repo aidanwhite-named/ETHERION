@@ -283,7 +283,7 @@ namespace Etherion.Client
     // 가운데 띠(phaseText GJ:2778 · actionBarHTML GJ:2806): ROUND n · 단계 · 준비 완료 자리 · 도구 줄 자리
     public sealed class MidBar
     {
-        readonly RectTransform root; readonly Image band, ready, tools; readonly TMP_Text round, phase, readyT;
+        readonly RectTransform root; readonly Image band, ready, tools; readonly TMP_Text round, phase, readyT, clock;
         public MidBar(Transform parent, string id)
         {
             root = Gfx.Node(parent, id);
@@ -293,6 +293,7 @@ namespace Etherion.Client
             lb.rectTransform.anchorMin = Vector2.zero; lb.rectTransform.anchorMax = new Vector2(1, 0); lb.rectTransform.sizeDelta = new Vector2(0, 1); lb.rectTransform.anchoredPosition = Vector2.zero; lb.rectTransform.pivot = new Vector2(.5f, 0);
             round = Gfx.Text(root, "Round", Theme.Number, 26, Theme.GoldHi, TextAlignmentOptions.MidlineRight);
             phase = Gfx.Text(root, "Phase", Theme.Body, 17, Theme.GoldHi, TextAlignmentOptions.MidlineLeft); phase.fontStyle = FontStyles.Bold;
+            clock = Gfx.Text(root, "Clock", Theme.Number, 20, Theme.Ink, TextAlignmentOptions.MidlineRight);
             ready = Gfx.Image(parent, "Ready", Gfx.Rounded(), new Color(.05f, .06f, .1f, .9f));
             Gfx.Outline(ready.rectTransform, Theme.LineGold);
             readyT = Gfx.Text(ready.rectTransform, "ReadyText", Theme.Body, 15, Theme.Ink2, TextAlignmentOptions.Center); Gfx.Fill(readyT.rectTransform);
@@ -300,12 +301,13 @@ namespace Etherion.Client
             Gfx.Outline(tools.rectTransform, Theme.LineGold);
         }
         public string PhaseText { get { return phase.text; } }
-        public void Set(BoardRects L, int turn, string phaseLine, string readyLine, bool readyHot)
+        public string ClockText { get { return clock.gameObject.activeSelf ? clock.text : null; } }
+        public void Set(BoardRects L, int turn, string phaseLine, string readyLine, bool readyHot, string clockText = null, bool clockLow = false)
         {
             var a = L.midbar;
             Gfx.Place(root, a);
             Gfx.Fill(band.rectTransform);
-            round.text = "<size=12>ROUND</size>  " + Gfx.N(turn);
+            round.text = "<size=12>ROUND</size>  " + Gfx.N(BannerText.RoundOf(turn));
             Gfx.Place(round.rectTransform, new Rect(160, 0, 160, a.height));
             phase.text = phaseLine;
             Gfx.Place(phase.rectTransform, new Rect(340, 0, Mathf.Max(100, L.readyBox.x - a.x - 360), a.height));
@@ -315,6 +317,10 @@ namespace Etherion.Client
             readyT.color = readyHot ? new Color32(0x1a, 0x12, 0x06, 0xff) : Theme.Ink2;
             readyT.fontStyle = readyHot ? FontStyles.Bold : FontStyles.Normal;
             Gfx.Place(tools.rectTransform, L.toolBar);
+            clock.gameObject.SetActive(clockText != null);
+            clock.text = "<size=14>⧗</size> " + clockText;
+            clock.color = clockLow ? Theme.Bad : Theme.Ink;
+            Gfx.Place(clock.rectTransform, new Rect(L.readyBox.x - a.x - 112, 0, 100, a.height));
         }
     }
 }

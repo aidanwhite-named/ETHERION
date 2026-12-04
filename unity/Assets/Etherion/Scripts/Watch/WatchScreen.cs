@@ -58,6 +58,7 @@ namespace Etherion.Client
             log = Ui.Text(root, font, 18, new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(12, 24), new Vector2(-24, -150), TextAlignmentOptions.BottomLeft);
             log.overflowMode = TextOverflowModes.Truncate;
             Ui.Button(root, font, "다시", new Vector2(1, 1), new Vector2(-180, -144), new Vector2(-24, -100), NewGame);
+            Ui.Button(root, font, "처음으로", new Vector2(1, 1), new Vector2(-360, -144), new Vector2(-196, -100), () => UnityEngine.SceneManagement.SceneManager.LoadScene("Match"));   // Task 8: 시작 화면으로
         }
 
         void RunSelfCheck()

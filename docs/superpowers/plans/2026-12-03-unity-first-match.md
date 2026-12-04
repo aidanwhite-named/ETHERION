@@ -321,6 +321,15 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
   - `BannerText_Cases`: 내 공격 준비 · 내 방어 준비 · 컴퓨터 준비("상대 차례") · 전투("전투 A → D").
 - [ ] **Step 2~4** · **Step 5: 커밋** — `Unity: 판 흐름 — 시작 · 멀리건 · 띠 · 시계 · 결과`
 
+> **실제 진행 (2026-12-04)** — 계획과 다른 점:
+> - 파일: `BannerText.cs` · `Clocks.cs`(Countdown · Pace 박자) · `StartScreen.cs` · `FlowPanels.cs`(PhaseBanner · MulliganPanel · ResultPanel · 좌표 단추 FlatButton · PointerFrame) · `MatchScreen.cs`. `ConfirmDialog`는 따로 두지 않고 Task 7의 `AskModal`을 쓴다(나가기 확인 등).
+> - 항복은 웹 v2026-11-28처럼 "나가기" 단추: 묻고 나면 `Surrender` 뒤 결과 창 없이 시작 화면으로.
+> - 컴퓨터 차례 박자: `ApplyNextAiAct`를 처음 500 · 결정화/소각 320 · 내기/장착 420 · 끝 350 ms(÷ 속도)로 부른다. 다만 첫 호출에 판이 그 차례가 끝난 상태가 되므로(Task 3 설계) 수가 하나씩 보이지는 않는다 — 하나씩 보이기는 뒤 Task에서.
+> - 전투는 아직 연출 없이 "전투" 띠 뒤 1.2초 멈췄다 끝내고 700ms 쉰다. 코인 다시 던지기 물음엔 늘 "아니요"(Task 9).
+> - 드로우: 새로 손에 든 카드(처음 나누기 · 멀리건 · 드로우 · 셔플)를 덱 자리에서 날린다(fly 640 · gap 150). 셔플 흔들기(shuffleWait)는 아직. 턴 시계는 다 날고 1초 뒤부터, 핸드는 280ms 뒤부터.
+> - 빌드 장면 차례가 Match(시작 화면) → Watch. 시작 화면 "컴퓨터끼리 보기" = Watch 장면, Watch에 "처음으로" 단추.
+> - 시험 `FlowTests` 6(시계 셋 · 속도 · 띠 글 · 멀리건 창), EditMode 46/46. 견본 `docs/unity/shots/task8-{start,mulligan,banner,result}.png`(`Gallery.CaptureFlow`).
+
 ### Task 9: 전투 재생 — 기본 연출
 
 **Files:**

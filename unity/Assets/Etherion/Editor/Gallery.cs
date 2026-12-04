@@ -184,6 +184,43 @@ namespace Etherion.EditorTools
                 });
         }
 
+        // 흐름 견본(Task 8): 시작 화면 · 멀리건 · 단계 띠 · 결과 창
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CaptureFlow -etherionOut <폴더> -quit
+        public static void CaptureFlow()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-etherionOut");
+            string dir = i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds");
+            var D = DataBundle.Shared;
+            var size = new Vector2(1600, 720);
+            Shot(Path.Combine(dir, "flow_start.png"), 1600, 720, root => new StartScreen(root, D).Show(size));
+            var q = new System.Collections.Concurrent.BlockingCollection<System.Action>();
+            var cfg = Cfg(D, 4);
+            cfg.p0.isAI = false; cfg.p0.ai = JsNullable<string>.Null; cfg.p0.name = "나"; cfg.p1.name = "상대";
+            var s = new MatchSession(D, cfg, 0, w => new AiNormal(), q.Add);
+            s.Start();
+            Shot(Path.Combine(dir, "flow_mulligan.png"), 1600, 720, root =>
+            {
+                var b = BoardView.Create(root); b.Render(s.M, 0);
+                var mp = new MulliganPanel(root); mp.Show(s.M, s.M.players[0], size);
+                mp.Toggle(s.M.players[0].hand[1].uid); mp.Tick(8, true);
+            });
+            s.Mulligan(new List<int>());
+            Shot(Path.Combine(dir, "flow_banner.png"), 1600, 720, root =>
+            {
+                var b = BoardView.Create(root); b.Render(s.M, 0);
+                var pb = new PhaseBanner(b.OverLayer);
+                var m2 = s.M.CloneLive(() => .5); m2.turn = 3; m2.attacker = 0; m2.phase = "atkPrep";
+                pb.Show(BannerText.For(m2, 0).Value, size, Pace.BannerBase); pb.Tick(.5f);
+            });
+            Shot(Path.Combine(dir, "flow_result.png"), 1600, 720, root =>
+            {
+                var b = BoardView.Create(root); b.Render(s.M, 0);
+                var m2 = s.M.CloneLive(() => .5); m2.winner = 0; m2.reason = "상대의 생명이 0이 되었습니다.";
+                new ResultPanel(root).Show(m2, 0, size);
+            });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

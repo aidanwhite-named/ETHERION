@@ -27,6 +27,12 @@ namespace Etherion.Client
         public FocusPanel Focus { get { return focus; } }
         public AskModal Ask { get { return ask; } }
 
+        // 판 흐름(MatchScreen)이 끼우는 것: 입력을 막을 때(멀리건 · 결과 · 시작 화면) · 핸드 잠금(드로우) · 띠 꾸미기 · 도구 단추
+        public Func<bool> Blocked = () => false;
+        public Func<bool> HandLocked = () => false;
+        public Action<BoardUi> Decorate;
+        public Action OnSpeed, OnExit;
+
         // 누르기 · 끌기 상태
         sealed class Press { public Vector2 at, offset; public bool touch, onCard; public DragSrc src; public int uid = -1; }
         Press press;
@@ -80,6 +86,7 @@ namespace Etherion.Client
             Selected = Valid(Selected);
             var ui = new BoardUi { ctrl = ctrl, sel = Selected, dragUid = dragging && press != null ? press.uid : -1, shuffleOk = ctrl && MatchFlow.ShuffleBlock(MeP) == null };
             if (dragging && press != null) ui.glow = InputRules.DropTargets(M, MeP, press.src);
+            if (Decorate != null) Decorate(ui);
             board.Render(M, Me, ui);
             foreach (var b in backs) board.MoveCard(b.uid, Vector2.Lerp(b.from, b.to, Ease(b.t)));
             ShowFocus(ctrl);
@@ -163,6 +170,16 @@ namespace Etherion.Client
 
         public void ShowToast(string s) { LastToast = s; toast.Show(s, board.Layout.canvas); }
 
+        // 시간 끝(clockTimeUp GJ:3829): 끌던 카드를 놓고 창을 닫고 확인 없이 준비 완료
+        public void TimeUp()
+        {
+            if (!Ctrl) return;
+            if (dragging) { dragging = false; press = null; }
+            ask.Close();
+            ShowToast("시간이 다 되어 턴이 넘어갑니다.");
+            FinishReady();
+        }
+
         // 준비 완료(finishPrep GJ:4978): 누름은 지킴 시간(크게 보기가 닫힌 직후 650ms · 내 차례가 막 온 뒤 450ms) 안이면 버린다. Enter는 지킴 없음
         public void TryReady(bool guarded)
         {
@@ -210,7 +227,7 @@ namespace Etherion.Client
         {
             if (ask.Open) { ask.TapAt(p); return; }
             press = new Press { at = p, touch = touch };
-            if (!Ctrl || backs.Count > 0 || focus.Contains(p)) return;
+            if (!Ctrl || backs.Count > 0 || focus.Contains(p) || HandLocked()) return;
             int uid; Zone at;
             if (board.CardAt(p, out uid, out at) && at.owner == Me)
             {
@@ -281,7 +298,9 @@ namespace Etherion.Client
             if (ft.HasValue) { Execute(InputRules.Click(M, me, ctrl, Selected, ft.Value)); return; }
             if (focus.Contains(p)) return;   // 크게 본 카드 위 — 아무 일 없음
             if (board.OnReady(p)) { if (ctrl) TryReady(true); return; }
-            if (board.OnShuffle(p)) { Execute(InputRules.Click(M, me, ctrl, Selected, Tap.Shuffle)); return; }
+            if (board.OnShuffle(p)) { if (!HandLocked()) Execute(InputRules.Click(M, me, ctrl, Selected, Tap.Shuffle)); return; }
+            if (board.OnSpeed(p)) { if (OnSpeed != null) OnSpeed(); return; }
+            if (board.OnExit(p)) { if (OnExit != null) OnExit(); return; }
             int uid; Zone at;
             if (board.CardAt(p, out uid, out at) && at.kind == ZoneKind.Hand)
             {
@@ -315,7 +334,7 @@ namespace Etherion.Client
                 if (key == "escape") ask.Choose(0);
                 return;
             }
-            var cmd = InputRules.Key(M, MeP, Ctrl, Selected, key, false);
+            var cmd = InputRules.Key(M, MeP, Ctrl, Selected, key, HandLocked());
             if (cmd.kind == CmdKind.Ready) { TryReady(false); return; }
             if (cmd.kind == CmdKind.Deselect) { InspectUid = -1; PeekId = null; }
             Execute(cmd);
@@ -353,33 +372,15 @@ namespace Etherion.Client
         {
             if (session == null) return;
             Tick(Time.unscaledDeltaTime);
+            if (Blocked()) { press = null; dragging = false; return; }
             var kb = Keyboard.current;
             if (kb != null) foreach (var k in Keys) if (kb[k.key].wasPressedThisFrame) Key(k.name);
-            var touch = Touchscreen.current;
-            if (touch != null && touch.primaryTouch.press.isPressed || touch != null && touch.primaryTouch.press.wasReleasedThisFrame)
-            {
-                var t = touch.primaryTouch;
-                var p = ToCanvas(t.position.ReadValue());
-                if (t.press.wasPressedThisFrame) PointerDown(p, true);
-                else if (t.press.wasReleasedThisFrame) PointerUp(p);
-                else PointerMove(p);
-                return;
-            }
-            var mouse = Mouse.current;
-            if (mouse == null) return;
-            var mp = ToCanvas(mouse.position.ReadValue());
-            if (mouse.leftButton.wasPressedThisFrame) PointerDown(mp, false);
-            else if (mouse.leftButton.wasReleasedThisFrame) PointerUp(mp);
-            else if (mouse.leftButton.isPressed) PointerMove(mp);
+            var f = PointerFrame.Read((RectTransform)board.transform);
+            if (!f.any) return;
+            if (f.down) PointerDown(f.at, f.touch);
+            else if (f.up) PointerUp(f.at);
+            else if (f.held) PointerMove(f.at);
         }
 
-        Vector2 ToCanvas(Vector2 screen)
-        {
-            var r = (RectTransform)board.transform;
-            Vector2 local;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(r, screen, null, out local);
-            var size = r.rect.size;
-            return new Vector2(local.x + size.x * r.pivot.x, size.y * (1 - r.pivot.y) - local.y);
-        }
     }
 }

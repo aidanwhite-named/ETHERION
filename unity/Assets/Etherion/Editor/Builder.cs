@@ -71,7 +71,7 @@ namespace Etherion.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { WatchScene, MatchScene }, locationPathName = path, target = target, targetGroup = group, options = opt,
+                scenes = new[] { MatchScene, WatchScene }, locationPathName = path, target = target, targetGroup = group, options = opt,   // Task 8: 앱은 시작 화면(Match)으로 켜진다. 자체 검사는 장면과 상관없음(AppBoot)
             });
             var s = r.summary;
             Debug.Log("ETHERION build " + target + ": " + s.result + " · " + s.totalSize / (1024 * 1024) + " MB · " + s.totalTime + " · " + path);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Etherion.Core.Data;
 using Etherion.Core.Flow;
 using Etherion.Core.State;
@@ -18,6 +19,11 @@ namespace Etherion.Client
         public int dragUid = -1;
         public InputRules.Targets? glow;
         public bool shuffleOk;
+        public string clockText;       // 내 준비의 남은 시간(없으면 숨김)
+        public bool clockLow;
+        public bool thinking;          // 컴퓨터가 생각 중
+        public string speedLabel = "×1";
+        public bool tools = true;      // 속도 · 나가기 단추
     }
 
     public sealed class BoardView : MonoBehaviour
@@ -26,6 +32,10 @@ namespace Etherion.Client
         RectTransform root, slotLayer, cardLayer, backLayer, overLayer;
         Image selMark, glowAltar, glowPyre, shuffleBtn;
         TMPro.TMP_Text shuffleT;
+        FlatButton speedBtn, exitBtn;
+        // 드로우: 덱에서 핸드로 날아오는 카드(uid → 남은 지연 · 흐른 시간)
+        sealed class Fly { public float delay, t, dur; public Rect from; }
+        readonly Dictionary<int, Fly> flies = new Dictionary<int, Fly>();
         readonly Dictionary<int, Rect> homes = new Dictionary<int, Rect>();
         readonly Dictionary<int, Zone> where = new Dictionary<int, Zone>();
         readonly List<int> handOrder = new List<int>();
@@ -78,6 +88,8 @@ namespace Etherion.Client
             Gfx.Outline(shuffleBtn.rectTransform, Theme.LineGold);
             shuffleT = Gfx.Text(shuffleBtn.rectTransform, "T", Theme.Body, 14, Theme.GoldHi, TMPro.TextAlignmentOptions.Center);
             shuffleT.text = "셔플 <size=10><color=#b9b2a0>S</color></size>"; Gfx.Fill(shuffleT.rectTransform);
+            speedBtn = new FlatButton(parts, "Speed", "×1", 15);
+            exitBtn = new FlatButton(parts, "Exit", "나가기", 15);
             backLayer = Gfx.Fill(Gfx.Node(root, "OppHand"));
             cardLayer = Gfx.Fill(Gfx.Node(root, "Cards"));
             overLayer = Gfx.Fill(Gfx.Node(root, "Over"));
@@ -144,10 +156,15 @@ namespace Etherion.Client
             LifeMe.Set(L.lifeMe, me.life, D.RULES.lifeCap, me.hand.Count, false);
             string phase, ready; bool hot;
             PhaseLine(m, viewer, out phase, out ready, out hot);
-            Mid.Set(L, m.turn, phase, ready, hot && ui.ctrl);
+            if (ui.thinking && !hot) ready += " …";
+            Mid.Set(L, m.turn, phase, ready, hot && ui.ctrl, ui.clockText, ui.clockLow);
             var tb = L.toolBar;
             Gfx.Place(shuffleBtn.rectTransform, new Rect(tb.x + 6, tb.y + 6, 92, tb.height - 12));
             shuffleBtn.gameObject.SetActive(ui.ctrl);
+            speedBtn.bg.gameObject.SetActive(ui.tools); exitBtn.bg.gameObject.SetActive(ui.tools);
+            speedBtn.label.text = ui.speedLabel;
+            speedBtn.Place(new Rect(tb.xMax - 6 - 96 - 8 - 64, tb.y + 6, 64, tb.height - 12)); speedBtn.Style(false);
+            exitBtn.Place(new Rect(tb.xMax - 6 - 96, tb.y + 6, 96, tb.height - 12)); exitBtn.Style(false);
             shuffleT.alpha = ui.shuffleOk ? 1 : .4f;
             GlowAt(glowAltar, L.altarMe, ui.glow.HasValue && ui.glow.Value.altar);
             GlowAt(glowPyre, L.pyreMe, ui.glow.HasValue && ui.glow.Value.pyre);
@@ -206,6 +223,43 @@ namespace Etherion.Client
 
         public bool OnReady(Vector2 p) { return In(Layout.readyBox, p); }
         public bool OnShuffle(Vector2 p) { return shuffleBtn.gameObject.activeSelf && In(Rect(shuffleBtn.rectTransform), p); }
+        public bool OnSpeed(Vector2 p) { return speedBtn.Hit(p, Vector2.zero); }
+        public bool OnExit(Vector2 p) { return exitBtn.Hit(p, Vector2.zero); }
+
+        // ── 드로우 날기(drawFly GJ:3732): 덱 자리에서 핸드 자리로, 왼쪽 카드부터 gap 간격 ──
+        public float FlyIn(IList<int> uids, float baseDelay = 0)
+        {
+            var from = Layout.deckMe;
+            var order = uids.Where(u => homes.ContainsKey(u)).OrderBy(u => homes[u].x).ToList();
+            float end = 0;
+            for (int i = 0; i < order.Count; i++)
+            {
+                float d = baseDelay + Pace.T(Pace.DrawGap * i), dur = Pace.T(Pace.DrawFly);
+                flies[order[i]] = new Fly { delay = d, t = 0, dur = dur, from = from };
+                end = Mathf.Max(end, d + dur);
+                MoveCard(order[i], from.position, from.width / Mathf.Max(1, homes[order[i]].width));
+            }
+            return end;
+        }
+        public bool Flying { get { return flies.Count > 0; } }
+
+        public void TickFx(float dt)
+        {
+            if (flies.Count == 0) return;
+            var done = new List<int>();
+            foreach (var kv in flies)
+            {
+                var f = kv.Value; Rect home;
+                if (!homes.TryGetValue(kv.Key, out home) || !cards.ContainsKey(kv.Key)) { done.Add(kv.Key); continue; }
+                if (f.delay > 0) { f.delay -= dt; MoveCard(kv.Key, f.from.position, f.from.width / home.width); continue; }
+                f.t += dt;
+                float k = Mathf.Clamp01(f.t / f.dur), e = 1 - (1 - k) * (1 - k) * (1 - k);
+                var pos = Vector2.Lerp(f.from.position, home.position, e);
+                MoveCard(kv.Key, pos, Mathf.Lerp(f.from.width / home.width, 1, e));
+                if (k >= 1) done.Add(kv.Key);
+            }
+            foreach (var u in done) { flies.Remove(u); CardView v; if (cards.TryGetValue(u, out v)) ((RectTransform)v.transform).localScale = Vector3.one; }
+        }
 
         // 핸드에서 x 자리에 놓으면 몇 번째가 되나(끄는 카드 빼고)
         public int HandIndexAt(float x, int dragUid)
@@ -300,7 +354,8 @@ namespace Etherion.Client
                 v.Bind(CardFace.Of(m, it, viewer, CardSize.Hand));
                 bool raised = ui.sel.IsHand && ui.sel.uid == it.uid;
                 var home = new Rect(x0 + step * i, a.y + 4 - (raised ? RaiseSel : 0), w, w * 1.4f);
-                if (it.uid != ui.dragUid) { PutAt(v, home); v.transform.SetAsLastSibling(); }
+                if (it.uid != ui.dragUid && !flies.ContainsKey(it.uid)) { PutAt(v, home); v.transform.SetAsLastSibling(); }
+                else if (flies.ContainsKey(it.uid)) v.SetWidth(w);
                 homes[it.uid] = home; where[it.uid] = Zone.Hand(p.idx); handOrder.Add(it.uid);
                 seen.Add(it.uid);
             }
