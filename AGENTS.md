@@ -235,6 +235,12 @@
 - **봇이 봇인 걸 드러내지 않는다(사용자)**: 봇 표시는 `db.bots.ids`에만. 기기에 가는 것(방 `view` · 판 `mView` · 스냅샷 · 전적)에 봇 칸을 넣지 않는다. 닉네임 · 제목에 규칙(번호 · 같은 꼬리말 · 같은 길이)을 만들지 않는다.
 - 봇은 사람과 같은 요청(`ROOMS.handle` · `MATCHES.handle`)만 쓰고 "내가 볼 판"만 본다 — 판 규칙 · 숨은 정보 규칙을 바꾸면 봇도 그대로 따른다. 사람이 둘 수 있는 새 행동을 만들면 `brain.js`의 기록(감싼 act 목록)과 `plan.js` `resolveAct`도 본다. 실력은 `node tools/bots/strength.js`.
 
+## C# 서버 (서버 계획 `docs/superpowers/plans/2026-12-03-unity-server.md`, 2026-12-03)
+- Node 서버(`server/`)를 옮긴 것이 `dotnet/Etherion.Server`(시험 `dotnet/Etherion.Server.Tests`). 문서 `docs/SERVER_CS.md`(켜기 · 짜임 · `/ws` · 시험 · 배포 · 전환 날), 다르게 둔 것 `docs/unity/QUIRKS.md` "서버" 절, 결정 `docs/unity/RULINGS.md` "서버 계획" 절. **운영은 아직 Node**다.
+- 응답 모양 · 오류 글 · `db.json` 모양은 Node와 **똑같이**(JS 클라이언트 · 옛 시험이 본다). 규칙 호출 · DB 고치기는 단일 큐(`Core/Serial.cs`)에서만. 규칙은 Core(대전 · `Runtime/Meta`)를 부르고 서버에 규칙을 새로 짜지 않는다.
+- 옛 `tools/*/test.js`는 고치지 않고 `node tools/csharp_server/run.js <시험> [--cs-cli]`로 C# 서버에 돌린다. 전부: `bash tools/csharp_server/all.sh`(마지막 줄 `CSHARP SERVER OK`) — 서버 xUnit · run.js 8종 · `/ws` · Node와 견줌(`dual.js`) · 진짜 클라이언트(`client_e2e.js`, headless Chrome · 소리 끔).
+- 오라클 옆 포트(`/opt/etherion-cs` · `127.0.0.1:8788` · `etherion-cs.service`)는 `tools/deploy_oci.sh csharp-*`. **사용자 허락 없이 오라클에 접속하거나 올리지 않는다.** 운영(`/opt/etherion` · `etherion.service` · Caddy · 방화벽 · cron)은 건드리지 않는다.
+
 ## 다국어 — 한국어 · English · 日本語 · 简体中文 (2026-11-27, 사용자)
 - **게임만** 옮긴다. 소설 · 연대기(`js/chronicle.js`) · 카일란(`js/kailan.js`) · 순례 대사 · 순례기(`js/pilgrimtext.js`, `.pg-say` 등)는 한국어로만 — `js/i18n.js` `SKIP_CLASS` · `data-i18n-skip` 속성. 채팅 · 이름 같은 사람 글에도 `data-i18n-skip`.
 - **데이터 · 규칙 · 서버는 한국어 그대로.** 말은 화면에 나가는 순간에만 바꾼다(`js/i18n.js`): innerHTML · textContent 등을 넣을 때 글 마디와 말풍선 속성을 사전으로 바꾸고(동기 — 글 맞춤이 바뀐 글을 잰다), 나머지는 MutationObserver. 그래서 **새 화면 글은 한국어로 그냥 쓰면 된다** — 사전에 없으면 한국어로 나올 뿐 깨지지 않는다. 코드에서 직접 번역이 필요하면 `I18N.t("한국어 {0}", 값)`.

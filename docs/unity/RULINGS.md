@@ -70,6 +70,34 @@ JS의 이상한 동작을 그대로 옮긴 것은 `QUIRKS.md`, 기준 커밋은 
 - T13 · 검토: AI 가지(Headless.Play의 AI 멀리건 · "ai" watch 시점, `AiWantsReflip`)는 정답이 없어 T14/T15 정답이 처음 확인함(틈이 아님), JS server/replay.js 대 C# vlog 모양은 서버를 C#이 다시 만들어 `ServerMove` 로그가 맡으므로 틈이 아님(R34).
 - 서버 계획 Task 7~12 · 메타 규칙: JS 메타 규칙(store · economy · trade(TradeLocal 서버 쪽) · level · pilgrim-rules · expedition 판 규칙 · rewards · fusion · quests)을 `Runtime/Meta`의 static 함수(`MetaCtx`를 받음, static 가변 상태 없음 — `Store._srvCall`은 `MetaCtx.SrvCall`)로 옮겼다. 돌려준 값 · db는 JsJson 글로 견준다(S2). quests.js가 감싼 함수(upgradeCard · fuseRare · wheelSpin · pilgrimClaim)는 감싼 뒤의 뜻이 정답, level.js가 덮은 addGold도 그렇다. 표의 JS 함수(퀘스트 need · on · text, 업적 v)는 meta.json에 없어 id마다 옮겼다. 순례(`PILGRIM.open` false) 길은 옮겼지만 정답에 없다(QUIRKS). 문턱: `parity`가 메타까지 돌려 `PARITY OK (meta N줄)` · 틀리면 표 함수를 바꿀 때 C# 쪽도 손으로 바꿔야 한다.
 
+## 서버 계획 (S1~, `docs/superpowers/plans/2026-12-03-unity-server.md`)
+
+Node 서버를 `dotnet/Etherion.Server`로 옮기며 정한 것. S1~S8은 계획이 미리 정한 것, S9부터는 하면서 정한 것. Node와 다르게 둔 동작 하나하나는 `QUIRKS.md` "서버" 절, 쓰는 법은 `docs/SERVER_CS.md`.
+
+- **S1 사용자 데이터 = `JObject` 그대로.** 사용자 기록은 열린 가방(`soft`)이고 Node로 되돌릴 수 있어야 해서, Core Meta는 `JObject u`를 JS처럼 고친다(키 차례 · 없음/null · 숫자 모양). 대전 상태(닫힌 모양 → 클래스)와 다른 까닭이 이것.
+- **S2 JSON 쓰기 = `JsJson.Stringify`**(Node `JSON.stringify`와 같은 글자). db.json · 응답 · 정답 견줌이 모두 이것.
+- **S3 scrypt 직접 구현**(바깥 꾸러미 없음). salt는 hex 글자 그대로의 UTF-8 바이트(Node와 같음).
+- **S4 서버 판 · 검산은 일꾼 프로세스 없이** 서버 안 작업 스레드에서 Core. 판마다 차례는 지키고, 시간 상한(검산 120초 · 다시 두기 20초)은 "넘으면 결과를 버리고 오류로".
+- **S5 판 기록 글(`mLog`)** = Core의 선택 받이 `IMatchLog`(null이면 아무 일 없음 — parity 영향 없음).
+- **S6 정적 파일은 전환 기간 어댑터**(Node와 같은 목록 · ETag · 압축). 전환 뒤 지운다.
+- **S7 옆 포트 시험 서버는 바깥에 열지 않는다**(`127.0.0.1:8788`, `ssh -L`로). 복사한 config의 `mail` 지움 · 봇 0. 운영 · Caddy · 방화벽 · cron은 그대로.
+- **S8 메타 정답지의 시계 · 난수**는 시나리오 시계 · 시드 `mulberry32`로 바꿔 끼워 C#과 같은 흐름을 받는다.
+- **S9 단일 큐의 "안" 판정 = 차례를 돌리는 스레드 번호.** 처음엔 AsyncLocal로 했는데, 큐 안에서 건 시간 끝 · 끊김 콜백(ContinueWith · CancellationToken.Register)에 값이 새어 큐 밖 콜백이 큐 안인 줄 알고 곧바로 돌았다(방 기다림 목록이 깨짐, f0643c3c).
+- **S10 Core Meta는 save를 부르지 않는다.** JS가 save하는 자리에서만 `MarkDirty`. 그래서 `db.rev`가 오르는 횟수가 Node와 다르다(뜻은 "고쳐졌음"뿐이라 같음 — `dual.js`는 rev를 가림).
+- **S11 서버의 MetaApi는 `{ "$user": id }` 치환을 끈다**(`MetaCtx.UserRefs = false`). 서버는 사용자 JObject를 직접 넘기므로 기기가 보낸 값이 남의 기록으로 바뀌지 않게.
+- **S12 검산이 120초를 넘으면 그 스레드는 버리고**(.NET은 스레드를 죽일 수 없다) 1초 뒤 새 일꾼으로 다음 일을 한다. 버린 스레드의 결과는 쓰지 않는다. 우선순위는 BelowNormal.
+- **S13 `/ws` WebSocket은 C#에만**(Task 22). HTTP와 같은 처리 · 롱폴과 같은 답 — JS 클라이언트는 그대로 롱폴, Unity 클라이언트가 쓸 길.
+- **S14 `soft` 지울 칸 이름은 글로 바꾼 뒤 거른다**(Node는 거른 뒤 바꿔 `[["pw"]]`가 지나감 — 보안이라 일부러 다르게).
+- **S15 Node의 버그성 동작 중 500이 나는 자리**(깨진 해시 · 끝난 판의 coin 등)는 같은 오류 글 대신 무해한 답으로 — 하나하나 QUIRKS에.
+- **S16 배포 명령(Task 24)은 써 두기만** 했다(`tools/deploy_oci.sh csharp-*` · `tools/csharp_server/etherion-cs.service`). 맥에서 `bash -n`과 `dotnet publish -r linux-arm64 --self-contained`까지만 확인. 오라클에 올리는 것은 사용자 허락 뒤.
+
+### 서버 계획에서 넘긴 것
+- **Task 24 실행**(첫 `csharp-deploy` · 터널로 시험 묶음 · 운영 복사본 계정 확인) — 사용자 허락 뒤.
+- **전환 날**(Caddy 8787 → 8788 · cron 백업 명령 바꾸기 · 되돌리기 길) — `docs/SERVER_CS.md`의 차례대로, 사용자가 날을 정함.
+- **`tools/bots/e2e.js` 가끔 실패**(봇과 사람 기기 판 어긋남) — `docs/SERVER_CS.md` "알려진 문제".
+- PostgreSQL 저장소(저장소 인터페이스 `Store/IStores.cs`만 만들어 둠) · 정적 파일 어댑터 지우기 · Unity 클라이언트의 `/ws` 쓰기.
+- 위 "다음 계획으로 넘긴 것 › 서버 계획" 가운데 `ServerMove.FromJson` 퍼징(`tools/csharp_server/movefuzz.js`) · 미룬 옛 시험(run.js) · `mLog`(Task 16)는 이 계획에서 했다. `HmacStream` dispose는 보지 않았다.
+
 ## 다음 계획으로 넘긴 것
 
 R38 · R42 · R44 · R48 · R49와 최종 검토 분류에서 뽑아 **그 일을 맡을 계획별로** 묶었다.
