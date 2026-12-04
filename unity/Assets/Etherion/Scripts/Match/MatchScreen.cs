@@ -25,6 +25,8 @@ namespace Etherion.Client
         BoardView board;
         PrepInput input;
         StartScreen start;
+        LoginScreen login;   // 6단계 Task 2
+        bool needLogin;      // 로그인이 끝남(401) — 다음에 시작 화면 대신 로그인 화면
         FxDemo demo;   // 4단계 Task 8: 연출 시연
         public FxDemo Demo { get { return demo; } }
         MulliganPanel mull;
@@ -59,6 +61,7 @@ namespace Etherion.Client
         public MatchSession Session { get { return session; } }
         public PrepInput Prep { get { return input; } }
         public bool StartOpen { get { return start != null && start.Open; } }
+        public LoginScreen Login { get { return login; } }
         public bool MulliganOpen { get { return mull != null && mull.Open; } }
         public bool ResultOpen { get { return result != null && result.Open; } }
         public string ResultHead { get { return result != null ? result.Head : null; } }
@@ -95,9 +98,13 @@ namespace Etherion.Client
             result = new ResultPanel(canvasRoot);
             start = new StartScreen(canvasRoot, D);
             demo = new FxDemo(canvasRoot, D);
+            login = new LoginScreen(canvasRoot, D);
+            login.Entered = msg => { HookNet(); ShowStart(); homeToast.Show(msg, Size); };
+            login.Practice = () => { login.Hide(); ShowStart(); };
+            login.Reconnect = addr => { if (!string.IsNullOrEmpty(addr) && addr != Online.ServerAddress()) DeviceStore.Set(Online.KeyServer, addr); Connect(); };
             homeToast = new ToastView(canvasRoot);
             rotate = new RotateOverlay(canvas.transform);
-            ShowStart();
+            if (Online.ServerAddress() != null) Connect(); else ShowStart();
             start.RunSelfCheck(D);
             Bgm.Scene("title");
             board.gameObject.SetActive(false);
@@ -105,9 +112,66 @@ namespace Etherion.Client
 
         Vector2 Size { get { var s = canvasRoot.rect.size; return s.x < 10 ? new Vector2(RefW, RefH) : s; } }
 
+        // ── 6단계 Task 2: 서버 붙기 · 로그인 ──
+        //   서버 주소가 없으면(지금 시험판) 예전처럼 바로 시작 화면. 있으면 hello → 저장한 토큰으로 다시 붙기 → 안 되면 로그인 화면.
+        async void Connect()
+        {
+            login.ShowConnecting(Size);
+            bool reached = await Online.Boot();
+            if (this == null) return;
+            if (Online.LoggedIn) { HookNet(); needLogin = false; login.Hide(); ShowStart(); homeToast.Show("다시 왔습니다, " + (string)Online.Net.Me["id"] + ".", Size); }
+            else if (reached) { login.Show(Size, Online.Net); start.Hide(); }
+            else { login.ShowOffline(Size, Online.ServerAddress()); start.Hide(); }
+        }
+
+        Net hooked;
+        void HookNet()
+        {
+            needLogin = false;
+            if (hooked == Online.Net) return;
+            if (hooked != null) { hooked.Lost -= OnLost; hooked.Changed -= OnNetChanged; }
+            hooked = Online.Net;
+            if (hooked != null) { hooked.Lost += OnLost; hooked.Changed += OnNetChanged; }
+        }
+
+        // 서버 세션이 끝남: 판 중이면 판이 끝난 뒤(시작 화면으로 갈 때) 로그인 화면
+        void OnLost()
+        {
+            MainThread.Post(() =>
+            {
+                if (this == null) return;
+                DeviceStore.Set(Online.KeyToken, null);
+                needLogin = true;
+                if (start.Open) ShowStart();
+            });
+        }
+        void OnNetChanged() { MainThread.Post(() => { if (this != null && start.Open) ShowStart(); }); }
+
+        async void AccountPressed()
+        {
+            if (Online.LoggedIn)
+            {
+                await Online.Net.Logout();
+                DeviceStore.Set(Online.KeyToken, null);
+                if (this == null) return;
+                start.Hide(); login.Show(Size, Online.Net, "<color=#b9b2a0>로그아웃했습니다.</color>");
+            }
+            else if (Online.Ready) { start.Hide(); login.Show(Size, Online.Net); }
+            else { start.Hide(); Connect(); }
+        }
+
         // 시작 화면(이어할 판이 있으면 "이어하기" 단추)
         void ShowStart()
         {
+            if (needLogin && Online.Ready) { start.Hide(); login.Show(Size, Online.Net, "로그인이 끝났습니다. 다시 로그인해 주세요."); return; }
+            if (Online.LoggedIn)
+            {
+                var me = Online.Net.Me;
+                start.AccountLine = "<color=#f6e2a8>" + (string)me["id"] + "</color>  ·  금화 " + (me["gold"] != null ? (string)me["gold"] : "0");
+                start.AccountButton = "로그아웃";
+            }
+            else if (Online.ServerAddress() != null) { start.AccountLine = "연습 대전(로그인하지 않음 · 보상 없음)"; start.AccountButton = "로그인"; }
+            else { start.AccountLine = null; start.AccountButton = null; }
             var r = ResumeStore.Load();
             start.ResumeLabel = r == null ? null : "이어하기 — 라운드 " + BannerText.RoundOf(Mathf.Max(1, r.turn)) + " · " + GroupName(r.g0) + " 대 " + GroupName(r.g1);
             start.Show(Size);
@@ -142,7 +206,7 @@ namespace Etherion.Client
             if (input == null)
             {
                 input = PrepInput.Attach(board, session);
-                input.Blocked = () => start.Open || mull.Open || result.Open || banner.Active || quitting || coinPanel.Open || spellPanel.Open || Replaying || rotate.Visible;
+                input.Blocked = () => start.Open || login.Open || mull.Open || result.Open || banner.Active || quitting || coinPanel.Open || spellPanel.Open || Replaying || rotate.Visible;
                 input.OnBack = Back;
                 input.HandLocked = () => now < handHold;
                 input.Decorate = Decorate;
@@ -241,7 +305,7 @@ namespace Etherion.Client
         void SoundKeys()
         {
             var kb = Keyboard.current;
-            if (kb == null || (input != null && input.Ask.Open)) return;
+            if (kb == null || (input != null && input.Ask.Open) || login.Open) return;   // 로그인 화면: 글 칸에 치는 글자
             if (kb.mKey.wasPressedThisFrame) { bool on = Bgm.Toggle(); if (input != null && session != null) input.ShowToast(on ? "음악을 켰습니다." : "음악을 껐습니다."); }
             if (kb.nKey.wasPressedThisFrame) { bool on = Sfx.Toggle(); if (input != null && session != null) input.ShowToast(on ? "효과음을 켰습니다." : "효과음을 껐습니다."); }
             if (kb.fKey.wasPressedThisFrame && session != null && !demo.Open) CycleFx();
@@ -392,10 +456,12 @@ namespace Etherion.Client
             banner.Tick(dt);
             homeToast.Tick(dt);
             rotate.Tick();
+            login.Tick(dt);
             if (!rotate.Visible) Pointers();
             SoundKeys();
             var kbd = Keyboard.current;
             if (kbd != null && kbd.f11Key.wasPressedThisFrame) AppBoot.ToggleFullscreen();
+            if (login.Open) { if (!login.Keys(kbd) && kbd != null && kbd.escapeKey.wasPressedThisFrame) Back(); return; }
             if (demo.Open)
             {
                 demo.Tick(dt);
@@ -488,6 +554,7 @@ namespace Etherion.Client
                 return;
             }
             if (demo.Open) { var fd = PointerFrame.Read(canvasRoot); if (fd.any && fd.up && demo.Tap(fd.at)) ShowStart(); return; }
+            if (login.Open) { var fl = PointerFrame.Read(canvasRoot); if (fl.any && fl.up) login.Tap(fl.at); return; }
             if (!(start.Open || mull.Open || result.Open || coinPanel.Open)) return;
             var f = PointerFrame.Read(canvasRoot);
             if (coinPanel.Open) { if (f.any && f.up) coinPanel.Tap(f.at); return; }
@@ -499,6 +566,7 @@ namespace Etherion.Client
                     case StartScreen.Pick.Start: start.Hide(); NewGame(); break;
                     case StartScreen.Pick.Watch: SceneManager.LoadScene("Watch"); break;
                     case StartScreen.Pick.FxDemo: start.Hide(); demo.Show(Size); break;
+                    case StartScreen.Pick.Account: AccountPressed(); break;
                     case StartScreen.Pick.Resume:
                         {
                             var r = ResumeStore.Load();

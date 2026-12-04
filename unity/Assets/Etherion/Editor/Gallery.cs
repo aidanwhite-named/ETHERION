@@ -559,6 +559,35 @@ namespace Etherion.EditorTools
                 }
         }
 
+        // 6단계 Task 2: 로그인 화면 — 로그인 · 메일 코드 · 새 모험가(깃발 이야기 판) · 서버 닿지 않음
+        sealed class HelloOnly : ITransport
+        {
+            public System.Threading.Tasks.Task<(int, string)> Send(string method, string url, string body, string token)
+            {
+                return System.Threading.Tasks.Task.FromResult((200, "{\"ok\":true,\"etherion\":true,\"auth\":{\"code\":true,\"pwMin\":8,\"emailRequired\":false}}"));
+            }
+        }
+        public static void CaptureLogin()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var net = new Net(new HelloOnly(), "http://gallery");
+            System.Threading.Tasks.Task.Run(() => net.Hello()).GetAwaiter().GetResult();
+            var size = new Vector2(1600, 720);
+            Shot(Path.Combine(dir, "login_login.png"), 1600, 720, root => { var l = new LoginScreen(root, D); l.Show(size, net); l.Field("liId").Value = "가람"; });
+            Shot(Path.Combine(dir, "login_code.png"), 1600, 720, root => { var l = new LoginScreen(root, D); l.Show(size, net); l.Go(LoginScreen.Mode.Code); });
+            Shot(Path.Combine(dir, "login_new.png"), 1600, 720, root =>
+            {
+                var l = new LoginScreen(root, D); l.Show(size, net); l.Go(LoginScreen.Mode.New);
+                string a = null, b = null; int i = 0;
+                foreach (var kv in D.T.FACTIONS) { if (i == 0) a = kv.Value.groups[0]; if (i == 1) b = kv.Value.groups[2]; i++; }
+                l.Tap(l.TileRect(a).center); l.Picks.Toggle();
+                l.Tap(l.TileRect(b).center);
+                l.AgreeAll(); l.Field("nwId").Value = "새모험가"; l.Go(LoginScreen.Mode.New);
+                l.Tap(l.TileRect(b).center);
+            });
+            Shot(Path.Combine(dir, "login_offline.png"), 1600, 720, root => { var l = new LoginScreen(root, D); l.ShowOffline(size, "https://example.invalid"); });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

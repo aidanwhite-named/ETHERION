@@ -12,7 +12,7 @@ namespace Etherion.Client
     // 3단계 Task 8: 시작 화면 — 내 깃발(9) · 상대(무작위 또는 고르기) · 컴퓨터 보통/어려움 · 대전 시작 · 컴퓨터끼리 보기 · 자체 검사 줄.
     public sealed class StartScreen
     {
-        public enum Pick { None, Start, Watch, Resume, FxDemo }
+        public enum Pick { None, Start, Watch, Resume, FxDemo, Account }
 
         readonly RectTransform root;
         readonly Image bg;
@@ -21,6 +21,10 @@ namespace Etherion.Client
         readonly List<(string g, Image box, Image emb, TMP_Text name)> opp = new List<(string, Image, Image, TMP_Text)>();
         readonly FlatButton normal, hard, start, watch, resume, demo;
         public string ResumeLabel;   // 이어할 판이 있으면 단추 글(없으면 null — 단추를 숨김)
+        // 6단계 Task 2: 오른쪽 위 계정 줄(로그인한 이름 · 금화 / 오프라인) + 단추(로그아웃 · 로그인) — 둘 다 null이면 숨김
+        public string AccountLine, AccountButton;
+        readonly TMP_Text account;
+        readonly FlatButton accountBtn;
         Vector2 canvas;
 
         public string MyGroup { get; private set; }
@@ -43,6 +47,8 @@ namespace Etherion.Client
             start = new FlatButton(root, "Start", "대전 시작", 20); watch = new FlatButton(root, "Watch", "컴퓨터끼리 보기");
             resume = new FlatButton(root, "Resume", "이어하기", 17);
             demo = new FlatButton(root, "FxDemo", "연출 시연", 16);   // 4단계 Task 8
+            account = Gfx.Text(root, "Account", Theme.Body, 15, Theme.Ink2, TextAlignmentOptions.MidlineRight);
+            accountBtn = new FlatButton(root, "AccountBtn", "로그아웃", 14);
             check = Gfx.Text(root, "Check", Theme.Body, 14, Theme.Muted, TextAlignmentOptions.Center);
             MyGroup = D.Manifest.groups[0];
             OppGroup = null;
@@ -91,6 +97,11 @@ namespace Etherion.Client
             resume.bg.gameObject.SetActive(ResumeLabel != null);
             if (ResumeLabel != null) resume.label.text = ResumeLabel;
             Gfx.Place(check.rectTransform, new Rect(0, size.y - 40, W, 24));
+            account.gameObject.SetActive(AccountLine != null); account.text = AccountLine ?? "";
+            Gfx.Place(account.rectTransform, new Rect(W - 560, 20, 420, 36));
+            accountBtn.bg.gameObject.SetActive(AccountButton != null);
+            if (AccountButton != null) accountBtn.label.text = AccountButton;
+            accountBtn.Place(new Rect(W - 128, 20, 108, 36));
             Restyle();
         }
 
@@ -106,7 +117,7 @@ namespace Etherion.Client
             foreach (var t in mine) Mark(t.box, t.g == MyGroup, t.g);
             foreach (var t in opp) Mark(t.box, t.g == OppGroup, t.g);
             normal.Style(Level == "normal"); hard.Style(Level == "hard");
-            start.Style(true); watch.Style(false); demo.Style(false);
+            start.Style(true); watch.Style(false); demo.Style(false); accountBtn.Style(false);
         }
 
         static void Mark(Image box, bool on, string g)
@@ -134,6 +145,7 @@ namespace Etherion.Client
             if (watch.Hit(p, Vector2.zero)) return Pick.Watch;
             if (resume.Hit(p, Vector2.zero)) return Pick.Resume;
             if (demo.Hit(p, Vector2.zero)) return Pick.FxDemo;
+            if (accountBtn.Hit(p, Vector2.zero)) return Pick.Account;
             return Pick.None;
         }
 
