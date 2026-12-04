@@ -234,6 +234,51 @@ namespace Etherion.Client
             tw.Add(0, dur, k => Pose(uid, Vector2.zero, 1 + .5f * Tweens.Bump(k)), () => pose.Remove(uid));
         }
 
+        // 4단계 Task 5: 마법 — 공개(룬 고리 · 빨려 듦)에서 시전 자리 · 원소를 기억해, 이어지는 시전 걸음의 대상마다 원소 연출
+        Vector2? castFrom; string castEl; float castRank = 1;
+        readonly HashSet<string> spellSeen = new HashSet<string>();
+
+        public void Cast(int uid, string el, float rank, float dur)
+        {
+            Rect r; castEl = el; castRank = rank; castFrom = null; spellSeen.Clear();
+            if (board.HomeOf(uid, out r)) { castFrom = r.center; if (Rich) SpellFx.Reveal(Kit, r, el, rank, dur); }
+            Reveal(uid, dur);
+        }
+
+        public void EndCast() { castFrom = null; castEl = null; spellSeen.Clear(); }
+
+        Rect? RectOf(string key)
+        {
+            int uid; Rect r;
+            if (int.TryParse(key, out uid)) return board.HomeOf(uid, out r) ? r : (Rect?)null;
+            var c = Center(key); if (c == null) return null;
+            var L = board.Layout; var sz = L.lifeMe.size.x > 0 ? L.lifeMe.size : new Vector2(90, 90);
+            return new Rect(c.Value - sz / 2, sz);
+        }
+
+        // 시전 걸음의 글 하나(대상 · 종류 · 맞는 때). 대상 · 종류마다 한 번만(약화 단계 여럿이어도)
+        public void SpellOn(string target, SpellKind kind, float at, int amount)
+        {
+            if (!Rich || target == null || kind == SpellKind.Other) return;
+            if (!spellSeen.Add(target + "|" + kind)) return;
+            var rr = RectOf(target); if (rr == null) return;
+            var r = rr.Value; string el = castEl ?? "light";
+            switch (kind)
+            {
+                case SpellKind.Damage:
+                    {
+                        var from = castFrom ?? new Vector2(board.Layout.canvas.x / 2, r.center.y < board.Layout.canvas.y / 2 ? board.Layout.canvas.y : 0);
+                        SpellFx.Bolt(Kit, from, r.center, el, at, r.width * (.8f + castRank * .06f));
+                        SpellFx.Burst(Kit, r.center, el, r.width, amount, at);
+                        break;
+                    }
+                case SpellKind.Buff: SpellFx.Buff(Kit, r, el, at); break;
+                case SpellKind.Debuff: SpellFx.Debuff(Kit, r, at); break;
+                case SpellKind.Heal: SpellFx.Heal(Kit, r, at); break;
+                case SpellKind.Shield: SpellFx.Shield(Kit, r, at); break;
+            }
+        }
+
         // 소환: 위에서 내려앉음
         public void Conjure(int uid, float dur)
         {

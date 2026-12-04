@@ -165,5 +165,33 @@ namespace Etherion.Client.Tests
             GradeShine.Apply(c1.gameObject, "common", "B1", 0);
             Assert.IsFalse(c1.transform.Find("GradeShine").gameObject.activeSelf, "등급이 바뀌면 끈다");
         }
-    }
+    
+        // 4단계 Task 5: 마법 — 종류 가르기 · 원소마다 발사체가 입자를 내고 끝나면 비워짐 · 끔이면 없음
+        [Test]
+        public void Spell_KindsAndBolts()
+        {
+            Assert.AreEqual(SpellKind.Damage, SpellFx.KindOf("dmg", "−3"));
+            Assert.AreEqual(SpellKind.Buff, SpellFx.KindOf("buff", "⚔+2"));
+            Assert.AreEqual(SpellKind.Debuff, SpellFx.KindOf("debuff aura", "♥−1"));
+            Assert.AreEqual(SpellKind.Heal, SpellFx.KindOf("heal", "♥+2"));
+            Assert.AreEqual(SpellKind.Shield, SpellFx.KindOf("", "보호막"));
+            Assert.AreEqual(SpellKind.Other, SpellFx.KindOf("", "반격"));
+            host = new GameObject("Host", typeof(RectTransform), typeof(Canvas));
+            var k = new FxKit((RectTransform)host.transform) { Level = FxLevel.Rich };
+            foreach (var el in new[] { "fire", "metal", "lightning", "earth", "forest", "water", "dark", "light", "wind", "steel", null })
+            {
+                int before = k.Live;
+                SpellFx.Bolt(k, new Vector2(100, 600), new Vector2(500, 100), el, .3f, 90);
+                SpellFx.Burst(k, new Vector2(500, 100), el, 90, 3, .3f);
+                Assert.Greater(k.Live, before, "발사체 " + el);
+            }
+            var r = new Rect(300, 300, 100, 140);
+            SpellFx.Reveal(k, r, "fire", 5, .6f); SpellFx.Buff(k, r, "light", 0); SpellFx.Debuff(k, r, 0); SpellFx.Heal(k, r, 0); SpellFx.Shield(k, r, 0);
+            for (int i = 0; i < 300; i++) k.Tick(.02f);
+            Assert.AreEqual(0, k.Live, "다 사라짐");
+            k.Level = FxLevel.Off;
+            SpellFx.Bolt(k, Vector2.zero, Vector2.one * 300, "fire", .3f, 90); SpellFx.Buff(k, r, "fire", 0);
+            Assert.AreEqual(0, k.Live);
+        }
+}
 }

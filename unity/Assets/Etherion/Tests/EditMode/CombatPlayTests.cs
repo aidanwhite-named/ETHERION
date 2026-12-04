@@ -61,11 +61,12 @@ namespace Etherion.Client.Tests
             var ats = sc.floats.Select(f => f.at).ToList();
             var dbg = string.Join(", ", sc.floats.Select(f => f.f + "@" + f.at));
             Assert.AreEqual(3, ats.Count, dbg);
-            Assert.AreEqual(0, ats[0], 1e-9); Assert.AreEqual(.28, ats[1], 1e-9, dbg); Assert.AreEqual(.56, ats[2], 1e-9);
-            Assert.AreEqual(.56, sc.HitAt("7"), 1e-9, "stat changes show with the last stage");
-            Assert.AreEqual(.56 + StepSchedule.Tail, sc.wait, 1e-9, "step waits for the last stage");
+            double L = StepSchedule.SpellLead;   // 4단계 Task 5: 발사체가 닿는 때
+            Assert.AreEqual(L, ats[0], 1e-9); Assert.AreEqual(L + .28, ats[1], 1e-9, dbg); Assert.AreEqual(L + .56, ats[2], 1e-9);
+            Assert.AreEqual(L + .56, sc.HitAt("7"), 1e-9, "stat changes show with the last stage");
+            Assert.AreEqual(L + .56 + StepSchedule.Tail, sc.wait, 1e-9, "step waits for the last stage");
             var fast = StepSchedule.Of(s, 3, casting: true);
-            Assert.AreEqual(.56 / 3, fast.HitAt("7"), 1e-9);
+            Assert.AreEqual((L + .56) / 3, fast.HitAt("7"), 1e-9);
             var notCast = StepSchedule.Of(s, 1, casting: false);
             Assert.AreEqual(0, notCast.HitAt("7"), 1e-9, "outside a spell the rows are shown together");
         }

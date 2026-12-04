@@ -14,6 +14,8 @@ namespace Etherion.Client
         public const double Pace = 1.75, CounterAt = .45, ChainAt = .5, PierceAt = .4, RowGap = .12, Tail = .18;
         // 4단계 Task 4: 공격이 박히는 때(움츠림 → 돌진 뒤). 웹은 0(걸음 시작)이었다 — 수치 · 글은 박히는 순간에 바뀐다
         public const double StrikeAt = .16;
+        // 4단계 Task 5: 마법 시전 걸음은 발사체가 날아갈 틈(초, 속도로 나눔) 뒤에 맞는다. 웹은 0
+        public const double SpellLead = .22;
 
         public double dur;                                  // 걸음 길이(초)
         public double wait;                                 // 다음 걸음까지(길이 + 넘친 공개)
@@ -48,7 +50,7 @@ namespace Etherion.Client
             double maxAt = 0;
             foreach (var f in list)
             {
-                double at = hitAt(f.target) + (spell && f.row.HasValue ? f.row.Value * FloatText.HarmGap / 1000.0 * k : 0);
+                double at = hitAt(f.target) + (spell ? SpellLead * k : 0) + (spell && f.row.HasValue ? f.row.Value * FloatText.HarmGap / 1000.0 * k : 0);
                 double show = at + (!spell && f.row.HasValue ? f.row.Value * RowGap * k : 0);
                 r.floats.Add((f, show));
                 double h; if (!r.hit.TryGetValue(f.target, out h) || at > h) r.hit[f.target] = at;

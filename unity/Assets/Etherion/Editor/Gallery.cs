@@ -457,6 +457,59 @@ namespace Etherion.EditorTools
             }
         }
 
+        // 4단계 Task 5: 마법 — 원소 열 가지 발사체(날아가는 중 · 닿은 순간)와 공개 · 강화 · 약화 · 회복 · 보호막
+        public static void CaptureSpell()
+        {
+            string dir = OutDir();
+            string[] els = { "fire", "metal", "lightning", "earth", "forest", "water", "dark", "light", "wind", "steel" };
+            System.Func<RectTransform, Rect, Image> card = (root, r) =>
+            {
+                var im = Gfx.Image(root, "Card", Gfx.Rounded(), new Color(.16f, .18f, .26f, 1));
+                Gfx.Place(im.rectTransform, r); return im;
+            };
+            foreach (var (name, t) in new[] { ("fly", .2f), ("hit", .34f) })
+            {
+                Random.InitState(5);
+                Shot(Path.Combine(dir, "fx_spell_" + name + ".png"), 1600, 720, root =>
+                {
+                    var under = Gfx.Fill(Gfx.Node(root, "Under")); var cards = Gfx.Fill(Gfx.Node(root, "Cards")); var over = Gfx.Fill(Gfx.Node(root, "Over"));
+                    var k = new FxKit(under, over) { Level = FxLevel.Rich };
+                    for (int i = 0; i < els.Length; i++)
+                    {
+                        float cx = 160 + (i % 5) * 320, cy = i < 5 ? 0 : 360;
+                        var from = new Rect(cx - 130, cy + 230, 60, 84); var to = new Rect(cx + 40, cy + 60, 80, 112);
+                        card(cards, from); card(cards, to);
+                        var lab = Gfx.Text(root, "L", Theme.Body, 18, Theme.Element(els[i]), TMPro.TextAlignmentOptions.Center); lab.text = els[i]; Gfx.Place(lab.rectTransform, new Rect(cx - 140, cy + 320, 200, 28));
+                        SpellFx.Bolt(k, from.center, to.center, els[i], .3f, to.width);
+                        SpellFx.Burst(k, to.center, els[i], to.width, 3, .3f);
+                    }
+                    for (float tt = 0; tt < t; tt += .02f) k.Tick(.02f);
+                });
+            }
+            Random.InitState(6);
+            Shot(Path.Combine(dir, "fx_spell_kinds.png"), 1600, 720, root =>
+            {
+                var under = Gfx.Fill(Gfx.Node(root, "Under")); var cards = Gfx.Fill(Gfx.Node(root, "Cards")); var over = Gfx.Fill(Gfx.Node(root, "Over"));
+                var k = new FxKit(under, over) { Level = FxLevel.Rich };
+                string[] names = { "reveal", "buff", "debuff", "heal", "shield" };
+                for (int i = 0; i < 5; i++)
+                {
+                    var r = new Rect(160 + i * 300 - 60, 260, 120, 168);
+                    card(cards, r);
+                    var lab = Gfx.Text(root, "L", Theme.Body, 20, Theme.GoldHi, TMPro.TextAlignmentOptions.Center); lab.text = names[i]; Gfx.Place(lab.rectTransform, new Rect(r.x, 520, 200, 30));
+                    switch (i)
+                    {
+                        case 0: SpellFx.Reveal(k, r, "fire", 5, .7f); break;
+                        case 1: SpellFx.Buff(k, r, "light", 0); break;
+                        case 2: SpellFx.Debuff(k, r, 0); break;
+                        case 3: SpellFx.Heal(k, r, 0); break;
+                        case 4: SpellFx.Shield(k, r, 0); break;
+                    }
+                }
+                for (float tt = 0; tt < .28f; tt += .02f) k.Tick(.02f);
+            });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

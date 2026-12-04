@@ -229,7 +229,14 @@ namespace Etherion.Client
 
             // 연출
             float dur = (float)sch.dur;
-            if (fx.reveal != null) mo.Reveal(fx.reveal.Value, dur);
+            if (fx.reveal != null)
+            {
+                CardInst ci; Etherion.Core.Data.CardDef cd = null;
+                if (View.reg.TryGetValue(fx.reveal.Value, out ci) && ci != null) View.D.CARDS.TryGetValue(ci.id ?? "", out cd);
+                mo.Cast(fx.reveal.Value, cd != null ? cd.el : null, GradeFx.Rank(cd != null ? Etherion.Core.Ai.Grades.GradeOf(View.D, cd) : null), dur);
+            }
+            else if (!casting) mo.EndCast();
+            bool spellCast = StepSchedule.IsSpellCast(fx, casting);
             var struck = new HashSet<string>();
             if (!mo.Rich)
             {
@@ -273,6 +280,7 @@ namespace Etherion.Client
             foreach (var (f, at) in sch.floats)
             {
                 mo.Float(f, (float)at);
+                if (spellCast) mo.SpellOn(f.target, SpellFx.KindOf(f.cls, f.text), (float)sch.HitAt(f.target) > 0 && FloatText.KindOf(f) == FloatKind.Damage ? (float)sch.HitAt(f.target) : (float)at, FloatText.Amount(f.text));
                 if (FloatText.KindOf(f) == FloatKind.Damage && struck.Add(f.target)) mo.Hit(f.target, (float)sch.HitAt(f.target), FloatText.Amount(f.text));
             }
             Sounds(fx, sch, dur);
