@@ -4,6 +4,7 @@
      sellRate   SHOP_SELL_RATE (판매 = 상점 값 × 이 비율, 내림)
      grades     SHOP_GRADE_PRICE · SHOP_STOCK (등급별 값 · 처음 재고)
      cards      { id: [기본 값(shopPriceBase), 재고 최대(stockMax), 사고팔 수 있나(shopTradable) 1/0] } — 관리자가 정한 값 · 최대는 서버 스냅샷(shop.c)이 덮는다
+     fuse       합성소(js/fusion.js · economy.js): 재료 장수 · 인장 · 승화 등급 · 무게 · 운명의 구슬 · UPGRADE_OF(원래 → 강화)
      known      관리자 상점 설정이 처음 생길 때 있던 카드(Store.shopCfg().known — 서버 스냅샷에 known이 없을 때 쓰는 기본)
      odds       확률 정보 창(js/odds.js)의 섹션 — [{ key, title, open, blocks: [{h}|{p, muted}|{cols, rows}] }]. 글은 TMP 서식(<b> · <color>)으로
    숫자는 게임 상수에서 읽은 그대로다(odds.js의 html을 돌려 표 · 글을 옮김). 상수를 바꾸면 이걸 다시 돌린다.
@@ -47,7 +48,9 @@ function blocks(html) {
 const meta = run(`(() => {
   const cards = {};
   for (const c of CARD_LIST) cards[c.id] = [shopPriceBase(c), stockMax(c), shopTradable(c) ? 1 : 0];
-  return { sellRate: SHOP_SELL_RATE, grades: { price: SHOP_GRADE_PRICE, stock: SHOP_STOCK }, cards, known: CARD_LIST.filter(c => !c.base).map(c => c.id) };
+  const fuse = { cost: UPGRADE_COST, seals: UPGRADE_SEALS, from: RARE_FUSE.from, to: RARE_FUSE.to, base: RARE_FUSE.base, power: RARE_FUSE.power, adj: RARE_FUSE.adj,
+    orb: { name: ORB.name, unique: ORB.unique, daily: ORB.daily }, up: UPGRADE_OF };
+  return { fuse, sellRate: SHOP_SELL_RATE, grades: { price: SHOP_GRADE_PRICE, stock: SHOP_STOCK }, cards, known: CARD_LIST.filter(c => !c.base).map(c => c.id) };
 })()`);
 const pilOpen = run("typeof PILGRIM !== 'undefined' && !!PILGRIM.open");
 run("if (typeof PILGRIM !== 'undefined') PILGRIM.open = true");   // 섹션 글은 모두 뽑아 두고, 보일지는 open으로

@@ -18,6 +18,9 @@ namespace Etherion.Client
         public Dictionary<string, (int price, int max, bool tradable)> cards = new Dictionary<string, (int, int, bool)>();
         public HashSet<string> known = new HashSet<string>();
         public string lead;
+        // 합성소(js/fusion.js RARE_FUSE · ORB, economy.js UPGRADE_COST · UPGRADE_SEALS, upgrades.js UPGRADE_OF)
+        public sealed class Fuse { public int cost = 3, seals = 3; public string from = "uncommon", to = "rare"; public double @base = 14, power = 2, orbUnique = .08; public string orbName = "운명의 구슬"; public int orbDaily = 1; public Dictionary<string, double> adj = new Dictionary<string, double>(); public Dictionary<string, string> up = new Dictionary<string, string>(); }
+        public Fuse fuse = new Fuse();
         public sealed class Block { public string h, p; public bool muted; public List<string> cols; public List<List<string>> rows; }
         public sealed class Section { public string key, title; public bool open; public List<Block> blocks = new List<Block>(); }
         public List<Section> odds = new List<Section>();
@@ -34,6 +37,14 @@ namespace Etherion.Client
             foreach (var p in ((JObject)o["cards"]).Properties()) { var a = (JArray)p.Value; m.cards[p.Name] = ((int)a[0], (int)a[1], (int)a[2] == 1); }
             foreach (var x in (JArray)o["known"]) m.known.Add((string)x);
             m.lead = (string)o["lead"];
+            if (o["fuse"] is JObject fu)
+            {
+                var F = m.fuse;
+                F.cost = (int)fu["cost"]; F.seals = (int)fu["seals"]; F.from = (string)fu["from"]; F.to = (string)fu["to"]; F.@base = (double)fu["base"]; F.power = (double)fu["power"];
+                F.orbName = (string)fu["orb"]["name"]; F.orbUnique = (double)fu["orb"]["unique"]; F.orbDaily = (int)fu["orb"]["daily"];
+                foreach (var p in ((JObject)fu["adj"]).Properties()) F.adj[p.Name] = (double)p.Value;
+                foreach (var p in ((JObject)fu["up"]).Properties()) F.up[p.Name] = (string)p.Value;
+            }
             foreach (JObject s in (JArray)o["odds"])
             {
                 var sec = new Section { key = (string)s["key"], title = (string)s["title"], open = (bool)s["open"] };

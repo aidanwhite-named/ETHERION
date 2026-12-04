@@ -712,6 +712,46 @@ namespace Etherion.EditorTools
             Shot(Path.Combine(dir, "menu_shop_odds.png"), 1600, 720, root => { var s = Make(root, "root"); s.Odds.Show(size, null); });
         }
 
+        // 6단계 Task 6: 합성소(강화 · 승화 · 확률 · 연출)
+        public static void CaptureForge()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared; var M = ShopMeta.Shared;
+            var g = D.Manifest.groups; var f = g[1];
+            var size = new Vector2(1600, 720);
+            string upBase = null, unc = null;
+            foreach (var c in CardFns.CardsOfGroup(D, f))
+            {
+                if (c.retired || !string.IsNullOrEmpty(c.@base)) continue;
+                if (upBase == null && M.fuse.up.ContainsKey(c.id)) upBase = c.id;
+                if (unc == null && Grades.GradeOf(D, c) == M.fuse.from) unc = c.id;
+            }
+            Newtonsoft.Json.Linq.JObject Me()
+            {
+                var col = new Newtonsoft.Json.Linq.JObject(); int i = 0;
+                foreach (var c in CardFns.CardsOfGroup(D, f)) { if (c.retired || !string.IsNullOrEmpty(c.@base)) continue; if (i % 3 == 0) col[c.id] = 1 + i % 4; i++; }
+                col[upBase] = 4; col[unc] = 3;
+                var me = Newtonsoft.Json.Linq.JObject.FromObject(new { id = "가람", gold = 12840, group = f, seals = 3, orbs = 1 });
+                me["owned"] = new Newtonsoft.Json.Linq.JObject { [f] = true };
+                me["collection"] = col;
+                me["decks"] = new Newtonsoft.Json.Linq.JObject();
+                return me;
+            }
+            ForgeScreen Make(RectTransform root, string pick)
+            {
+                var me = Me();
+                var b = new TopBar(root); b.Show(size, me, "린데어 상점", true);
+                var s = new ForgeScreen(root, D); s.Show(size, me, null, pick);
+                return s;
+            }
+            Shot(Path.Combine(dir, "menu_forge.png"), 1600, 720, root => Make(root, upBase));
+            Shot(Path.Combine(dir, "menu_forge_rare.png"), 1600, 720, root => { var s = Make(root, unc); s.Orb = true; s.Draw(); });
+            Shot(Path.Combine(dir, "menu_forge_odds.png"), 1600, 720, root => { var s = Make(root, unc); s.ShowOdds(); });
+            var outRare = new ForgeData(D, M, Me()).Odds(unc, false)[0].id;
+            Shot(Path.Combine(dir, "menu_forge_fx.png"), 1600, 720, root => { var s = Make(root, upBase); s.Fx.Play(size, upBase, M.fuse.up[upBase], "up", 0, 3, null); s.Fx.Seek(1.3f); });
+            Shot(Path.Combine(dir, "menu_forge_fx_burst.png"), 1600, 720, root => { var s = Make(root, upBase); s.Fx.Play(size, upBase, M.fuse.up[upBase], "up", 0, 3, null); s.Fx.Seek(1.8f); });
+            Shot(Path.Combine(dir, "menu_forge_fx_done.png"), 1600, 720, root => { var s = Make(root, unc); s.Fx.Play(size, unc, outRare, "rare", .21, 3, null); s.Fx.Seek(4f); });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

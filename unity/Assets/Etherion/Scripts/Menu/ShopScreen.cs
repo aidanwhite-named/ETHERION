@@ -41,6 +41,8 @@ namespace Etherion.Client
         bool busy;
 
         public ShopData S { get; private set; }
+        ForgeData forge;
+        public ForgeData Forge { get { if (forge == null || forge.Me != S.Me) forge = new ForgeData(D, ShopMeta.Shared, S.Me); return forge; } }
         public string NodeId = "root", Type = "all", Grade = "";
         public int Lv;
         public readonly HashSet<string> OpenFac = new HashSet<string>();
@@ -57,7 +59,7 @@ namespace Etherion.Client
         sealed class Tile
         {
             public RectTransform node; public CardView card; public string id;
-            public Image newTag, sold, state, stockBar, stockFill, buy, sell, gradeDot; public TMP_Text newT, soldT, stateT, price, own, stockT, buyT, sellT, gradeT, onlyUp;
+            public Image badge, newTag, sold, state, stockBar, stockFill, buy, sell, gradeDot; public TMP_Text badgeT, newT, soldT, stateT, price, own, stockT, buyT, sellT, gradeT, onlyUp;
             public Rect content;
         }
 
@@ -93,7 +95,7 @@ namespace Etherion.Client
             var zdim = Gfx.Image(zoomRoot, "Dim", null, new Color(0, 0, 0, .72f)); Gfx.Fill(zdim.rectTransform);
             zoomCard = CardView.Create(zoomRoot, CardSize.Zoom);
             zoomInfo = Gfx.Text(zoomRoot, "Info", Theme.Body, 15, Theme.Ink, TextAlignmentOptions.TopLeft); zoomInfo.textWrappingMode = TextWrappingModes.Normal;
-            for (int i = 0; i < 7; i++) zBtns.Add(new FlatButton(zoomRoot, "ZB" + i, "", 15));
+            for (int i = 0; i < 8; i++) zBtns.Add(new FlatButton(zoomRoot, "ZB" + i, "", 15));
             zoomRoot.gameObject.SetActive(false);
             Odds = new OddsPanel(root);
             root.gameObject.SetActive(false);
@@ -267,6 +269,8 @@ namespace Etherion.Client
             Gfx.Place((RectTransform)t.card.transform, new Rect((TileW - CardW) / 2, 0, CardW, CardH));
             t.newTag = Gfx.Image(t.node, "New", Gfx.Rounded(), new Color(.9f, .35f, .2f, .95f)); Gfx.Place(t.newTag.rectTransform, new Rect(2, -4, 40, 18));
             t.newT = Gfx.Text(t.newTag.rectTransform, "T", Theme.Number, 11, Color.white, TextAlignmentOptions.Center); Gfx.Fill(t.newT.rectTransform); t.newT.text = "NEW";
+            t.badge = Gfx.Image(t.node, "Badge", Gfx.Rounded(), Color.black); Gfx.Place(t.badge.rectTransform, new Rect(TileW - 46, -4, 46, 20));
+            t.badgeT = Gfx.Text(t.badge.rectTransform, "T", Theme.Number, 11, Color.white, TextAlignmentOptions.Center); Gfx.Fill(t.badgeT.rectTransform);
             t.sold = Gfx.Image(t.node, "Sold", Gfx.Rounded(), new Color(.25f, .05f, .05f, .9f)); Gfx.Place(t.sold.rectTransform, new Rect(16, CardH / 2 - 14, TileW - 32, 28));
             t.soldT = Gfx.Text(t.sold.rectTransform, "T", Theme.Body, 15, Theme.Bad, TextAlignmentOptions.Center); Gfx.Fill(t.soldT.rectTransform); t.soldT.text = "<b>품절</b>";
             t.state = Gfx.Image(t.node, "State", Gfx.Rounded(), new Color(.2f, .14f, .04f, .92f)); Gfx.Place(t.state.rectTransform, new Rect(4, CardH - 22, TileW - 8, 18));
@@ -296,6 +300,15 @@ namespace Etherion.Client
             Color gc; if (GD == null || !ColorUtility.TryParseHtmlString(GD.color ?? "#ece6d6", out gc)) gc = Theme.Ink;
             t.gradeDot.color = gc; t.gradeT.text = GD != null ? GD.name : g;
             t.newTag.gameObject.SetActive(S.Fresh(c.id));
+            var fb = Forge.Badge(c.id);
+            t.badge.gameObject.SetActive(fb.HasValue);
+            if (fb.HasValue)
+            {
+                var kc = ForgeScreen.KindColor(fb.Value.kind);
+                t.badge.color = fb.Value.ready ? kc : new Color(0, 0, 0, .82f);
+                t.badgeT.color = fb.Value.ready ? new Color(.04f, .06f, .1f) : kc;
+                t.badgeT.text = "◆ " + fb.Value.n + "<size=80%>/" + Forge.Cost + "</size>";
+            }
             foreach (var x in new Component[] { t.price, t.stockBar, t.stockT, t.buy, t.sell }) x.gameObject.SetActive(!up);
             t.onlyUp.gameObject.SetActive(up);
             if (up)
@@ -374,7 +387,7 @@ namespace Etherion.Client
             string gname = "<color=" + (GD != null ? GD.color : "#ece6d6") + "><b>" + (GD != null ? GD.name : g) + "</b></color>";
             if (!string.IsNullOrEmpty(c.@base))
             {
-                zoomInfo.text = "<size=130%><color=#f6e2a8>" + c.name + "</color></size>\n등급 " + gname + " · 상점에서 사고팔 수 없습니다\n“" + D.CARDS[c.@base].name + "” 같은 카드를 합쳐 만드는 강화 카드입니다(합성소 — 6단계 Task 6).";
+                zoomInfo.text = "<size=130%><color=#f6e2a8>" + c.name + "</color></size>\n등급 " + gname + " · 상점에서 사고팔 수 없습니다\n“" + D.CARDS[c.@base].name + "” 같은 카드를 합쳐 만드는 강화 카드입니다.";
             }
             else
             {
@@ -387,10 +400,12 @@ namespace Etherion.Client
                 if (S.Sellable(id) > 0) { zActs.Add("sell"); labels.Add((S.Admin ? "1장 판매 (재고로)" : "1장 판매 (+" + ShopData.Fmt(S.SellPrice(id)) + ")", false)); }
                 if (q.Count == 0 && S.Sellable(id) == 0) zoomInfo.text += "\n<color=#ef6a5c>" + S.BuyState(id, toDeck.On).why + "</color>";
             }
+            var fl = Forge.ButtonLabel(id);
+            if (fl != null) { zActs.Add("forge"); labels.Add((fl, Forge.CheckOf(Forge.BaseOf(id)).ok)); var fn = Forge.Note(id); if (fn != "") zoomInfo.text += "\n<size=90%>" + fn + "</size>"; }
             if (D.T.GROUPS.ContainsKey(c.group) && LobbyData.Owns(S.Me, c.group)) { zActs.Add("editor"); labels.Add(("덱 조정실에서 보기", false)); }
             zActs.Add("close"); labels.Add(("닫기", false));
-            Gfx.Place(zoomInfo.rectTransform, new Rect(bx, y0, 330, 150));
-            float by = y0 + 160;
+            Gfx.Place(zoomInfo.rectTransform, new Rect(bx, y0, 360, 190));
+            float by = y0 + 196;
             for (int i = 0; i < zBtns.Count; i++)
             {
                 var b = zBtns[i];
@@ -406,6 +421,7 @@ namespace Etherion.Client
             var id = zoomId;
             if (a == "close") { CloseZoom(); return; }
             if (a == "sell") { SellCard(id); return; }
+            if (a == "forge") { CloseZoom(); Act?.Invoke("forge:" + id); return; }
             if (a == "editor") { CloseZoom(); Act?.Invoke("editor:" + D.CARDS[id].group + ":" + id); return; }
             if (a.StartsWith("buy", StringComparison.Ordinal)) { BuyCard(id, int.Parse(a.Substring(3))); return; }
         }
@@ -468,6 +484,7 @@ namespace Etherion.Client
                     if (l.x >= BuyX && l.x < BuyX + BtnW) { BuyCard(t.id, 1); return; }
                     if (l.x >= SellX && l.x < SellX + BtnW) { SellCard(t.id); return; }
                 }
+                if (t.badge.gameObject.activeSelf && l.x >= TileW - 46 && l.y < 18) { Act?.Invoke("forge:" + t.id); return; }
                 if (l.y <= CardH) ShowZoom(t.id);
                 return;
             }

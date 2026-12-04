@@ -44,7 +44,7 @@ namespace Etherion.Client
         readonly List<TMP_Text> secHeads = new List<TMP_Text>();
         readonly TMP_Text poolEmpty, help;
         // 크게 보기 · 덱 코드 창
-        readonly RectTransform zoomRoot; readonly CardView zoomCard; readonly TMP_Text zoomInfo; readonly FlatButton zRm, zAdd, zFill, zClose; string zoomId;
+        readonly RectTransform zoomRoot; readonly CardView zoomCard; readonly TMP_Text zoomInfo; readonly FlatButton zRm, zAdd, zFill, zForge, zClose; string zoomId;
         readonly RectTransform codeRoot; readonly Image codePanel; readonly TMP_Text codeTitle, codeNote; readonly TextBox codeOut, codeIn; readonly FlatButton cClose, cCopy, cLoad;
         readonly CardView ghost;
 
@@ -61,7 +61,7 @@ namespace Etherion.Client
 
         public DeckEdit E { get; private set; }
         public Net Net;                      // 없으면(시험) 기기 사본만 고친다
-        public Action<string> Act;           // "back" · "play" · "shop"
+        public Action<string> Act;           // "back" · "play" · "shop" · "forge:<카드>"
         public Action<string> Toast;
         public Action<string, string, Action> Confirm;   // (제목, 글, 예) — 비우기
         public bool Open { get { return root.gameObject.activeSelf; } }
@@ -159,7 +159,7 @@ namespace Etherion.Client
             zoomCard = CardView.Create(zoomRoot, CardSize.Zoom);
             zoomInfo = Gfx.Text(zoomRoot, "Info", Theme.Body, 16, Theme.Ink, TextAlignmentOptions.TopLeft); zoomInfo.textWrappingMode = TextWrappingModes.Normal;
             zRm = new FlatButton(zoomRoot, "ZRm", "− 1장 빼기", 16); zAdd = new FlatButton(zoomRoot, "ZAdd", "+ 1장 넣기", 16);
-            zFill = new FlatButton(zoomRoot, "ZFill", "가득 넣기", 16); zClose = new FlatButton(zoomRoot, "ZClose", "닫기", 16);
+            zFill = new FlatButton(zoomRoot, "ZFill", "가득 넣기", 16); zForge = new FlatButton(zoomRoot, "ZForge", "합성소에서 보기", 15); zClose = new FlatButton(zoomRoot, "ZClose", "닫기", 16);
             zoomRoot.gameObject.SetActive(false);
 
             codeRoot = Gfx.Fill(Gfx.Node(root, "CodeWin"));
@@ -675,6 +675,13 @@ namespace Etherion.Client
             zAdd.bg.gameObject.SetActive(left > 0); if (left > 0) { zAdd.Place(new Rect(bx, by, 220, 46)); zAdd.Style(true); by += 54; }
             bool fill = left > 1 && inDeck < E.Max(id);
             zFill.bg.gameObject.SetActive(fill); if (fill) { zFill.Place(new Rect(bx, by, 220, 46)); zFill.Style(false); by += 54; }
+            var fg = new ForgeData(D, ShopMeta.Shared, E.Me); var fl = fg.ButtonLabel(id);
+            zForge.bg.gameObject.SetActive(fl != null);
+            if (fl != null)
+            {
+                zForge.label.text = fl; zForge.Place(new Rect(bx, by, 300, 46)); zForge.Style(fg.CheckOf(fg.BaseOf(id)).ok); by += 54;
+                zoomInfo.text += "\n<size=88%>" + fg.Note(id) + "</size>"; Gfx.Place(zoomInfo.rectTransform, new Rect(bx, y0 - 20, 340, 140));
+            }
             zClose.Place(new Rect(bx, by, 220, 46)); zClose.Style(false);
         }
         public void CloseZoom() { zoomRoot.gameObject.SetActive(false); zoomId = null; }
@@ -873,6 +880,7 @@ namespace Etherion.Client
             if (zAdd.Hit(p, Vector2.zero)) { AddCard(id); return; }
             if (zFill.Hit(p, Vector2.zero)) { FillCard(id); return; }
             if (zClose.Hit(p, Vector2.zero)) { CloseZoom(); return; }
+            if (zForge.Hit(p, Vector2.zero)) { CloseZoom(); Act?.Invoke("forge:" + id); return; }
             var cr = (RectTransform)zoomCard.transform;
             var r = new Rect(cr.anchoredPosition.x, -cr.anchoredPosition.y, cr.sizeDelta.x, cr.sizeDelta.y);
             if (!r.Contains(p) && !(p.x > r.xMax && p.x < r.xMax + 340 && p.y > r.y && p.y < r.yMax)) CloseZoom();

@@ -52,7 +52,7 @@ namespace Etherion.Client
 
     public sealed class CheckBox
     {
-        readonly Image box, fill; readonly TMP_Text label; Rect at;
+        readonly Image box, fill; public readonly TMP_Text label; Rect at;
         public bool On;
         public CheckBox(Transform parent, string name, string text)
         {
