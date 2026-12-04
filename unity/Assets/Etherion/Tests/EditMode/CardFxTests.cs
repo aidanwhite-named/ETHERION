@@ -216,5 +216,25 @@ namespace Etherion.Client.Tests
             for (int i = 0; i < 200; i++) k.Tick(.02f);
             Assert.AreEqual(0, k.Live);
         }
+
+        // 4단계 Task 7: 에테르 구슬 — 액체 높이 = 남은 / 전체(미끄러짐) · 값이 바뀌면 출렁임 · 숫자 최소 크기 · 두 자리도 구슬 안
+        [Test]
+        public void EtherOrb_LevelSloshAndNumber()
+        {
+            host = new GameObject("Host", typeof(RectTransform), typeof(Canvas));
+            var alt = new EtherAltar(host.transform, "Alt");
+            alt.Set(new Rect(0, 0, 91, 91), 3, 6);
+            Assert.AreEqual(.5f, alt.Orb.Level, 1e-4); Assert.AreEqual(0, alt.Orb.Slosh);
+            alt.Set(new Rect(0, 0, 91, 91), 6, 6);
+            Assert.Greater(alt.Orb.Slosh, .5f, "바뀌면 출렁");
+            for (int i = 0; i < 100; i++) alt.Orb.Step(.02f);
+            Assert.AreEqual(1f, alt.Orb.Level, 1e-4); Assert.AreEqual(0, alt.Orb.Slosh, 1e-4);
+            Assert.AreEqual("6/6", alt.Text);
+            alt.Set(new Rect(0, 0, 91, 91), 12, 15);
+            var num = host.transform.Find("Alt/Num").GetComponent<TMPro.TMP_Text>();
+            Assert.GreaterOrEqual(num.fontSizeMin, 16, "너무 작지 않게");
+            num.ForceMeshUpdate();
+            Assert.LessOrEqual(num.textBounds.size.x, num.rectTransform.rect.width + .5f, "두 자리도 잘리지 않음");
+        }
 }
 }

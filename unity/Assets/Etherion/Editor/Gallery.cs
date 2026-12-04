@@ -524,6 +524,23 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 4단계 Task 7: 에테르 유리구슬 — 상대(91) · 나(123) 크기, 0 · 반 · 가득 · 두 자리, 출렁이는 순간
+        public static void CaptureOrb()
+        {
+            string dir = OutDir();
+            Shot(Path.Combine(dir, "fx_orb.png"), 1600, 720, root =>
+            {
+                var cases = new[] { (0, 6), (3, 6), (6, 6), (12, 15), (2, 9) };
+                for (int i = 0; i < cases.Length; i++)
+                {
+                    var top = new EtherAltar(root, "A" + i); top.Set(new Rect(90 + i * 300, 60, 91, 91), cases[i].Item1, cases[i].Item2); top.Orb.Step(.4f);
+                    var bot = new EtherAltar(root, "B" + i);
+                    if (i == 4) { bot.Set(new Rect(80 + i * 300, 330, 123, 159), 7, 9); bot.Orb.Step(.2f); bot.Set(new Rect(80 + i * 300, 330, 123, 159), 2, 9); bot.Orb.Step(.18f); }
+                    else { bot.Set(new Rect(80 + i * 300, 330, 123, 159), cases[i].Item1, cases[i].Item2); bot.Orb.Step(.4f); }
+                }
+            });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

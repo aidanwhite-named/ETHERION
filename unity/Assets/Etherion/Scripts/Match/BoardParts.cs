@@ -150,32 +150,52 @@ namespace Etherion.Client
         }
     }
 
-    // 에테르 제단(etherHTML GJ:2490): 뒤판 · 구슬 숫자(쓸 수 있는 에테르) · /전체 · 앞판
+    // 에테르 제단(etherHTML GJ:2490): 뒤판 · 구슬(4단계 Task 7: 유리구슬 EtherOrb) · 숫자(쓸 수 있는 에테르) · /전체 · 앞판
+    //   숫자는 구슬 지름에 맞춰 자동 크기(최소 크기 보장 · 두 자리도 잘리지 않음) + 짙은 테두리로 액체 위에서도 읽힌다.
     public sealed class EtherAltar
     {
-        readonly RectTransform root; readonly Image back, orb, front; readonly TMP_Text num, tot;
+        readonly RectTransform root; readonly Image back, front, shade; readonly TMP_Text num, tot;
+        public readonly EtherOrb Orb;
         public EtherAltar(Transform parent, string id)
         {
             root = Gfx.Node(parent, id);
             back = Gfx.Image(root, "Back", ArtLib.Ui("ether/ether_back"), Color.white, true);
-            orb = Gfx.Image(root, "Orb", Gfx.Circle(), new Color(.25f, .55f, .85f, 1));
+            Orb = new EtherOrb(root);
+            if (Application.isPlaying) root.gameObject.AddComponent<OrbDriver>().Orb = Orb;
             front = Gfx.Image(root, "Front", ArtLib.Ui("ether/ether_front"), Color.white, true);
+            shade = Gfx.Image(root, "NumShade", Sprite.Create(FxTex.Get(FxShape.Glow), new Rect(0, 0, 128, 128), new Vector2(.5f, .5f)), new Color(0, .02f, .1f, .55f)); shade.raycastTarget = false;
             num = Gfx.Text(root, "Num", Theme.Number, 30, Color.white, TextAlignmentOptions.Center); num.fontStyle = FontStyles.Bold;
-            tot = Gfx.Text(root, "Tot", Theme.Number, 10, Theme.Ink2, TextAlignmentOptions.Center);
+            num.enableAutoSizing = true; num.textWrappingMode = TextWrappingModes.NoWrap; num.overflowMode = TextOverflowModes.Overflow;
+            Underlay(num);
+            tot = Gfx.Text(root, "Tot", Theme.Number, 12, new Color(.85f, .93f, 1f, .95f), TextAlignmentOptions.Center); tot.fontStyle = FontStyles.Bold;
+            tot.enableAutoSizing = true; tot.textWrappingMode = TextWrappingModes.NoWrap;
+            Underlay(tot);
+        }
+        // 짙은 그림자 테(밝은 액체 위에서도 읽히게)
+        static void Underlay(TMP_Text t)
+        {
+            var m = t.fontMaterial;
+            m.EnableKeyword("UNDERLAY_ON");
+            m.SetColor("_UnderlayColor", new Color(0, .03f, .12f, .95f));
+            m.SetFloat("_UnderlaySoftness", .35f); m.SetFloat("_UnderlayDilate", .6f);
+            m.SetFloat("_UnderlayOffsetX", 0); m.SetFloat("_UnderlayOffsetY", -.15f);
         }
         public string Text { get { return num.text + tot.text; } }
+        public float NumSize { get { return num.fontSize; } }
         public void Set(Rect a, int ether, int total)
         {
             Gfx.Place(root, new Rect(a.x, a.y, a.width, a.height));
-            float s = a.width * 1.55f, cx = a.width / 2, cy = a.width * .44f;
+            float s = a.width * 1.55f, cx = a.width / 2, cy = a.width * .44f, d = a.width * .62f;
             Gfx.Center(back.rectTransform, cx, cy, s, s);
             Gfx.Center(front.rectTransform, cx, cy, s, s);
-            Gfx.Center(orb.rectTransform, cx, cy, a.width * .62f, a.width * .62f);
-            num.fontSize = a.width * .36f;
-            Gfx.Center(num.rectTransform, cx, cy - a.width * .04f, a.width, a.width * .4f);
-            Gfx.Center(tot.rectTransform, cx, cy + a.width * .19f, a.width, 14);
+            Orb.Set(cx, cy, d, ether, total);
+            num.fontSizeMax = Mathf.Max(22, d * .62f); num.fontSizeMin = Mathf.Max(16, d * .34f);
+            Gfx.Center(num.rectTransform, cx, cy - d * .07f, d * .92f, d * .58f);
+            Gfx.Center(shade.rectTransform, cx, cy - d * .02f, d * .95f, d * .9f);
+            tot.fontSizeMax = Mathf.Max(14, d * .24f); tot.fontSizeMin = 12;
+            Gfx.Center(tot.rectTransform, cx, cy + d * .3f, d * .8f, Mathf.Max(15, d * .24f));
             num.text = Gfx.N(ether); tot.text = "/" + Gfx.N(total);
-            num.color = ether > 0 ? Color.white : Theme.Ink2;
+            num.color = ether > 0 ? Color.white : new Color(.8f, .85f, .95f, 1);
         }
     }
 
