@@ -416,6 +416,47 @@ namespace Etherion.EditorTools
             }
         }
 
+        // 4단계 Task 4: 공격 걸음 하나를 때마다 — 움츠림 · 박힘 직후 · 박힘 0.15초 뒤(쓰러뜨림 걸음이 있으면 그것)
+        public static void CaptureAttack()
+        {
+            string dir = OutDir();
+            var D = DataBundle.Shared;
+            var q = new System.Collections.Concurrent.BlockingCollection<System.Action>();
+            var s = new MatchSession(D, Cfg(D, 4), -1, w => new AiNormal(), q.Add, aiReflips: false);
+            s.Start();
+            bool done = false;
+            while (s.Need.kind != NeedKind.Over && !done)
+            {
+                if (s.Combat != null)
+                {
+                    var run = s.Combat;
+                    var all = run.Steps.ToList();
+                    int pick = all.FindIndex(st => { int tu; return st.fx != null && st.fx.act != null && st.fx.tgt != null && st.fx.thr == null && st.fx.shatter != null && int.TryParse(st.fx.tgt.Value.ToString(), out tu) && st.fx.shatter.Contains(tu); });
+                    if (pick < 0 && s.M.turn >= 8) pick = all.FindIndex(st => st.fx != null && st.fx.act != null && st.fx.tgt != null);
+                    if (s.M.turn < 3 || pick < 0) { s.CombatDone(); continue; }
+                    foreach (var off in new[] { .05f, .2f, .32f })
+                    {
+                        Random.InitState(3);
+                        Shot(Path.Combine(dir, "fx_attack_" + (int)(off * 100) + ".png"), 1600, 720, root =>
+                        {
+                            var b = BoardView.Create(root);
+                            CombatPlayer pl = null;
+                            pl = new CombatPlayer(s, b, () => b.Render(pl.View ?? s.M, 0));
+                            pl.Play(run);
+                            int guard = 0;
+                            while (pl.Playing && pl.StepsPlayed <= pick && guard++ < 20000) { pl.Tick(.01f); b.TickFx(.01f); }
+                            for (float t = 0; t < off; t += .01f) { pl.Tick(.01f); b.TickFx(.01f); }
+                        });
+                    }
+                    done = true;
+                    continue;
+                }
+                if (s.PendingAiActs != null) { while (s.ApplyNextAiAct()) { } continue; }
+                if (s.AiThinking) { System.Action a; if (q.TryTake(out a, 30000)) a(); continue; }
+                break;
+            }
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

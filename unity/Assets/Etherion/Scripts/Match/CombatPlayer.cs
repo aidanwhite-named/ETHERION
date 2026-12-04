@@ -75,6 +75,8 @@ namespace Etherion.Client
 
         public void Tick(float dt)
         {
+            // 4단계: 히트 스톱 동안은 재생 시계(트윈 · 걸음)가 멈춘다 — 입자는 판(TickFx)이 계속 흘린다
+            if (board.Fx != null && board.Fx.Frozen(ref dt)) { mo.Apply(); return; }
             tw.Tick(dt);
             mo.Apply();
             if (!Playing || WaitingCoin) return;
@@ -128,7 +130,7 @@ namespace Etherion.Client
             }
             else if (fx.act != null && fx.tgt != null && fx.hit != null)
             {
-                float at = dur * .11f;
+                float at = dur * (float)StepSchedule.StrikeAt;
                 var key = fx.tgt.Value.ToString();
                 bool life = key.StartsWith("life", StringComparison.Ordinal);
                 Sfx.Card(Id(fx.act.Value), "atk", life ? 1.1f : 1, "hit", 1, at);
@@ -142,6 +144,27 @@ namespace Etherion.Client
                 if (k != null) Sfx.At((float)at, k, .8f);
             }
             if (fx.shatter != null && fx.shatter.Count > 0) Sfx.At(dur * .3f, "shatter");
+        }
+
+        // 4단계 Task 4: 친 카드의 세기 · 색
+        Motions.Blow BlowOf(int act, string target, Dictionary<string, int> dmg, Func<string, bool> killed)
+        {
+            CardInst it; Etherion.Core.Data.CardDef c = null;
+            if (View.reg.TryGetValue(act, out it) && it != null) View.D.CARDS.TryGetValue(it.id ?? "", out c);
+            string grade = c != null ? Etherion.Core.Ai.Grades.GradeOf(View.D, c) : null;
+            int amt; dmg.TryGetValue(target, out amt);
+            return new Motions.Blow
+            {
+                rank = GradeFx.Rank(grade), tint = GradeFx.Tint(grade, c != null ? c.group : null), ec = Theme.Element(c != null ? c.el : null),
+                amount = amt, big = killed(target) || amt >= 5,
+            };
+        }
+
+        Sprite ItemArt(int unit)
+        {
+            CardInst it;
+            if (View.reg.TryGetValue(unit, out it) && it != null && it.item.HasValue && it.item.Value != null) return ArtLib.CardArt(it.item.Value.id);
+            return null;
         }
 
         // 4단계 Task 3: 부서짐 — 카드 그림 조각 · 등급 세기
@@ -207,8 +230,38 @@ namespace Etherion.Client
             // 연출
             float dur = (float)sch.dur;
             if (fx.reveal != null) mo.Reveal(fx.reveal.Value, dur);
-            if (fx.counter != null && fx.act != null) mo.Lunge(fx.counter.Value, fx.act.Value.ToString(), dur, (float)StepSchedule.CounterAt);
-            else if (fx.act != null && fx.tgt != null) mo.Lunge(fx.act.Value, fx.tgt.Value.ToString(), dur, .12f);
+            var struck = new HashSet<string>();
+            if (!mo.Rich)
+            {
+                if (fx.counter != null && fx.act != null) mo.Lunge(fx.counter.Value, fx.act.Value.ToString(), dur, (float)StepSchedule.CounterAt);
+                else if (fx.act != null && fx.tgt != null) mo.Lunge(fx.act.Value, fx.tgt.Value.ToString(), dur, (float)StepSchedule.StrikeAt);
+            }
+            else
+            {
+                // 4단계 Task 4: 공격 · 반격 · 투척 · 사격 · 연쇄 · 꿰뚫기
+                var dmg = new Dictionary<string, int>();
+                foreach (var (f, at) in sch.floats) if (FloatText.KindOf(f) == FloatKind.Damage) { int v; dmg.TryGetValue(f.target, out v); dmg[f.target] = v + FloatText.Amount(f.text); }
+                Func<string, bool> killed = key => { int u; return fx.shatter != null && int.TryParse(key, out u) && fx.shatter.Contains(u); };
+                if (fx.counter != null && fx.act != null)
+                {
+                    string key = fx.act.Value.ToString();
+                    var b = BlowOf(fx.counter.Value, key, dmg, killed); b.counter = true;
+                    mo.Attack(fx.counter.Value, key, dur, (float)StepSchedule.CounterAt, Motions.BlowKind.Melee, b);
+                    struck.Add(key);
+                }
+                if (fx.act != null && fx.tgt != null)
+                {
+                    string key = fx.tgt.Value.ToString();
+                    var kind = fx.thr != null ? Motions.BlowKind.Throw : fx.sn != null ? Motions.BlowKind.Shoot : Motions.BlowKind.Melee;
+                    var b = BlowOf(fx.act.Value, key, dmg, killed); b.guard = fx.dg != null;
+                    if (kind == Motions.BlowKind.Throw) b.item = ItemArt(fx.thr.Value);
+                    mo.Attack(fx.act.Value, key, dur, (float)StepSchedule.StrikeAt, kind, b);
+                    struck.Add(key);
+                    var ec = b.ec;
+                    if (fx.chain != null) { string ck = fx.chain.Value.ToString(); mo.Chain(key, ck, ec, dur * (float)StepSchedule.ChainAt); int v; dmg.TryGetValue(ck, out v); mo.Hit(ck, dur * (float)StepSchedule.ChainAt, v); struck.Add(ck); }
+                    if (fx.pierce != null) { string pk = fx.pierce.Value.ToString(); mo.Pierce(key, pk, ec, dur * (float)StepSchedule.PierceAt); int v; dmg.TryGetValue(pk, out v); mo.Hit(pk, dur * (float)StepSchedule.PierceAt, v); struck.Add(pk); }
+                }
+            }
             if (fx.shatter != null)
                 foreach (var u in fx.shatter) { Rect r; if (rectsBefore.TryGetValue(u, out r)) ShatterCard(u, r, dur * .3f, false); }
             if (fx.fizzle != null)
@@ -217,7 +270,6 @@ namespace Etherion.Client
                 var fr = row[row.Length - 1];
                 ShatterCard(-1, new Rect(fr.x, fr.y - fr.height * .9f, fr.width, fr.height), dur * .2f, true, fx.fizzle.id);
             }
-            var struck = new HashSet<string>();
             foreach (var (f, at) in sch.floats)
             {
                 mo.Float(f, (float)at);

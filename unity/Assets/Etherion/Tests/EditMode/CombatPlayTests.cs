@@ -45,7 +45,7 @@ namespace Etherion.Client.Tests
             var s = S(400, fx, ("5", "−2", "dmg"), ("7", "−3", "dmg"));
             var sc = StepSchedule.Of(s, 1);
             Assert.AreEqual(.7 * .45, sc.HitAt("5"), 1e-9, "countered attacker is hit at .45");
-            Assert.AreEqual(0, sc.HitAt("7"), 1e-9);
+            Assert.AreEqual(.7 * StepSchedule.StrikeAt, sc.HitAt("7"), 1e-9, "4단계: 공격 대상은 박히는 때");
 
             var c = StepSchedule.Of(S(400, new Fx { act = 5, tgt = JsIntStr.FromString("7"), chain = 9 }, ("9", "−1", "dmg")), 2);
             Assert.AreEqual(.35 * .5, c.HitAt("9"), 1e-9, "chain at .5, half time at x2");
@@ -157,7 +157,7 @@ namespace Etherion.Client.Tests
         public void Playback_HoldsLifeUntilHit()
         {
             var sc = StepSchedule.Of(S(400, new Fx { act = 5, tgt = JsIntStr.FromString("life1"), counter = null }, ("life1", "−3", "dmg")), 1);
-            Assert.AreEqual(0, sc.HitAt("life1"), 1e-9);
+            Assert.AreEqual(.7 * StepSchedule.StrikeAt, sc.HitAt("life1"), 1e-9, "4단계: 생명도 박히는 때");
             var sc2 = StepSchedule.Of(S(400, new Fx { act = 5, tgt = JsIntStr.FromString("7"), chain = 8 }, ("8", "−3", "dmg")), 1);
             Assert.Greater(sc2.HitAt("8"), 0);
         }

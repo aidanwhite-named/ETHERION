@@ -12,6 +12,8 @@ namespace Etherion.Client
     public sealed class StepSchedule
     {
         public const double Pace = 1.75, CounterAt = .45, ChainAt = .5, PierceAt = .4, RowGap = .12, Tail = .18;
+        // 4단계 Task 4: 공격이 박히는 때(움츠림 → 돌진 뒤). 웹은 0(걸음 시작)이었다 — 수치 · 글은 박히는 순간에 바뀐다
+        public const double StrikeAt = .16;
 
         public double dur;                                  // 걸음 길이(초)
         public double wait;                                 // 다음 걸음까지(길이 + 넘친 공개)
@@ -36,6 +38,7 @@ namespace Etherion.Client
                 if (fx.counter != null && fx.act != null && key == fx.act.Value.ToString()) return d * CounterAt;
                 if (fx.chain != null && key == fx.chain.Value.ToString()) return d * ChainAt;
                 if (fx.pierce != null && key == fx.pierce.Value.ToString()) return d * PierceAt;
+                if (fx.act != null && fx.tgt != null && key == fx.tgt.Value.ToString()) return d * StrikeAt;
                 return 0;
             };
             var raw = (s.floats ?? new List<(Etherion.Core.Js.JsIntStr, string, string)>()).Select(f => new FloatItem(Key(f.Item1), f.Item2, f.Item3, null));

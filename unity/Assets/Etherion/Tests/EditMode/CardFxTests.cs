@@ -107,6 +107,52 @@ namespace Etherion.Client.Tests
             Assert.AreEqual(0, k.Pieces);
         }
 
+        // 4단계 Task 4: 전투 재생에 공격 연출 · 히트 스톱이 걸리고, 그래도 걸음은 모두 끝난다
+        [Test]
+        public void Combat_AttackFx_HitStop_StillFinishes()
+        {
+            FxTier.Override(FxLevel.Rich);
+            host = new GameObject("Host", typeof(RectTransform));
+            ((RectTransform)host.transform).sizeDelta = new Vector2(1600, 720);
+            var board = BoardView.Create((RectTransform)host.transform);
+            var fm = new InputRulesTests.FakeMain();
+            var g = D.Manifest.groups;
+            Etherion.Core.State.SideCfg Sd(string n, string grp) => new Etherion.Core.State.SideCfg { name = n, group = grp, cards = Etherion.Core.State.JsonCopy.IntMap(D.STARTER_DECKS[grp]), isAI = true, ai = Etherion.Core.Js.JsNullable<string>.Of("normal") };
+            var cfg = new Etherion.Core.State.MatchCfg { mode = "ai", speed = 0, headless = true, seed = 3, verify = true, p0 = Sd("A", g[3 % g.Count]), p1 = Sd("B", g[24 % g.Count]) };
+            var s = new MatchSession(D, cfg, -1, w => new Etherion.Core.Ai.AiNormal(), fm.Post, aiReflips: false);
+            CombatPlayer player = null;
+            player = new CombatPlayer(s, board, () => board.Render(player != null && player.View != null ? player.View : s.M, 0));
+            player.Clash += (run, c) => player.Resume();
+            s.Start();
+            int maxLive = 0, frozen = 0, attacks = 0;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (s.Need.kind != NeedKind.Over && attacks < 6)
+            {
+                Assert.Less(sw.ElapsedMilliseconds, 120000);
+                if (s.Combat != null)
+                {
+                    var run = s.Combat;
+                    attacks += run.Steps.Count(st => st.fx != null && st.fx.act != null && st.fx.tgt != null);
+                    player.Play(run);
+                    int guard = 0;
+                    while (player.Playing && guard++ < 100000)
+                    {
+                        if (board.Fx.Stop > 0) frozen++;
+                        player.Tick(.01f); board.TickFx(.01f);
+                        maxLive = Mathf.Max(maxLive, board.Fx.Live);
+                    }
+                    Assert.AreEqual(run.Steps.Count, player.StepsPlayed);
+                    continue;
+                }
+                if (s.PendingAiActs != null) { while (s.ApplyNextAiAct()) { } continue; }
+                if (s.AiThinking || s.Paused) { Assert.IsTrue(fm.PumpOne()); continue; }
+                Assert.Fail("stuck");
+            }
+            Assert.Greater(attacks, 0);
+            Assert.Greater(maxLive, 30, "맞음 연출 입자");
+            Assert.Greater(frozen, 0, "히트 스톱");
+        }
+
         [Test]
         public void GradeShine_OnlyUniqueAndSpecial()
         {
