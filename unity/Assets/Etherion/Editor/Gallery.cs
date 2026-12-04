@@ -392,6 +392,30 @@ namespace Etherion.EditorTools
             }
         }
 
+        // 4단계 Task 3: 부서짐 — 일곱 등급 카드가 깨지기 직전 · 0.15초 · 0.45초
+        public static void CaptureShatter()
+        {
+            var D = DataBundle.Shared; string dir = OutDir();
+            var cards = UnitsByGrade(D);
+            foreach (var t in new[] { .26f, .45f, .75f })
+            {
+                Random.InitState(5);
+                Shot(Path.Combine(dir, "fx_shatter_" + (int)(t * 100) + ".png"), 1600, 720, root =>
+                {
+                    var bg = Gfx.Image(root, "Bg", ArtLib.BattleBg(false), new Color(1, 1, 1, .9f)); Gfx.Fill(bg.rectTransform);
+                    var fxg = Gfx.Fill(Gfx.Node(root, "G")); var over = Gfx.Fill(Gfx.Node(root, "O"));
+                    var k = new FxKit(fxg, over) { Level = FxLevel.Rich };
+                    float w = 150, h = w * 1.4f, gap = 60, x0 = (1600 - (w * cards.Count + gap * (cards.Count - 1))) / 2;
+                    for (int i = 0; i < cards.Count; i++)
+                    {
+                        var r = new Rect(x0 + i * (w + gap), 260, w, h);
+                        CardFx.Shatter(k, r, ArtLib.CardArt(cards[i].id), Grades.GradeOf(D, cards[i]), cards[i].el, cards[i].group, .3f, i == 0);
+                    }
+                    for (float tt = 0; tt < t; tt += .02f) k.Tick(.02f);
+                });
+            }
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

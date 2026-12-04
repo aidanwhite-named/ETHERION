@@ -86,6 +86,28 @@ namespace Etherion.Client.Tests
         }
 
         [Test]
+        public void Shatter_PiecesWaitThenFlyAndClear()
+        {
+            host = new GameObject("Host", typeof(RectTransform), typeof(Canvas));
+            var k = new FxKit((RectTransform)host.transform) { Level = FxLevel.Rich };
+            var r = new Rect(100, 100, 120, 168);
+            CardFx.Shatter(k, r, null, "epic", "fire", "B1", .3f);
+            Assert.AreEqual(5 * 7, k.Pieces, "화려함 = 5×7 조각");
+            var first = host.GetComponentInChildren<UnityEngine.UI.RawImage>().rectTransform.anchoredPosition;
+            k.Tick(.2f);
+            Assert.AreEqual(first, host.GetComponentInChildren<UnityEngine.UI.RawImage>().rectTransform.anchoredPosition, "깨지기 전엔 제자리");
+            k.Tick(.2f);
+            Assert.AreNotEqual(first, host.GetComponentInChildren<UnityEngine.UI.RawImage>().rectTransform.anchoredPosition, "깨진 뒤 날아감");
+            for (int i = 0; i < 40; i++) k.Tick(.1f);
+            Assert.AreEqual(0, k.Pieces); Assert.AreEqual(0, k.Live);
+            Assert.AreEqual(0, host.GetComponentsInChildren<UnityEngine.UI.RawImage>().Length, "조각은 지워진다");
+            k.Level = FxLevel.Low; CardFx.Shatter(k, r, null, "common", null, null, 0);
+            Assert.AreEqual(3 * 4, k.Pieces, "낮음 = 3×4");
+            k.Level = FxLevel.Off; k.Clear(); CardFx.Shatter(k, r, null, "common", null, null, 0);
+            Assert.AreEqual(0, k.Pieces);
+        }
+
+        [Test]
         public void GradeShine_OnlyUniqueAndSpecial()
         {
             host = new GameObject("Host", typeof(RectTransform));

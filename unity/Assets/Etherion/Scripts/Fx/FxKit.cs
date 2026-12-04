@@ -40,9 +40,52 @@ namespace Etherion.Client
             return dt <= 0;
         }
 
-        public void Tick(float dt) { foreach (var b in batches.Values) if (b != null) b.Step(dt); }
+        public void Tick(float dt) { foreach (var b in batches.Values) if (b != null) b.Step(dt); TickPieces(dt); }
 
-        public void Clear() { Stop = 0; foreach (var b in batches.Values) if (b != null) b.Clear(); }
+        public void Clear() { Stop = 0; foreach (var b in batches.Values) if (b != null) b.Clear(); foreach (var p in pieces) if (p.img != null) Kill(p.img.gameObject); pieces.Clear(); }
+
+        // ── 그림 조각(부서짐): 그림 질감의 한 부분을 들고 날아가는 사각 ──
+        //   지연(delay) 동안은 제자리에 가만히 보인다(아직 깨지지 않은 카드), 그 뒤 vel로 날고 돌며 사라진다.
+        sealed class Bit { public UnityEngine.UI.RawImage img; public Vector2 pos, vel, size; public float rot, spin, age, life, grav; public Color tint; }
+        readonly List<Bit> pieces = new List<Bit>();
+        public int Pieces { get { return pieces.Count; } }
+
+        static void Kill(GameObject g) { if (Application.isPlaying) Object.Destroy(g); else Object.DestroyImmediate(g); }
+
+        public void Piece(Texture tex, Rect uv, Vector2 center, Vector2 size, Vector2 vel, float spin, float life, float delay, Color tint, float grav = 1100)
+        {
+            if (!On) return;
+            var go = new GameObject("Piece", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.RawImage));
+            go.transform.SetParent(over, false);
+            go.transform.SetAsFirstSibling();
+            var ri = go.GetComponent<UnityEngine.UI.RawImage>();
+            ri.texture = tex; ri.uvRect = uv; ri.color = tint; ri.raycastTarget = false;
+            var r = ri.rectTransform; r.anchorMin = r.anchorMax = new Vector2(0, 1); r.pivot = new Vector2(.5f, .5f); r.sizeDelta = size;
+            r.anchoredPosition = new Vector2(center.x, -center.y);
+            pieces.Add(new Bit { img = ri, pos = center, vel = vel, size = size, spin = spin, age = -delay, life = life, grav = grav, tint = tint });
+        }
+
+        void TickPieces(float dt)
+        {
+            for (int i = pieces.Count - 1; i >= 0; i--)
+            {
+                var p = pieces[i];
+                p.age += dt;
+                if (p.img == null || p.age >= p.life) { if (p.img != null) Kill(p.img.gameObject); pieces.RemoveAt(i); continue; }
+                if (p.age > 0)
+                {
+                    float d = Mathf.Min(dt, p.age);
+                    p.vel.y += p.grav * d; p.vel *= Mathf.Max(0, 1 - .6f * d);
+                    p.pos += p.vel * d; p.rot += p.spin * d;
+                    float k = p.age / p.life;
+                    var c = p.tint; c.a *= 1 - k * k; p.img.color = c;
+                    p.img.rectTransform.localScale = Vector3.one * (1 - .35f * k);
+                }
+                var r = p.img.rectTransform;
+                r.anchoredPosition = new Vector2(p.pos.x, -p.pos.y);
+                r.localRotation = Quaternion.Euler(0, 0, -p.rot);
+            }
+        }
 
         // 층: ground = 카드 밑, 아니면 카드 위. 위층은 보통 섞기를 먼저(아래), 가산을 나중(위)에 만든다
         FxBatch Batch(FxShape s, bool add, bool ground)

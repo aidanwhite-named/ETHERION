@@ -144,6 +144,18 @@ namespace Etherion.Client
             if (fx.shatter != null && fx.shatter.Count > 0) Sfx.At(dur * .3f, "shatter");
         }
 
+        // 4단계 Task 3: 부서짐 — 카드 그림 조각 · 등급 세기
+        void ShatterCard(int uid, Rect r, float at, bool gray, string id = null)
+        {
+            CardInst it; Etherion.Core.Data.CardDef c = null;
+            if (View != null && View.reg.TryGetValue(uid, out it) && it != null) id = it.id;
+            if (View != null && id != null) View.D.CARDS.TryGetValue(id, out c);
+            var art = c != null ? ArtLib.CardArt(c.id) : null;
+            string grade = c != null ? Etherion.Core.Ai.Grades.GradeOf(View.D, c) : null;
+            CardFx.Shatter(board.Fx, r, art, grade, c != null ? c.el : null, c != null ? c.group : null, at, gray);
+            if (!board.Fx.On) mo.Shatter(r, at, gray);
+        }
+
         static bool SpellBreak(Fx f) { return f.act != null || f.counter != null || f.coin != null; }
 
         // 걸음 하나: 판 바꾸기 · 붙잡기 · 연출 예약. 돌려주는 값 = 다음 걸음까지(초)
@@ -198,11 +210,12 @@ namespace Etherion.Client
             if (fx.counter != null && fx.act != null) mo.Lunge(fx.counter.Value, fx.act.Value.ToString(), dur, (float)StepSchedule.CounterAt);
             else if (fx.act != null && fx.tgt != null) mo.Lunge(fx.act.Value, fx.tgt.Value.ToString(), dur, .12f);
             if (fx.shatter != null)
-                foreach (var u in fx.shatter) { Rect r; if (rectsBefore.TryGetValue(u, out r)) mo.Shatter(r, dur * .3f, false); }
+                foreach (var u in fx.shatter) { Rect r; if (rectsBefore.TryGetValue(u, out r)) ShatterCard(u, r, dur * .3f, false); }
             if (fx.fizzle != null)
             {
                 var L = board.Layout; var row = fx.fizzle.p == board.Viewer ? L.slotsBot : L.slotsTop;
-                mo.Shatter(row[row.Length - 1], dur * .2f, true);
+                var fr = row[row.Length - 1];
+                ShatterCard(-1, new Rect(fr.x, fr.y - fr.height * .9f, fr.width, fr.height), dur * .2f, true, fx.fizzle.id);
             }
             var struck = new HashSet<string>();
             foreach (var (f, at) in sch.floats)

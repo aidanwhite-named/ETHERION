@@ -101,6 +101,58 @@ namespace Etherion.Client
             }
         }
 
+        // 부서짐: 금이 가며 번쩍(흰 금 줄기) → 그림이 조각나 바깥으로 튀고 떨어진다 + 원소 불티 · 등급색 파편 · 연기.
+        //   at = 깨지는 때. 그 전까지 조각이 제자리에서 카드처럼 보인다. gray = 불발(빈 칸 없음) — 잿빛, 불티 없음.
+        public static void Shatter(FxKit k, Rect r, Sprite art, string grade, string el, string group, float at, bool gray = false)
+        {
+            if (k == null || !k.On) return;
+            float rank = GradeFx.Rank(grade);
+            var gc = gray ? new Color(.6f, .6f, .62f, 1) : GradeFx.Tint(grade, group);
+            var ec = gray ? new Color(.55f, .55f, .58f, 1) : Theme.Element(el);
+            Vector2 c = r.center; float w = r.width, h = r.height;
+
+            // 조각: 격자를 흔들어 나눈 사각들(단계가 낮으면 굵게)
+            int cols = k.Lv == FxLevel.Low ? 3 : k.Lv == FxLevel.Mid ? 4 : 5, rows = Mathf.RoundToInt(cols * 1.4f);
+            var tint = gray ? new Color(.55f, .55f, .58f, 1) : Color.white;
+            Texture tex = art != null ? art.texture : (Texture)FxTex.Get(FxShape.Shard);
+            var baseUv = new Rect(0, 0, 1, 1);
+            if (art != null)
+            {
+                var tr = art.textureRect;
+                // 카드 비율에 맞게 가운데를 잘라 쓴다(그림이 늘어나지 않게)
+                float want = w / h, have = tr.width / tr.height;
+                if (have > want) { float nw = tr.height * want; tr.x += (tr.width - nw) / 2; tr.width = nw; }
+                else { float nh = tr.width / want; tr.y += (tr.height - nh) / 2; tr.height = nh; }
+                baseUv = new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height);
+            }
+            else tint = Color.Lerp(gc, Color.black, .45f);
+            float pw = w / cols, ph = h / rows;
+            for (int y = 0; y < rows; y++)
+                for (int x = 0; x < cols; x++)
+                {
+                    var pc = new Vector2(r.x + (x + .5f) * pw, r.y + (y + .5f) * ph);
+                    var away = (pc - c); away.x /= w; away.y /= h;
+                    var v = new Vector2(away.x * Random.Range(260, 520) + Random.Range(-40, 40), away.y * Random.Range(160, 340) - Random.Range(120, 280)) * (1 + .06f * rank);
+                    var uv = new Rect(baseUv.x + baseUv.width * x / cols, baseUv.y + baseUv.height * (1 - (float)(y + 1) / rows), baseUv.width / cols, baseUv.height / rows);
+                    k.Piece(tex, uv, pc, new Vector2(pw * 1.02f, ph * 1.02f), v, Random.Range(-360, 360), Random.Range(.5f, .78f), at, tint, 1500);
+                }
+
+            // 금 가는 번쩍(깨지기 직전)
+            float crack = Mathf.Max(0, at - .12f);
+            for (int i = 0; i < 4; i++) k.Streak(c + Random.insideUnitCircle * w * .2f, A(Color.white, .9f), h * Random.Range(.5f, .9f), 5, Random.Range(0, 180), .18f, crack, FxShape.Spark, .6f);
+            k.Glow(c, A(gray ? Color.white : Color.Lerp(gc, Color.white, .6f), .8f), w * .6f, w * 1.6f, .3f, at, FxShape.Core);
+            k.Ring(c, A(gc, .6f), w * .3f, Mathf.Max(w, h) * (.7f + .06f * rank), .35f, at);
+            if (!gray)
+            {
+                k.Burst(c, ec, 26 + (int)(rank * 6), 520, .9f, 9, at, 500, -90, 360, FxShape.Ember, true, 1.4f);
+                k.Sparks(c, Color.Lerp(ec, Color.white, .3f), 14 + (int)(rank * 4), 900, .45f, 40, at);
+            }
+            k.Debris(c, Color.Lerp(gc, Color.black, .55f), 10 + (int)(rank * 3), 650, 1.1f, 9, at);
+            k.Smoke(c, gray ? new Color(.35f, .35f, .38f, .6f) : new Color(.18f, .15f, .14f, .55f), 8, w * .4f, 1.3f, w * .6f, at + .05f, -40);
+            if (rank >= 4 && !gray) k.Ring(c, A(Color.Lerp(ec, Color.white, .3f), .4f), w * .4f, Mathf.Max(w, h) * .75f, .6f, at, FxShape.RuneRing, -120);
+            if (rank >= 5 && !gray) { k.Burst(c, Theme.GoldHi, 20, 200, 1.6f, 6, at + .1f, -120, -90, 360, FxShape.Star, true, 1f); k.HitStop(.06f); }
+        }
+
         // 결정화: 카드 → 제단, 하늘빛 소용돌이
         public static void Crystal(FxKit k, Rect altar, float at = 0)
         {
