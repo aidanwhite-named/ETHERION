@@ -1,0 +1,22 @@
+# C# 서버 옆 포트 시험용 systemd 틀 (서버 계획 Task 24 · S7 — docs/superpowers/plans/2026-12-03-unity-server.md)
+#   tools/deploy_oci.sh csharp-deploy 가 /etc/systemd/system/etherion-cs.service 로 깐다.
+#   127.0.0.1:8788 에만 붙는다(바깥에 열지 않음 — 맥에서 tools/deploy_oci.sh csharp-tunnel 로 들어감).
+#   운영 Node 서버(etherion.service · /opt/etherion · 8787)와 따로 돈다. 웹 파일은 /opt/etherion 을 읽기만 한다.
+[Unit]
+Description=ETHERION C# Server (side port test, 127.0.0.1:8788)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/etherion-cs
+ExecStart=/opt/etherion-cs/app/Etherion.Server --config /opt/etherion-cs/config.json --data /opt/etherion-cs/data/db.json --web /opt/etherion --host 127.0.0.1 --port 8788 --no-open
+Restart=always
+RestartSec=3
+Environment=DOTNET_ENVIRONMENT=Production
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+
+[Install]
+WantedBy=multi-user.target
