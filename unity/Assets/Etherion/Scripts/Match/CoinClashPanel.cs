@@ -23,6 +23,9 @@ namespace Etherion.Client
         readonly SideUi[] ui = new SideUi[2];
         Vector2 canvas;
         Rect stageRect;
+        readonly FxKit fx;   // 4단계 Task 6: 코인이 내려앉는 쿵 · 다시 던지기 줄기(창 맨 위)
+        float frameDt;
+        public FxKit Fx { get { return fx; } }
         float openT;
 
         public CoinFlow Flow { get; private set; }
@@ -39,7 +42,7 @@ namespace Etherion.Client
             public Rect rect;     // 무대 왼쪽 위 기준
         }
 
-        sealed class CoinUi { public RectTransform r; public Image face, ring, ching; public TMP_Text t; public Vector2 c; }
+        sealed class CoinUi { public RectTransform r; public CoinArt art; public Image ring, ching; public TMP_Text t; public Vector2 c; public CoinAnim last = CoinAnim.None; public bool slammed; }
 
         sealed class Toggle
         {
@@ -69,6 +72,7 @@ namespace Etherion.Client
             vs.outlineWidth = .15f; vs.outlineColor = new Color32(0, 0, 0, 200);
             for (int i = 0; i < 2; i++) ui[i] = MakeSide(i);
             close = new FlatButton(stage, "Close", "×", 22);
+            fx = new FxKit(Gfx.Fill(Gfx.Node(root, "Fx")));
             root.gameObject.SetActive(false);
         }
 
@@ -102,7 +106,7 @@ namespace Etherion.Client
 
         public void Show(CoinFlow flow, Vector2 canvasSize)
         {
-            Flow = flow; canvas = canvasSize; openT = 0;
+            Flow = flow; canvas = canvasSize; openT = 0; fx.Clear();
             root.gameObject.SetActive(true); root.SetAsLastSibling();
             bool solo = flow.Solo;
             float w = solo ? SideW : SideW * 2 + Gap, h = SideH;
@@ -140,13 +144,12 @@ namespace Etherion.Client
             for (int i = 0; i < n; i++)
             {
                 var c = new CoinUi();
-                c.r = Gfx.Node(s.r, "Coin" + i);
+                c.art = new CoinArt(s.r, "Coin" + i, size, size * .2f);
+                c.r = c.art.r;
                 c.c = new Vector2(x0 + i * step, 160);
                 PlaceC(c.r, c.c.x, c.c.y, size, size);
-                c.ring = Gfx.Image(c.r, "Ring", Gfx.Circle(), new Color(1, .85f, .4f, 0)); Gfx.Fill(c.ring.rectTransform, -7, -7, -7, -7);
-                c.face = Gfx.Image(c.r, "Face", Gfx.Circle(), Theme.Gold); Gfx.Fill(c.face.rectTransform);
-                c.t = Gfx.Text(c.face.rectTransform, "T", Theme.Number, size * .2f, new Color32(0x2a, 0x1a, 0x06, 0xff), TextAlignmentOptions.Center);
-                c.t.fontStyle = FontStyles.Bold; Gfx.Fill(c.t.rectTransform, 4, 4, 4, 4);
+                c.ring = Gfx.Image(c.r, "Ring", Gfx.Circle(), new Color(1, .85f, .4f, 0)); Gfx.Fill(c.ring.rectTransform, -7, -7, -7, -7); c.ring.transform.SetAsFirstSibling();
+                c.t = c.art.label;
                 c.t.text = string.Join("\n", sd.groups[i].parts.Select(q => CoinFlow.StatKo[q.st].Substring(0, 1) + CoinFlow.Sgn(q.v)));
                 c.ching = Gfx.Image(c.r, "Ching", Gfx.Circle(), new Color(1, 1, 1, 0)); Gfx.Fill(c.ching.rectTransform);
                 s.coins.Add(c);
@@ -167,10 +170,11 @@ namespace Etherion.Client
         public bool Tick(float dt)
         {
             if (Flow == null) return false;
-            openT += dt;
+            openT += dt; frameDt = dt;
             Flow.Tick(dt * 1000);
             Draw();
-            if (Flow.Closed) { root.gameObject.SetActive(false); return true; }
+            fx.Tick(dt);
+            if (Flow.Closed) { root.gameObject.SetActive(false); fx.Clear(); return true; }
             return false;
         }
 
@@ -207,39 +211,63 @@ namespace Etherion.Client
                     float p = sd.sandAt >= 0 ? (float)((now - sd.sandAt) / sd.sandDur) : f.Phase == "spin" ? (float)(now / CoinFlow.CoinLimitMs) : 1;
                     var bar = s.sand.rectTransform; Gfx.Place(bar, new Rect(0, 0, (SideW - 28) * (1 - Mathf.Clamp01(p)), 5));
                 }
-                for (int i = 0; i < s.coins.Count && i < sd.coins.Count; i++) DrawCoin(s.coins[i], sd.coins[i], sd, i, now, k);
+                for (int i = 0; i < s.coins.Count && i < sd.coins.Count; i++) DrawCoin(s.coins[i], sd.coins[i], sd, i, now, k, new Vector2(stageRect.x + s.rect.x + slide, stageRect.y + s.rect.y) + s.coins[i].c);
             }
         }
 
-        void DrawCoin(CoinUi u, CoinView c, CoinSide sd, int i, double now, float k)
+        // 4단계 Task 6: 금화 그리기 — 돌기 · 떠올랐다 쿵 내려앉기(닿는 때 0.8) · 눌림 · 먼지 · 앞면 금빛 / 뒷면 연기 · 다시 던지기 에테르 줄기
+        public const float LandContact = .8f;
+
+        void DrawCoin(CoinUi u, CoinView c, CoinSide sd, int i, double now, float k, Vector2 at)
         {
-            float t = (float)(now - c.animAt), angle = 0, scale = 1;
+            float t = (float)(now - c.animAt), angle = 0, scale = 1, lift = 0, squash = 1;
+            float size = u.r.sizeDelta.x;
+            if (c.anim != u.last)
+            {
+                if (c.anim == CoinAnim.Reflip) CoinFx.Reflip(fx, at, size);
+                if (c.anim == CoinAnim.Land || c.anim == CoinAnim.Snap) u.slammed = false;
+                u.last = c.anim;
+            }
             switch (c.anim)
             {
-                case CoinAnim.Spin: angle = t * .9f; break;
+                case CoinAnim.Spin: angle = t * .9f; lift = 4 * Mathf.Sin(t * .006f + i); break;
                 case CoinAnim.Veiled: angle = t * .35f; break;
-                case CoinAnim.Reflip: angle = t * 1.5f; scale = 1.1f; break;
+                case CoinAnim.Reflip: angle = t * 1.5f; scale = 1.1f; lift = size * .25f; break;
                 case CoinAnim.Land:
                     {
-                        float q = Mathf.Clamp01(t / Mathf.Max(1, (float)c.animDur)), e = 1 - Mathf.Pow(1 - q, 3);
-                        angle = (1080 + (c.heads ? 0 : 180)) * e; scale = Mathf.Lerp(1.15f, 1, e); break;
+                        float q = Mathf.Clamp01(t / Mathf.Max(1, (float)c.animDur));
+                        float a = Mathf.Clamp01(q / LandContact), e = 1 - Mathf.Pow(1 - a, 3);
+                        angle = (1080 + (c.heads ? 0 : 180)) * e; scale = Mathf.Lerp(1.2f, 1, e);
+                        if (q < LandContact) lift = size * 1.1f * Mathf.Sin(Mathf.PI * Mathf.Min(1, a * 1.05f)) * (1 - a * .2f);
+                        else
+                        {
+                            float b = (q - LandContact) / (1 - LandContact);
+                            squash = 1 + .14f * Mathf.Sin(Mathf.PI * Mathf.Min(1, b * 2)) * (1 - b);
+                            lift = b > .4f ? size * .08f * Mathf.Sin(Mathf.PI * (b - .4f) / .6f) : 0;
+                            if (!u.slammed) { u.slammed = true; CoinFx.Slam(fx, at, size, c.heads); }
+                        }
+                        break;
                     }
                 case CoinAnim.Snap:
                     {
                         float q = Mathf.Clamp01(t / Mathf.Max(1, (float)c.animDur));
-                        angle = c.heads ? 0 : 180; scale = Mathf.Lerp(1.2f, 1, 1 - Mathf.Pow(1 - q, 3)); break;
+                        angle = c.heads ? 0 : 180; scale = Mathf.Lerp(1.2f, 1, 1 - Mathf.Pow(1 - q, 3));
+                        squash = 1 + .1f * Mathf.Sin(Mathf.PI * q) * (1 - q);
+                        if (!u.slammed) { u.slammed = true; CoinFx.Slam(fx, at, size, c.heads); }
+                        break;
                     }
                 default: angle = c.heads ? 0 : 180; break;
             }
             if (c.shown && c.anim != CoinAnim.Land && c.anim != CoinAnim.Snap) angle = c.heads ? 0 : 180;
-            float cos = Mathf.Cos(angle * Mathf.Deg2Rad);
-            bool front = cos >= 0;
-            u.r.localScale = new Vector3(Mathf.Max(.12f, Mathf.Abs(cos)) * scale, scale, 1);
-            u.face.color = front ? new Color32(0xe8, 0xc0, 0x5a, 0xff) : new Color32(0x4a, 0x36, 0x1c, 0xff);
-            u.t.color = front ? new Color32(0x2a, 0x1a, 0x06, 0xff) : new Color32(0xb0, 0x92, 0x5a, 0xb0);   // 뒷면에도 무슨 코인인지 흐리게
             bool veiled = c.anim == CoinAnim.Veiled;
+            Color tint = Color.white;
+            if (veiled) tint = new Color(.45f, .45f, .55f, 1);
+            else if (c.shown && !c.heads) tint = new Color(.72f, .66f, .6f, 1);   // 뒷면이 내려앉으면 흐리게
+            u.art.Set(angle, scale, lift, squash, tint, frameDt);
+            u.ching.rectTransform.anchoredPosition = new Vector2(0, lift);
+            float cs = Mathf.Cos(angle * Mathf.Deg2Rad);
+            u.t.color = cs >= 0 ? new Color32(0x2a, 0x1a, 0x06, 0xff) : new Color32(0xe0, 0xc8, 0x90, 0xc0);   // 뒷면에도 무슨 코인인지 흐리게
             u.t.gameObject.SetActive(!veiled);
-            if (veiled) u.face.color = new Color32(0x3a, 0x3a, 0x48, 0xff);
             // 고를 수 있음 · 고름
             float ringA = 0; Color rc = new Color(1, .85f, .4f, 1);
             if (sd.pick == i) ringA = .9f;
@@ -250,8 +278,6 @@ namespace Etherion.Client
             float ch = c.chingAt >= 0 ? (float)((now - c.chingAt) / 300) : 2;
             u.ching.color = new Color(1, 1, .9f, ch < 1 ? .7f * (1 - ch) : 0);
             u.ching.rectTransform.localScale = Vector3.one * (ch < 1 ? 1 + .3f * ch : 1);
-            // 뒷면이 내려앉으면 흐리게
-            if (c.shown && !c.heads) u.face.color = new Color32(0x3c, 0x2c, 0x18, 0xff);
         }
 
         // 좌표로 누름(캔버스 왼쪽 위). 받아들였으면 참
@@ -295,7 +321,11 @@ namespace Etherion.Client
         readonly RectTransform root, panel;
         readonly CanvasGroup group;
         readonly TMP_Text title;
-        readonly List<(TMP_Text what, TMP_Text res, List<RectTransform> coins, List<Image> faces, List<bool> heads, FxSpellCoinSet set)> rows = new List<(TMP_Text, TMP_Text, List<RectTransform>, List<Image>, List<bool>, FxSpellCoinSet)>();
+        readonly List<(TMP_Text what, TMP_Text res, List<RectTransform> coins, List<CoinArt> faces, List<bool> heads, FxSpellCoinSet set)> rows = new List<(TMP_Text, TMP_Text, List<RectTransform>, List<CoinArt>, List<bool>, FxSpellCoinSet)>();
+        readonly FxKit fx;
+        readonly List<bool> slammed = new List<bool>();
+        Rect panelRect;
+        public FxKit Fx { get { return fx; } }
         public SpellCoinFlow Flow { get; private set; }
         public bool Open { get { return root.gameObject.activeSelf; } }
 
@@ -306,18 +336,20 @@ namespace Etherion.Client
             panel = Gfx.Image(root, "Panel", Gfx.Rounded(), new Color(.07f, .07f, .1f, .96f)).rectTransform;
             Gfx.Outline(panel, Theme.Gold);
             title = Gfx.Text(panel, "Title", Theme.CardName, 22, Theme.GoldHi, TextAlignmentOptions.Center);
+            fx = new FxKit(Gfx.Fill(Gfx.Node(root, "Fx")));
             root.gameObject.SetActive(false);
         }
 
         public void Show(FxSpellCoin info, string cardName, double k, Vector2 canvas)
         {
             foreach (var r in rows) { Object.DestroyImmediate(r.what.transform.parent.gameObject); }
-            rows.Clear();
+            rows.Clear(); slammed.Clear(); fx.Clear();
             var sets = info.sets ?? new List<FxSpellCoinSet>();
             int total = sets.Sum(o => o.faces.Count);
             Flow = new SpellCoinFlow(total, k);
             float w = 460, h = 64 + sets.Count * 120;
-            Gfx.Place(panel, new Rect((canvas.x - w) / 2, (canvas.y - h) / 2, w, h));
+            panelRect = new Rect((canvas.x - w) / 2, (canvas.y - h) / 2, w, h);
+            Gfx.Place(panel, panelRect);
             title.text = (cardName ?? "마법") + " <size=15>코인</size>"; Gfx.Place(title.rectTransform, new Rect(0, 12, w, 34));
             for (int ri = 0; ri < sets.Count; ri++)
             {
@@ -328,14 +360,13 @@ namespace Etherion.Client
                 Gfx.Place(what.rectTransform, new Rect(0, 0, w, 22));
                 var res = Gfx.Text(row, "Res", Theme.Body, 16, Theme.GoldHi, TextAlignmentOptions.Center); res.fontStyle = FontStyles.Bold;
                 Gfx.Place(res.rectTransform, new Rect(0, 92, w, 22));
-                var cs = new List<RectTransform>(); var fs = new List<Image>();
+                var cs = new List<RectTransform>(); var fs = new List<CoinArt>();
                 float step = 70, x0 = w / 2 - (o.faces.Count - 1) * step / 2;
                 for (int i = 0; i < o.faces.Count; i++)
                 {
-                    var c = Gfx.Node(row, "C" + i);
-                    c.anchorMin = c.anchorMax = new Vector2(0, 1); c.pivot = new Vector2(.5f, .5f); c.anchoredPosition = new Vector2(x0 + i * step, -58); c.sizeDelta = new Vector2(58, 58);
-                    var f = Gfx.Image(c, "F", Gfx.Circle(), Theme.Gold); Gfx.Fill(f.rectTransform);
-                    cs.Add(c); fs.Add(f);
+                    var f = new CoinArt(row, "C" + i, 58);
+                    var c = f.r; c.anchoredPosition = new Vector2(x0 + i * step, -58);
+                    cs.Add(c); fs.Add(f); slammed.Add(false);
                 }
                 rows.Add((what, res, cs, fs, o.faces, o));
             }
@@ -355,17 +386,27 @@ namespace Etherion.Client
                 for (int i = 0; i < r.coins.Count; i++, j++)
                 {
                     double ls = Flow.LandStart(j); bool heads = r.heads[i];
-                    float angle, scale = 1;
-                    if (now < ls) angle = (float)now * .9f;
-                    else { float q = Mathf.Clamp01((float)((now - ls) / (SpellCoinFlow.Land * k))), e = 1 - Mathf.Pow(1 - q, 3); angle = (1080 + (heads ? 0 : 180)) * e; scale = Mathf.Lerp(1.15f, 1, e); }
-                    float cos = Mathf.Cos(angle * Mathf.Deg2Rad);
-                    r.coins[i].localScale = new Vector3(Mathf.Max(.12f, Mathf.Abs(cos)) * scale, scale, 1);
+                    float angle, scale = 1, lift = 0, squash = 1, size = 58;
+                    if (now < ls) { angle = (float)now * .9f; lift = 3 * Mathf.Sin((float)now * .006f + i); }
+                    else
+                    {
+                        float q = Mathf.Clamp01((float)((now - ls) / (SpellCoinFlow.Land * k))), a = Mathf.Clamp01(q / CoinClashPanel.LandContact), e = 1 - Mathf.Pow(1 - a, 3);
+                        angle = (1080 + (heads ? 0 : 180)) * e; scale = Mathf.Lerp(1.2f, 1, e);
+                        if (q < CoinClashPanel.LandContact) lift = size * Mathf.Sin(Mathf.PI * Mathf.Min(1, a * 1.05f)) * (1 - a * .2f);
+                        else
+                        {
+                            float b = (q - CoinClashPanel.LandContact) / (1 - CoinClashPanel.LandContact);
+                            squash = 1 + .14f * Mathf.Sin(Mathf.PI * Mathf.Min(1, b * 2)) * (1 - b);
+                            if (!slammed[j]) { slammed[j] = true; var rp = r.coins[i].parent as RectTransform; CoinFx.Slam(fx, new Vector2(panelRect.x + rp.anchoredPosition.x + r.coins[i].anchoredPosition.x, panelRect.y - rp.anchoredPosition.y - r.coins[i].anchoredPosition.y), size, heads); }
+                        }
+                    }
                     bool landed = now >= ls + SpellCoinFlow.Land * k;
-                    r.faces[i].color = cos >= 0 ? (landed && heads ? new Color32(0xf6, 0xd2, 0x6a, 0xff) : new Color32(0xe8, 0xc0, 0x5a, 0xff)) : new Color32(0x3c, 0x2c, 0x18, 0xff);
+                    r.faces[i].Set(angle, scale, lift, squash, landed && !heads ? new Color(.72f, .66f, .6f, 1) : Color.white, dt);
                 }
                 r.res.text = Flow.ShowResult ? SpellCoinFlow.RowText(r.set.label, r.set.v, r.set.gate == true, r.heads) : "";
             }
-            if (Flow.Done) { root.gameObject.SetActive(false); Flow = null; return true; }
+            fx.Tick(dt);
+            if (Flow.Done) { root.gameObject.SetActive(false); Flow = null; fx.Clear(); return true; }
             return false;
         }
 

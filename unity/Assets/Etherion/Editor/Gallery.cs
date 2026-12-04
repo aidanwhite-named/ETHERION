@@ -298,6 +298,20 @@ namespace Etherion.EditorTools
                 var p = new CoinClashPanel(root); var f = make(); p.Show(f, new Vector2(1600, 720));
                 drive(f); p.Tick(.6f);
             });
+            // 4단계 Task 6: 봉인 뒤 창을 0.02초씩 굴려 내려앉는 쿵 · 앞면 금빛 · 뒷면 연기 · 다시 던지기 줄기를 찍는다
+            foreach (var (name, secs, reflip) in new[] { ("coin_fx_air", .35f, false), ("coin_fx_slam", .62f, false), ("coin_fx_after", .9f, false), ("coin_fx_reflip", .25f, true) })
+            {
+                Random.InitState(7);
+                Shot(Path.Combine(dir, name + ".png"), 1600, 720, root =>
+                {
+                    var b = BoardView.Create(root); b.Render(s.M, 0);
+                    var p = new CoinClashPanel(root); var f = make(); p.Show(f, new Vector2(1600, 720));
+                    for (int q = 0; q < 23; q++) p.Tick(.02f);
+                    f.KeySeal();
+                    if (reflip) { for (int q = 0; q < 100; q++) p.Tick(.02f); f.KeyReflip(); }
+                    for (float tt = 0; tt < secs; tt += .02f) p.Tick(.02f);
+                });
+            }
             shot("coin_spin.png", f => { f.Tick(230); });
             shot("coin_decide.png", f => { f.Tick(450); f.KeySeal(); f.Tick(900); });
             shot("coin_pick.png", f => { f.Tick(450); f.KeySeal(); f.Tick(2000); });

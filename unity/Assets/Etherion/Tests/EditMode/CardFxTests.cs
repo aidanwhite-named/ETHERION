@@ -4,6 +4,7 @@ using Etherion.Core.Data;
 using Etherion.Core.Flow;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Etherion.Client.Tests
 {
@@ -191,6 +192,28 @@ namespace Etherion.Client.Tests
             Assert.AreEqual(0, k.Live, "다 사라짐");
             k.Level = FxLevel.Off;
             SpellFx.Bolt(k, Vector2.zero, Vector2.one * 300, "fire", .3f, 90); SpellFx.Buff(k, r, "fire", 0);
+            Assert.AreEqual(0, k.Live);
+        }
+
+        // 4단계 Task 6: 금화 — 돌면 옆면 띠가 보이고(두께) 앞면 폭이 준다 · 쿵 · 다시 던지기 연출은 입자를 내고 사라짐
+        [Test]
+        public void Coin_ThickFlip_AndSlam()
+        {
+            host = new GameObject("Host", typeof(RectTransform), typeof(Canvas));
+            var art = new CoinArt(host.transform, "C", 100, 20);
+            var face = art.r.Find("Body/Face") as RectTransform; var edge = art.r.Find("Body/Edge") as RectTransform;
+            art.Set(0, 1, 0, 1, Color.white, .02f);
+            Assert.AreEqual(100, face.sizeDelta.x, .01f); Assert.AreEqual(0, edge.sizeDelta.x, .01f, "정면에선 옆면 없음");
+            art.Set(60, 1, 0, 1, Color.white, .02f);
+            Assert.AreEqual(50, face.sizeDelta.x, .5f); Assert.Greater(edge.sizeDelta.x, 5, "돌면 두께가 보인다");
+            Assert.AreEqual(CoinTex.Front, face.GetComponent<Image>().sprite);
+            art.Set(180, 1, 0, 1, Color.white, .02f);
+            Assert.AreEqual(CoinTex.Back, face.GetComponent<Image>().sprite, "뒷면");
+            var k = new FxKit((RectTransform)host.transform) { Level = FxLevel.Rich };
+            CoinFx.Slam(k, new Vector2(300, 300), 90, true); int heads = k.Live;
+            CoinFx.Slam(k, new Vector2(300, 300), 90, false); CoinFx.Reflip(k, new Vector2(300, 300), 90);
+            Assert.Greater(heads, 20); Assert.Greater(k.Live, heads);
+            for (int i = 0; i < 200; i++) k.Tick(.02f);
             Assert.AreEqual(0, k.Live);
         }
 }
