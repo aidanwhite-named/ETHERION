@@ -30,6 +30,9 @@ namespace Etherion.Client
         // img/ui/frames/frame_<group>_unit.jpg — 유닛 카드 틀(FRAME_GROUPS에 없으면 null)
         public static Sprite Frame(string group) { return group != null && FrameGroups.Contains(group) ? Load("Art/ui/frames/frame_" + group + "_unit") : null; }
 
+        // img/title/title_art_m.jpg — 6단계 Task 3 타이틀 그림(1920×1080)
+        public static Sprite Title() { return Load("Art/title/title_art_m"); }
+
         // img/ui/ 기준 상대 경로(확장자 · ?v= 있어도 됨), 예 "pyre/pyre_back.png"
         public static Sprite Ui(string path)
         {

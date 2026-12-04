@@ -38,9 +38,9 @@ namespace Etherion.Client.PlayTests
             SceneManager.LoadScene("Match");
             yield return null;
 #endif
-            for (int i = 0; i < 600 && (MatchScreen.Live == null || !MatchScreen.Live.StartOpen); i++) yield return null;
+            for (int i = 0; i < 600 && (MatchScreen.Live == null || !(MatchScreen.Live.StartOpen || MatchScreen.Live.TitleOpen)); i++) yield return null;
             Assert.IsNotNull(MatchScreen.Live, "MatchScreen이 없다");
-            Assert.IsTrue(MatchScreen.Live.StartOpen, "시작 화면이 뜨지 않았다");
+            Assert.IsTrue(MatchScreen.Live.StartOpen || MatchScreen.Live.TitleOpen, "타이틀(6단계) · 시작 화면이 뜨지 않았다");
         }
 
         // 한 프레임 몫

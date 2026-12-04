@@ -1,0 +1,109 @@
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Etherion.Client
+{
+    // 6단계 Task 3: 메뉴 화면 위 띠(웹 headerHTML) — 왼쪽 주 메뉴 · 가운데 문장 ETHERION + 화면 이름 · 오른쪽 소리 · 조각 · 내 이름표 · 나가기.
+    //   누르면 그 열쇠(lobby · shop · trade · journal · tutorial · admin · map · chronicle · sound · gold · exit)를 돌려준다.
+    public sealed class TopBar
+    {
+        public const float Height = 64;
+        readonly RectTransform root;
+        readonly Image band, line;
+        readonly TMP_Text crest, crestSub, gold, sealName, sealRec, sealMark;
+        readonly Image goldBox, seal, crestArt;
+        readonly List<(string key, FlatButton b)> left = new List<(string, FlatButton)>();
+        readonly FlatButton sound, exit;
+        Rect goldRect, crestRect;
+        public string Current;
+
+        static readonly (string key, string label)[] Nav =
+        {
+            ("lobby", "대기실"), ("shop", "상점"), ("trade", "교역소"), ("journal", "퀘스트"), ("tutorial", "튜토리얼"), ("admin", "보관소"), ("map", "지도"), ("chronicle", "연대기"),
+        };
+
+        public TopBar(RectTransform parent)
+        {
+            root = Gfx.Node(parent, "TopBar");
+            band = Gfx.Image(root, "Band", null, new Color(.035f, .04f, .065f, .94f)); Gfx.Fill(band.rectTransform);
+            line = Gfx.Image(root, "Line", null, Theme.LineGold);
+            foreach (var n in Nav) left.Add((n.key, new FlatButton(root, "Nav_" + n.key, n.label, 15)));
+            crestArt = Gfx.Image(root, "CrestArt", ArtLib.Ui("crest/crest_logo"), Color.white, true);
+            crest = Gfx.Text(root, "Crest", Theme.Title, 26, Theme.GoldHi, TextAlignmentOptions.Center); crest.text = "ETHERION";
+            crestSub = Gfx.Text(root, "CrestSub", Theme.Body, 12, Theme.Gold, TextAlignmentOptions.Center);
+            sound = new FlatButton(root, "Sound", "소리", 14);
+            goldBox = Gfx.Image(root, "Gold", Gfx.Rounded(), new Color(.08f, .07f, .05f, .95f)); Gfx.Outline(goldBox.rectTransform, Theme.Gold);
+            gold = Gfx.Text(goldBox.rectTransform, "T", Theme.Body, 16, Theme.GoldHi, TextAlignmentOptions.Center); Gfx.Fill(gold.rectTransform, 8, 0, 8, 0);
+            seal = Gfx.Image(root, "Seal", Gfx.Rounded(), new Color(.06f, .065f, .1f, .95f)); Gfx.Outline(seal.rectTransform, Theme.LineGold);
+            sealMark = Gfx.Text(seal.rectTransform, "Mark", Theme.Body, 20, Theme.GoldHi, TextAlignmentOptions.Center); sealMark.fontStyle = FontStyles.Bold;
+            sealName = Gfx.Text(seal.rectTransform, "Name", Theme.Body, 15, Theme.Ink, TextAlignmentOptions.MidlineLeft);
+            sealRec = Gfx.Text(seal.rectTransform, "Rec", Theme.Body, 12, Theme.Muted, TextAlignmentOptions.MidlineLeft);
+            exit = new FlatButton(root, "Exit", "나가기", 15);
+            root.gameObject.SetActive(false);
+        }
+
+        public bool Open { get { return root.gameObject.activeSelf; } }
+        public void Hide() { root.gameObject.SetActive(false); }
+
+        public void Show(Vector2 size, JObject me, string title, bool soundOn)
+        {
+            root.gameObject.SetActive(true); root.SetAsLastSibling();
+            float W = size.x, H = Height;
+            Gfx.Place(root, new Rect(0, 0, W, H));
+            Gfx.Place(line.rectTransform, new Rect(0, H - 1, W, 1));
+            bool admin = me != null && me.Value<bool?>("admin") == true;
+            float x = 14;
+            foreach (var (key, b) in left)
+            {
+                bool on = key == Current, vis = key != "admin" || admin;
+                b.bg.gameObject.SetActive(vis);
+                if (!vis) continue;
+                float w = b.label.GetPreferredValues(b.label.text).x + 26;
+                b.Place(new Rect(x, 12, w, 40)); b.Style(on);
+                x += w + 6;
+            }
+            float cx = Mathf.Max(W / 2, x + 180);
+            // 문장 그림이 있으면 그림만(crest.css .has-art — 글자 ETHERION은 숨김), 대기실에서는 화면 이름도 숨김
+            bool art = crestArt.sprite != null;
+            float ch = H * .84f, cw = art ? Mathf.Min(300, ch * crestArt.sprite.rect.width / crestArt.sprite.rect.height) : 220;
+            crestRect = new Rect(cx - cw / 2, 0, cw, H);
+            crestArt.gameObject.SetActive(art); crest.gameObject.SetActive(!art);
+            Gfx.Place(crestArt.rectTransform, new Rect(cx - cw / 2, (H - ch) / 2, cw, ch));
+            Gfx.Place(crest.rectTransform, new Rect(cx - 100, 6, 200, 32));
+            crestSub.text = Current == "lobby" && art ? "" : title ?? "";
+            Gfx.Place(crestSub.rectTransform, new Rect(cx - 100, art ? H - 16 : 38, 200, 18));
+            float r = W - 14;
+            exit.Place(new Rect(r - 92, 12, 92, 40)); exit.Style(false); r -= 100;
+            string id = me != null ? (string)me["id"] : "";
+            var st = me == null ? null : me["stats"] as JObject;
+            int w0 = st != null ? st.Value<int?>("w") ?? 0 : 0, l0 = st != null ? st.Value<int?>("l") ?? 0 : 0;
+            sealMark.text = id.Length > 0 ? char.ToUpperInvariant(id[0]).ToString() : "?";
+            sealName.text = (admin ? "<color=#f0b44c><size=75%>ADMIN</size></color> " : "") + id;
+            sealRec.text = w0 + "승 " + l0 + "패 · 승률 " + (w0 + l0 > 0 ? Mathf.RoundToInt(100f * w0 / (w0 + l0)) + "%" : "—");
+            float sw = Mathf.Clamp(Mathf.Max(sealName.GetPreferredValues(sealName.text).x, sealRec.GetPreferredValues(sealRec.text).x) + 64, 150, 260);
+            Gfx.Place(seal.rectTransform, new Rect(r - sw, 8, sw, 48)); r -= sw + 8;
+            Gfx.Place(sealMark.rectTransform, new Rect(6, 6, 36, 36));
+            Gfx.Place(sealName.rectTransform, new Rect(48, 4, sw - 52, 22)); Gfx.Place(sealRec.rectTransform, new Rect(48, 25, sw - 52, 18));
+            long g = me != null ? me.Value<long?>("gold") ?? 0 : 0;
+            gold.text = admin ? "무제한 <size=75%>조각</size>" : g.ToString("N0") + " <size=75%>조각</size>";
+            float gw = Mathf.Max(96, gold.GetPreferredValues(gold.text).x + 24);
+            goldRect = new Rect(r - gw, 12, gw, 40); Gfx.Place(goldBox.rectTransform, goldRect); r -= gw + 8;
+            sound.label.text = soundOn ? "소리 켬" : "소리 끔";
+            sound.Place(new Rect(r - 84, 12, 84, 40)); sound.Style(false);
+        }
+
+        public string Tap(Vector2 p)
+        {
+            if (!Open || p.y > Height) return null;
+            foreach (var (key, b) in left) if (b.Hit(p, Vector2.zero)) return key;
+            if (crestRect.Contains(p)) return "lobby";
+            if (sound.Hit(p, Vector2.zero)) return "sound";
+            if (goldRect.Contains(p)) return "shop";
+            if (exit.Hit(p, Vector2.zero)) return "exit";
+            return null;
+        }
+    }
+}

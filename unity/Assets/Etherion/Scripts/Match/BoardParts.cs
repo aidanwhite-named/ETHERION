@@ -37,6 +37,43 @@ namespace Etherion.Client
             return i;
         }
 
+        // 입체 단추 판(6단계): 위는 밝고 아래로 어두워지는 둥근 네모 + 위 테 빛 · 아래 안쪽 그늘 + 바닥 그림자(아래 4/48).
+        //   9칸 늘림은 좌우만(위아래는 통째로 늘어 그러데이션이 살아 있음). 색(Image.color)을 곱해 금 · 청동 단추를 만든다.
+        static Sprite bevel;
+        public const float BevelShadow = 4f / 48f;   // 판 높이 중 그림자 몫
+        public static Sprite Bevel()
+        {
+            if (bevel != null) return bevel;
+            const int w = 32, h = 48, rad = 10, sh = 4;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float fx = x + .5f, fy = y + .5f;
+                    // 몸통(y ≥ sh)
+                    float cx = Mathf.Clamp(fx, rad, w - rad), cy = Mathf.Clamp(fy, sh + rad, h - rad);
+                    float d = Mathf.Sqrt((fx - cx) * (fx - cx) + (fy - cy) * (fy - cy));
+                    float body = Mathf.Clamp01(rad - d + .5f);
+                    float t = Mathf.Clamp01((fy - sh) / (h - sh));
+                    float b = Mathf.Lerp(.55f, 1f, Mathf.Pow(t, .7f));
+                    if (fy > h - 3.2f) b = 1f;                              // 위 테 빛
+                    else if (fy > h - 6f) b = Mathf.Max(b, .97f);
+                    if (fy < sh + 3.5f) b *= .72f;                          // 아래 안쪽 그늘
+                    // 그림자: 몸통을 아래로 3px 옮긴 모양, 부드럽게
+                    float sy = Mathf.Clamp(fy + 3f, sh + rad, h - rad);
+                    float sd = Mathf.Sqrt((fx - cx) * (fx - cx) + (fy + 3f - sy) * (fy + 3f - sy));
+                    float shadow = Mathf.Clamp01((rad + 1.5f - sd) / 3f) * .6f;
+                    float a = body + shadow * (1 - body);
+                    float rgb = a > 0 ? b * body / a : 0;
+                    byte v = (byte)(Mathf.Clamp01(rgb) * 255);
+                    px[y * w + x] = new Color32(v, v, v, (byte)(Mathf.Clamp01(a) * 255));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            bevel = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(rad + 1, 0, rad + 1, 0));
+            return bevel;
+        }
+
         // 둥근 네모(9칸 늘림) — 모서리 반지름 10px 판
         public static Sprite Rounded()
         {

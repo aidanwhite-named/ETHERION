@@ -588,6 +588,39 @@ namespace Etherion.EditorTools
             Shot(Path.Combine(dir, "login_offline.png"), 1600, 720, root => { var l = new LoginScreen(root, D); l.ShowOffline(size, "https://example.invalid"); });
         }
 
+        // 6단계 Task 3: 타이틀 · 대기실(덱 · 전적 탭 · 채팅 · 공지) · 컴퓨터와 대전 창
+        public static void CaptureLobby()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var g = D.Manifest.groups;
+            var deck = new Newtonsoft.Json.Linq.JObject(); foreach (var kv in D.STARTER_DECKS[g[1]]) deck[kv.Key] = kv.Value;
+            var me = Newtonsoft.Json.Linq.JObject.FromObject(new { id = "가람", gold = 12840, group = g[1], stats = new { w = 41, l = 23 } });
+            me["owned"] = new Newtonsoft.Json.Linq.JObject { [g[0]] = true, [g[1]] = true, [g[5]] = true };
+            me["decks"] = new Newtonsoft.Json.Linq.JObject { [g[1]] = new Newtonsoft.Json.Linq.JObject { ["name"] = "용숨 불꽃 덱", ["cards"] = deck }, [g[0]] = new Newtonsoft.Json.Linq.JObject { ["name"] = "고치는 중", ["cards"] = new Newtonsoft.Json.Linq.JObject() } };
+            var chat = new LobbyChat(new Net(new HelloOnly(), "http://gallery"));
+            chat.Take(Newtonsoft.Json.Linq.JObject.Parse("{msgs:[{n:1,from:'바람결',text:'오늘 첫 판 이겼어요!'},{n:2,from:'관리자',admin:true,text:'새 시즌이 열렸습니다. 모두 행운을.'},{n:3,from:'가람',text:'유니티판 대기실에서 인사합니다'},{n:4,from:'달빛',text:'어려움 상대 덱 너무 세요 ㅠ'}],n:4,nv:2,online:7,notices:[{id:'a',text:'12월 6일 새벽 2시~3시 서버 점검이 있습니다.'}]}"));
+            var size = new Vector2(1600, 720);
+            Shot(Path.Combine(dir, "menu_title.png"), 1600, 720, root => { var t = new TitleScreen(root); t.Show(size); });
+            Shot(Path.Combine(dir, "menu_lobby.png"), 1600, 720, root =>
+            {
+                var l = new LobbyScreen(root, D); l.Chat = chat; l.Show(size, me);
+                var b = new TopBar(root); b.Current = "lobby"; b.Show(size, me, "대기실", true);
+            });
+            Shot(Path.Combine(dir, "menu_lobby_stats.png"), 1600, 720, root =>
+            {
+                var l = new LobbyScreen(root, D); l.Chat = chat; l.Show(size, me);
+                var r = (RectTransform)root.Find("Lobby/Tab_stats"); l.Tap(new Vector2(r.anchoredPosition.x + 10, -r.anchoredPosition.y + 10));
+                var b = new TopBar(root); b.Current = "lobby"; b.Show(size, me, "대기실", true);
+                PlayerPrefs.DeleteKey("etherion.pref.lobbyTab");
+            });
+            Shot(Path.Combine(dir, "menu_ai.png"), 1600, 720, root =>
+            {
+                var l = new LobbyScreen(root, D); l.Chat = chat; l.Show(size, me);
+                var b = new TopBar(root); b.Show(size, me, "대기실", true);
+                var a = new AiSetupPanel(root, D); a.Show(size, ok => { }); a.Pick(g[4], "hard");
+            });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

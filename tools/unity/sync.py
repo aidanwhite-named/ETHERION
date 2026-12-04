@@ -8,6 +8,7 @@
   Resources/Art/cards/           img/cards/*.jpg|png (Task 4) — 가로 · 세로가 4의 배수가 아니면(750×600) 가운데를 4의 배수로 잘라(748×600) 다시 쓴다:
                                  BC(PC) · ETC2(폰) 압축은 4의 배수만 되고, 아니면 Unity가 압축 없이 넣는다(APK 630MB가 됐다). 카드 틀이 가장자리를 덮는다
   Resources/Art/ui/**            img/ui/**/*.png|jpg — 하위 폴더 그대로(src/ 원본 폴더 빼고). .webp(연출 그림)는 Unity가 못 읽어 4단계로
+  Resources/Art/title/           img/title/title_art_m.jpg (6단계 Task 3 타이틀 — 4K 원본은 옮기지 않음)
   Resources/Audio/sfx/           audio/sfx/*.mp3 + index.json(→ index.json.txt — Resources의 TextAsset)
                                  이름 속 점은 "__"로(A1-01.atk.mp3 → A1-01__atk.mp3) — Resources.Load는 점 뒤를 확장자로 본다. AudioLib.Sfx가 같은 규칙으로 찾는다
                                  효과음 .ogg는 모두 Opus라 Unity가 못 읽는다(FSBTool "Failed decoding") — 같은 열쇠의 .mp3(128kbps)를 옮긴다
@@ -30,6 +31,7 @@ FONT_EXT = (".ttf", ".otf")
 MIRRORS = [
     ("img/cards", "Art/cards", (".jpg", ".png"), False, ()),
     ("img/ui", "Art/ui", (".jpg", ".png"), True, ("src",)),
+    ("img/title", "Art/title", ("title_art_m.jpg",), False, ()),   # 6단계 Task 3 타이틀 그림(1920×1080 하나만 — 확장자 자리에 이름 끝을 넣어 고른다)
     ("audio/sfx", "Audio/sfx", (".mp3",), False, ()),
     ("audio/bgm", "Audio/bgm", (".ogg",), False, ()),
 ]

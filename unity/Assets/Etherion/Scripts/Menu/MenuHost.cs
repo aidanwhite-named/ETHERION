@@ -1,0 +1,286 @@
+using System;
+using System.Threading.Tasks;
+using Etherion.Core.Ai;
+using Etherion.Core.Data;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Etherion.Client
+{
+    // 6단계 Task 3: 메뉴 장면 틀 — 타이틀 → (서버 확인 · 로그인) → 대기실, 위 띠 · 확인 창 · 컴퓨터와 대전 창 · 토스트.
+    //   한 번에 화면 하나(타이틀 · 로그인 · 대기실 — 앞으로 상점 · 교역소 …도 여기에), 그 위에 창(확인 · 대전 고르기).
+    //   서버 주소가 없으면(오프라인 시험판) 타이틀 → 연습 대전 시작 화면(ShowPractice — 예전 StartScreen).
+    public sealed class MenuHost
+    {
+        readonly GameData D;
+        readonly Func<Vector2> size;
+        readonly ToastView toast;
+        public readonly TitleScreen Title;
+        public readonly LoginScreen Login;
+        public readonly LobbyScreen Lobby;
+        public readonly TopBar Bar;
+        public readonly AiSetupPanel AiSetup;
+        public readonly AskModal Ask;
+        public LobbyChat Chat { get; private set; }
+        Task<bool> boot;
+        Net hooked;
+        bool needLogin;
+
+        public Action<ResumeData> LaunchAi;   // 대기실에서 연 컴퓨터 판(내 저장 덱 · 맞춤 덱)
+        public Action ShowPractice;           // 연습 대전 시작 화면(오프라인)
+        public Func<ResumeData> PendingResume;  // 기기에 남은 이어할 판
+        public Action<ResumeData> Resume;
+        bool resumeAsked;
+        public bool WantsHome { get { return Online.LoggedIn || needLogin; } }
+
+        public MenuHost(RectTransform parent, GameData d, Func<Vector2> sizeOf, ToastView toastView)
+        {
+            D = d; size = sizeOf; toast = toastView;
+            Lobby = new LobbyScreen(parent, D);
+            Bar = new TopBar(parent);
+            Login = new LoginScreen(parent, D);
+            Title = new TitleScreen(parent);
+            AiSetup = new AiSetupPanel(parent, D);
+            Ask = new AskModal(parent);
+            Title.Entered = AfterTitle;
+            Login.Entered = msg => { HookNet(); ShowLobby(); Say(msg); };
+            Login.Practice = () => { Login.Hide(); ShowPractice?.Invoke(); };
+            Login.Reconnect = addr => { if (!string.IsNullOrEmpty(addr) && addr != Online.ServerAddress()) DeviceStore.Set(Online.KeyServer, addr); boot = null; Connect(); };
+            Lobby.Act = OnLobby;
+        }
+
+        public bool Open { get { return Title.Open || Login.Open || Lobby.Open || AiSetup.Open || Ask.Open; } }
+        public bool HasServer { get { return Online.ServerAddress() != null; } }
+
+        void Say(string msg) { if (!string.IsNullOrEmpty(msg)) toast.Show(msg, size()); }
+
+        // ── 타이틀 ── 서버 확인은 타이틀이 떠 있는 동안 미리 시작한다
+        public void ShowTitle()
+        {
+            HideAll();
+            Title.Foot = HasServer ? null : "오프라인 시험판 — 컴퓨터와 연습 대전";
+            Title.Show(size());
+            if (HasServer && boot == null) boot = Online.Boot();
+            Bgm.Scene("title");
+        }
+
+        void AfterTitle()
+        {
+            if (!HasServer) { ShowPractice?.Invoke(); return; }
+            if (Online.LoggedIn) { HookNet(); ShowLobby(); Say("다시 왔습니다, " + (string)Online.Net.Me["id"] + "."); return; }
+            Connect();
+        }
+
+        // 서버에 붙기 → 저장한 토큰으로 다시 들어가기 → 안 되면 로그인 화면 · 닿지 않으면 오프라인 창
+        public async void Connect()
+        {
+            HideAll();
+            Login.ShowConnecting(size());
+            if (boot == null || boot.IsCompleted && !boot.Result) boot = Online.Boot();
+            bool reached;
+            try { reached = await boot; } catch (Exception) { reached = false; }
+            if (!Login.Open) return;   // 기다리는 동안 다른 데로 감
+            if (Online.LoggedIn) { HookNet(); ShowLobby(); Say("다시 왔습니다, " + (string)Online.Net.Me["id"] + "."); }
+            else if (reached) Login.Show(size(), Online.Net);
+            else { boot = null; Login.ShowOffline(size(), Online.ServerAddress()); }
+        }
+
+        // 판이 끝나 돌아올 때: 로그인했으면 대기실, 아니면 연습 시작 화면
+        public void Home()
+        {
+            if (needLogin && Online.Ready) { needLogin = false; HideAll(); Login.Show(size(), Online.Net, "로그인이 끝났습니다. 다시 로그인해 주세요."); return; }
+            if (Online.LoggedIn) ShowLobby(); else ShowPractice?.Invoke();
+        }
+
+        void HookNet()
+        {
+            needLogin = false;
+            if (hooked == Online.Net) return;
+            if (hooked != null) { hooked.Lost -= OnLost; hooked.Changed -= OnChanged; }
+            hooked = Online.Net;
+            if (hooked != null) { hooked.Lost += OnLost; hooked.Changed += OnChanged; }
+            if (Chat != null) Chat.Stop();
+            Chat = hooked != null ? new LobbyChat(hooked) : null;
+            if (Chat != null) Chat.Changed += () => MainThread.Post(() => Lobby.ChatChanged());
+        }
+
+        void OnLost()
+        {
+            MainThread.Post(() =>
+            {
+                DeviceStore.Set(Online.KeyToken, null);
+                if (Chat != null) Chat.Stop();
+                needLogin = true;
+                if (Lobby.Open) Home();
+            });
+        }
+        void OnChanged() { MainThread.Post(() => { if (Lobby.Open) ShowLobby(); }); }
+
+        // ── 대기실 ──
+        public void ShowLobby()
+        {
+            if (!Online.LoggedIn) { Home(); return; }
+            Title.Hide(); Login.Hide();
+            var me = Online.Net.Me;
+            Lobby.Chat = Chat;
+            Lobby.Show(size(), me);
+            Bar.Current = "lobby";
+            Bar.Show(size(), me, "대기실", Bgm.Level != "off");
+            if (Chat != null) Chat.Start();
+            AskResume();
+        }
+
+        // 로그인한 뒤 처음 대기실에 올 때 한 번: 끝나지 않은 판이 기기에 있으면 묻는다
+        void AskResume()
+        {
+            if (resumeAsked || PendingResume == null) return;
+            resumeAsked = true;
+            var r = PendingResume();
+            if (r == null) return;
+            string Name(string g) { return g != null && D.T.GROUPS.ContainsKey(g) ? D.T.GROUPS[g].name : g; }
+            Ask.Ask(size(), "끝나지 않은 판", "라운드 " + BannerText.RoundOf(Mathf.Max(1, r.turn)) + " · " + Name(r.g0) + " 대 " + Name(r.g1) + " — 이어서 할까요?\n새로 시작하면 이 판은 지워집니다.", "지우기", false, "이어하기", true, 1, false, ok =>
+            {
+                if (!ok) { ResumeStore.Clear(); return; }
+                var again = PendingResume();
+                if (again == null) return;
+                HideAll();
+                Resume?.Invoke(again);
+            });
+        }
+
+        void HideAll()
+        {
+            Title.Hide(); Login.Hide(); Lobby.Hide(); Bar.Hide(); AiSetup.Hide(); Ask.Close();
+            if (Chat != null) Chat.Stop();
+        }
+
+        // 판을 열 때
+        public void HideForMatch() { HideAll(); }
+
+        static readonly (string key, string name, int task)[] Later =
+        {
+            ("shop", "상점", 5), ("trade", "교역소", 7), ("journal", "퀘스트 · 수첩", 8), ("tutorial", "튜토리얼", 11), ("map", "카일란 지도", 11), ("chronicle", "연대기", 11), ("admin", "관리자 보관소", 12),
+        };
+
+        void OnNav(string key)
+        {
+            switch (key)
+            {
+                case "lobby": ShowLobby(); return;
+                case "sound":
+                    {
+                        bool on = Bgm.Toggle(); if ((Sfx.Level != "off") != on) Sfx.Toggle();
+                        Say(on ? "소리를 켰습니다." : "소리를 껐습니다.");
+                        Bar.Show(size(), Online.Net != null ? Online.Net.Me : null, "대기실", Bgm.Level != "off");
+                        return;
+                    }
+                case "exit": AskExit(); return;
+            }
+            foreach (var l in Later) if (l.key == key) { Say(l.name + "은(는) Unity판에 곧 옮겨 옵니다(6단계 Task " + l.task + ")."); return; }
+        }
+
+        void AskExit()
+        {
+            Ask.Ask(size(), "게임에서 나갈까요?", "처음 화면으로 돌아갑니다. 다시 들어오려면 로그인해야 합니다.", "취소", false, "나가기", true, 1, false, async ok =>
+            {
+                if (!ok) return;
+                HideAll();
+                if (Online.Net != null) { await Online.Net.Logout(); DeviceStore.Set(Online.KeyToken, null); }
+                ShowTitle();
+            });
+        }
+
+        void OnLobby(string act)
+        {
+            switch (act)
+            {
+                case "locked": Say("보유하지 않은 덱입니다."); return;
+                case "unplayable": Say("저장된 " + D.RULES.deckSize + "장 덱이 있어야 대전할 수 있습니다."); return;
+                case "editor": Say("덱 조정실은 Unity판에 곧 옮겨 옵니다(6단계 Task 4)."); return;
+                case "pvp": Say("온라인 대전은 Unity판에 곧 옮겨 옵니다(6단계 Task 10)."); return;
+                case "send": SendChat(); return;
+                case "ai":
+                    if (!LobbyData.Playable(D, Lobby.Me, Lobby.Group)) { OnLobby("unplayable"); return; }
+                    AiSetup.Show(size(), ok => { if (ok) StartAi(); });
+                    return;
+            }
+        }
+
+        async void SendChat()
+        {
+            if (Chat == null) return;
+            var text = Lobby.ChatDraft;
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var r = await Chat.Say(text);
+            if (!r.ok) { Say(r.msg ?? "보내지 못했습니다."); return; }
+            Lobby.ChatDraft = "";
+            Sfx.Play("chat", .6f);
+        }
+
+        // 내 저장 덱 · 상대 깃발(무작위면 내 깃발 빼고) · 맞춤 덱(aiDeckFor — 덱 점수 100%, 시드로 정해짐) → 판
+        public ResumeData BuildAi(string g0, string opp, string diff, long seed) { return BuildAi(D, Online.Net.Me, g0, opp, diff, seed); }
+        public static ResumeData BuildAi(GameData D, Newtonsoft.Json.Linq.JObject me, string g0, string opp, string diff, long seed)
+        {
+            var mine = LobbyData.Cards(D, me, g0);
+            if (opp == null)
+            {
+                var pool = D.Manifest.groups.FindAll(x => x != g0);
+                opp = pool[(int)(seed % pool.Count)];
+            }
+            var ai = AiDeck.AiDeckFor(D, opp, g0, mine, null, seed);
+            return new ResumeData
+            {
+                seed = seed, g0 = g0, g1 = opp, level = diff,
+                c0 = ResumeStore.List(mine), c1 = ResumeStore.List(ai.cards),
+                n0 = (string)me["id"], n1 = D.T.GROUPS[opp].ai ?? D.T.GROUPS[opp].name,
+            };
+        }
+
+        void StartAi()
+        {
+            long seed = (long)(uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue);
+            var r = BuildAi(Lobby.Group, AiSetup.Opp, AiSetup.Diff, seed);
+            HideAll();
+            LaunchAi?.Invoke(r);
+        }
+
+        // ── 매 프레임 · 누르기 · 키 ──
+        public void Tick(float dt)
+        {
+            Title.Tick(dt); Login.Tick(dt); Lobby.Tick(dt);
+        }
+
+        public void Tap(Vector2 p)
+        {
+            if (Ask.Open) { Ask.TapAt(p); return; }
+            if (AiSetup.Open) { AiSetup.Tap(p); return; }
+            if (Title.Open) { Title.Tap(p); return; }
+            if (Login.Open) { Login.Tap(p); return; }
+            if (Lobby.Open)
+            {
+                if (p.y <= TopBar.Height) { var k = Bar.Tap(p); if (k != null) { Sfx.Play("ui_click", .6f); OnNav(k); } return; }
+                Lobby.Tap(p);
+            }
+        }
+
+        // 쓴 키면 true(밖에서 더 쓰지 않음)
+        public bool Keys(Keyboard kbd)
+        {
+            if (kbd == null) return false;
+            bool esc = kbd.escapeKey.wasPressedThisFrame, enter = kbd.enterKey.wasPressedThisFrame || kbd.numpadEnterKey.wasPressedThisFrame;
+            if (Ask.Open) { if (esc) Ask.Choose(0); return true; }
+            if (AiSetup.Open) { if (esc) AiSetup.Choose(false); else if (enter) AiSetup.Choose(true); return true; }
+            if (Title.Open) { if (enter) Title.Go(); return enter; }
+            if (Login.Open) return Login.Keys(kbd) || !esc;
+            if (Lobby.Open)
+            {
+                if (enter && Lobby.ChatFocused) { SendChat(); return true; }
+                if (esc) { AskExit(); return true; }
+                return Lobby.ChatFocused;   // 글을 치는 동안 M · N · F 키를 쓰지 않는다
+            }
+            return false;
+        }
+
+        public bool Typing { get { return Login.Open || (Lobby.Open && Lobby.ChatFocused); } }
+    }
+}

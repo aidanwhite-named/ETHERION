@@ -128,9 +128,9 @@ namespace Etherion.Client
             body.textWrappingMode = TextWrappingModes.Normal;
             for (int i = 0; i < 2; i++)
             {
-                btn[i] = Gfx.Image(panel.rectTransform, "B" + i, Gfx.Rounded(), new Color(.14f, .12f, .09f, 1));
-                Gfx.Outline(btn[i].rectTransform, Theme.LineGold);
-                btnT[i] = Gfx.Text(btn[i].rectTransform, "T", Theme.Body, 16, Theme.GoldHi, TextAlignmentOptions.Center); Gfx.Fill(btnT[i].rectTransform);
+                btn[i] = Gfx.Image(panel.rectTransform, "B" + i, Gfx.Bevel(), FlatButton.Secondary);
+                Gfx.Fill(Gfx.Outline(btn[i].rectTransform, Theme.Gold).rectTransform, 0, 40 * Gfx.BevelShadow, 0, 0);
+                btnT[i] = Gfx.Text(btn[i].rectTransform, "T", Theme.Body, 16, Theme.GoldHi, TextAlignmentOptions.Center); Gfx.Fill(btnT[i].rectTransform, 0, 40 * Gfx.BevelShadow + 1, 0, 0);
             }
             root.gameObject.SetActive(false);
         }
@@ -152,8 +152,9 @@ namespace Etherion.Client
             {
                 Gfx.Place(btn[i].rectTransform, new Rect(w / 2 - 200 + i * 210, h - 58, 190, 40));
                 btnT[i].text = labels[i];
-                btn[i].color = i == primary ? new Color32(0xb8, 0x8a, 0x2e, 0xff) : danger && i != primary ? new Color32(0x6a, 0x22, 0x1c, 0xff) : new Color(.14f, .12f, .09f, 1);
-                btnT[i].color = i == primary ? new Color32(0x1a, 0x12, 0x06, 0xff) : Theme.GoldHi;
+                btn[i].color = i == primary ? FlatButton.Primary : danger && i != primary ? new Color32(0xa8, 0x34, 0x2a, 0xff) : FlatButton.Secondary;
+                btnT[i].color = i == primary ? FlatButton.PrimaryInk : Theme.GoldHi;
+                btnT[i].fontStyle = i == primary ? FontStyles.Bold : FontStyles.Normal;
             }
         }
 

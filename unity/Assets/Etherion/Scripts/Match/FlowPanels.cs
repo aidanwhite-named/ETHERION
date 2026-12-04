@@ -50,17 +50,29 @@ namespace Etherion.Client
         public bool Enabled = true;
         public FlatButton(Transform parent, string name, string text, float size = 16)
         {
-            bg = Gfx.Image(parent, name, Gfx.Rounded(), new Color(.14f, .12f, .09f, 1));
-            Gfx.Outline(bg.rectTransform, Theme.LineGold);
+            bg = Gfx.Image(parent, name, Gfx.Bevel(), Secondary);
+            line = Gfx.Outline(bg.rectTransform, Theme.Gold);
             label = Gfx.Text(bg.rectTransform, "T", Theme.Body, size, Theme.GoldHi, TextAlignmentOptions.Center);
             label.text = text; Gfx.Fill(label.rectTransform);
         }
-        public void Place(Rect a) { Gfx.Place(bg.rectTransform, a); }
+        readonly Image line;
+        // 6단계: 입체 단추(Gfx.Bevel) — 주 단추 = 밝은 금(위) → 짙은 금(아래) · 짙은 갈색 굵은 글, 보조 = 청동빛 밤색 · 금 테 · 밝은 금 글
+        public static readonly Color Primary = new Color32(0xff, 0xcf, 0x6a, 0xff), Secondary = new Color32(0x5c, 0x45, 0x2a, 0xff);
+        public static readonly Color PrimaryInk = new Color32(0x2e, 0x1b, 0x04, 0xff);
+        public void Place(Rect a)
+        {
+            Gfx.Place(bg.rectTransform, a);
+            float sh = a.height * Gfx.BevelShadow;   // 그림자 몫을 빼고 테 · 글을 몸통에
+            Gfx.Fill(line.rectTransform, 0, sh, 0, 0);
+            if (label.rectTransform.anchorMin == Vector2.zero && label.rectTransform.anchorMax == Vector2.one) Gfx.Fill(label.rectTransform, 0, sh + 1, 0, 0);
+        }
         public void Style(bool primary)
         {
-            bg.color = primary ? new Color32(0xb8, 0x8a, 0x2e, 0xff) : new Color(.14f, .12f, .09f, 1);
-            label.color = primary ? new Color32(0x1a, 0x12, 0x06, 0xff) : Theme.GoldHi;
-            label.alpha = Enabled ? 1 : .4f;
+            bg.color = Enabled ? (primary ? Primary : Secondary) : (primary ? new Color(.55f, .48f, .36f, 1) : new Color(.26f, .23f, .2f, 1));
+            line.color = primary ? new Color32(0xff, 0xec, 0xb0, 0xff) : new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, .85f);
+            label.color = primary ? PrimaryInk : Theme.GoldHi;
+            label.fontStyle = primary ? FontStyles.Bold : FontStyles.Normal;
+            label.alpha = Enabled ? 1 : .45f;
         }
         public bool Visible { get { return bg.gameObject.activeInHierarchy; } }
         // 부모 기준 왼쪽 위 좌표로 맞았나(offset = 부모의 왼쪽 위 자리)
