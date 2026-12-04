@@ -142,6 +142,48 @@ namespace Etherion.EditorTools
                 Shot(Path.Combine(dir, "board_" + w + ".png"), w, 720, root => BoardView.Create(root).Render(snap, 0));
         }
 
+        // 입력 견본(Task 7): 사람 대 컴퓨터 판의 내 첫 준비 — 고르기 · 끄는 중 · 준비 완료 확인 창
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CapturePrep -etherionOut <폴더> -quit
+        public static void CapturePrep()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-etherionOut");
+            string dir = i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds");
+            var D = DataBundle.Shared;
+            var q = new System.Collections.Concurrent.BlockingCollection<System.Action>();
+            var cfg = Cfg(D, 4);
+            cfg.p0.isAI = false; cfg.p0.ai = JsNullable<string>.Null; cfg.p0.name = "나"; cfg.p1.name = "상대";
+            var s = new MatchSession(D, cfg, 0, w => new AiNormal(), q.Add);
+            s.Start();
+            while (!(s.Need.kind == NeedKind.Prep && s.Need.who == 0 && !s.AiThinking && s.PendingAiActs == null && s.Combat == null))
+            {
+                if (s.Need.kind == NeedKind.Mulligan && s.Need.who == 0) { s.Mulligan(new List<int>()); continue; }
+                if (s.Combat != null) { while (s.Combat.Pending != null && s.Combat.PendingPlayer == 0) s.AnswerCoin(false); s.CombatDone(); continue; }
+                if (s.PendingAiActs != null) { while (s.ApplyNextAiAct()) { } continue; }
+                System.Action a; if (q.TryTake(out a, 30000)) a(); else throw new System.Exception("no think result");
+            }
+            var me = s.M.players[0];
+            foreach (var step in new[] { "select", "drag", "ask" })
+                Shot(Path.Combine(dir, "prep_" + step + ".png"), 1600, 720, root =>
+                {
+                    var b = BoardView.Create(root);
+                    var pi = PrepInput.Attach(b, s);
+                    pi.Refresh();
+                    Rect home;
+                    var c0 = me.hand[1];
+                    b.HomeOf(c0.uid, out home);
+                    if (step == "select") { pi.PointerDown(home.center, false); pi.PointerUp(home.center); }
+                    if (step == "drag")
+                    {
+                        pi.ShowToast(InputRules.MsgNeedEmpty);
+                        pi.PointerDown(home.center, false);
+                        pi.PointerMove(home.center + new Vector2(10, -10));
+                        pi.PointerMove(new Vector2(b.Layout.slotsBot[1].center.x + 30, b.Layout.slotsBot[1].center.y + 20));
+                    }
+                    if (step == "ask") { pi.Tick(1); pi.Key("enter"); }
+                });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

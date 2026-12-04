@@ -10,9 +10,26 @@ namespace Etherion.Client
     // 3단계 Task 6: 판(Match)을 한 장면으로 그린다 — 보는 사람(viewer)이 아래쪽.
     //   Render는 몇 번 불러도 같은 나무가 된다: 카드는 uid마다 CardView 하나를 다시 쓰고(크기가 바뀌면 새로), 사라진 카드만 지운다.
     //   누르기 · 끌기 · 연출은 Task 7 이후. 여기는 "지금 판이 어떻게 보이는가"만.
+    // 화면 상태(판 밖): 고른 것 · 끄는 카드 · 빛낼 곳 · 내 입력 차례인가 — PrepInput이 채운다
+    public sealed class BoardUi
+    {
+        public bool ctrl;
+        public Sel sel;
+        public int dragUid = -1;
+        public InputRules.Targets? glow;
+        public bool shuffleOk;
+    }
+
     public sealed class BoardView : MonoBehaviour
     {
-        RectTransform root, slotLayer, cardLayer, backLayer;
+        public const float RaiseSel = 18;          // 고른 핸드 카드가 올라오는 높이
+        RectTransform root, slotLayer, cardLayer, backLayer, overLayer;
+        Image selMark, glowAltar, glowPyre, shuffleBtn;
+        TMPro.TMP_Text shuffleT;
+        readonly Dictionary<int, Rect> homes = new Dictionary<int, Rect>();
+        readonly Dictionary<int, Zone> where = new Dictionary<int, Zone>();
+        readonly List<int> handOrder = new List<int>();
+        int viewerNow;
         Image bg;
         readonly Image[] slotTop = new Image[5], slotBot = new Image[5];
         readonly Dictionary<int, CardView> cards = new Dictionary<int, CardView>();
@@ -56,8 +73,27 @@ namespace Etherion.Client
             PyreOpp = new PyreView(parts, "PyreOpp"); PyreMe = new PyreView(parts, "PyreMe");
             DeckOpp = new DeckView(parts, "DeckOpp"); DeckMe = new DeckView(parts, "DeckMe");
             LifeOpp = new LifeGem(parts, "LifeOpp"); LifeMe = new LifeGem(parts, "LifeMe");
+            glowAltar = Glow(parts, "GlowAltar"); glowPyre = Glow(parts, "GlowPyre");
+            shuffleBtn = Gfx.Image(parts, "Shuffle", Gfx.Rounded(), new Color(.12f, .1f, .08f, .95f));
+            Gfx.Outline(shuffleBtn.rectTransform, Theme.LineGold);
+            shuffleT = Gfx.Text(shuffleBtn.rectTransform, "T", Theme.Body, 14, Theme.GoldHi, TMPro.TextAlignmentOptions.Center);
+            shuffleT.text = "셔플 <size=10><color=#b9b2a0>S</color></size>"; Gfx.Fill(shuffleT.rectTransform);
             backLayer = Gfx.Fill(Gfx.Node(root, "OppHand"));
             cardLayer = Gfx.Fill(Gfx.Node(root, "Cards"));
+            overLayer = Gfx.Fill(Gfx.Node(root, "Over"));
+            selMark = Gfx.Image(overLayer, "SelMark", Gfx.RoundedLine(), Theme.GoldHi);
+            selMark.pixelsPerUnitMultiplier = .4f;   // 테두리 두께 ×2.5
+            selMark.gameObject.SetActive(false);
+        }
+
+        // 위에 덮을 것(크게 보기 · 알림 · 확인 창)을 놓는 층
+        public RectTransform OverLayer { get { return overLayer; } }
+
+        static Image Glow(RectTransform parent, string name)
+        {
+            var g = Gfx.Image(parent, name, Gfx.RoundedLine(), CardView.OkRing);
+            g.pixelsPerUnitMultiplier = .5f; g.gameObject.SetActive(false);
+            return g;
         }
 
         Image SlotFrame(string name, int i)
@@ -75,8 +111,11 @@ namespace Etherion.Client
             return s.x < 10 || s.y < 10 ? new Vector2(1600, BoardLayout.RefH) : s;
         }
 
-        public void Render(Match m, int viewer)
+        public void Render(Match m, int viewer, BoardUi ui = null)
         {
+            ui = ui ?? new BoardUi();
+            viewerNow = viewer;
+            homes.Clear(); where.Clear(); handOrder.Clear();
             var L = BoardLayout.Compute(CanvasSize());
             Layout = L;
             var D = m.D;
@@ -87,6 +126,10 @@ namespace Etherion.Client
             {
                 Gfx.Place(slotTop[i].rectTransform, L.slotsTop[i]); Gfx.Place(slotBot[i].rectTransform, L.slotsBot[i]);
                 slotTop[i].gameObject.SetActive(i < D.RULES.slots); slotBot[i].gameObject.SetActive(i < D.RULES.slots);
+                bool lit = ui.glow.HasValue && ui.glow.Value.slots.Contains(i);
+                var line = slotBot[i].transform.Find("Line").GetComponent<Image>();
+                line.color = lit ? CardView.OkRing : new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, .22f);
+                line.pixelsPerUnitMultiplier = lit ? .5f : 1;
             }
 
             PlateOpp.Set(L.plateOpp, op.name, GroupName(D, op.group), op.isAI == true, m.attacker == op.idx, ArtLib.Ui("banner/" + op.group));
@@ -101,17 +144,92 @@ namespace Etherion.Client
             LifeMe.Set(L.lifeMe, me.life, D.RULES.lifeCap, me.hand.Count, false);
             string phase, ready; bool hot;
             PhaseLine(m, viewer, out phase, out ready, out hot);
-            Mid.Set(L, m.turn, phase, ready, hot);
+            Mid.Set(L, m.turn, phase, ready, hot && ui.ctrl);
+            var tb = L.toolBar;
+            Gfx.Place(shuffleBtn.rectTransform, new Rect(tb.x + 6, tb.y + 6, 92, tb.height - 12));
+            shuffleBtn.gameObject.SetActive(ui.ctrl);
+            shuffleT.alpha = ui.shuffleOk ? 1 : .4f;
+            GlowAt(glowAltar, L.altarMe, ui.glow.HasValue && ui.glow.Value.altar);
+            GlowAt(glowPyre, L.pyreMe, ui.glow.HasValue && ui.glow.Value.pyre);
 
             // 카드: 전장(상대 위 · 나 아래) → 내 핸드. 쓰인 uid를 모아 나머지를 지운다
             var seen = new HashSet<int>();
-            PlaceField(m, op, L.slotsTop, viewer, seen);
-            PlaceField(m, me, L.slotsBot, viewer, seen);
-            PlaceHand(m, me, L.handMe, viewer, seen);
+            PlaceField(m, op, L.slotsTop, viewer, seen, ui);
+            PlaceField(m, me, L.slotsBot, viewer, seen, ui);
+            PlaceHand(m, me, L.handMe, viewer, seen, ui);
             var gone = new List<int>();
             foreach (var kv in cards) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
             foreach (var u in gone) { Kill(cards[u].gameObject); cards.Remove(u); }
             PlaceOppHand(op.hand.Count, L.handOpp);
+            // 고른 카드 테두리
+            int su = ui.sel.IsHand ? ui.sel.uid : ui.sel.IsField && ui.sel.slot < me.field.Count && me.field[ui.sel.slot] != null ? me.field[ui.sel.slot].uid : -1;
+            Rect sr;
+            bool showSel = su >= 0 && su != ui.dragUid && homes.TryGetValue(su, out sr);
+            selMark.gameObject.SetActive(showSel);
+            if (showSel) { homes.TryGetValue(su, out sr); Gfx.Place(selMark.rectTransform, new Rect(sr.x - 4, sr.y - 4, sr.width + 8, sr.height + 8)); }
+        }
+
+        static void GlowAt(Image g, Rect a, bool on)
+        {
+            g.gameObject.SetActive(on);
+            if (on) Gfx.Place(g.rectTransform, new Rect(a.x - 6, a.y - 6, a.width + 12, a.height + 12));
+        }
+
+        // ── 누른 자리 찾기(Canvas 왼쪽 위 기준 좌표) ──
+        static bool In(Rect r, Vector2 p) { return p.x >= r.xMin && p.x <= r.xMax && p.y >= r.yMin && p.y <= r.yMax; }
+
+        // 맨 위 카드: 내 핸드(오른쪽 것이 위) → 전장
+        public bool CardAt(Vector2 p, out int uid, out Zone at)
+        {
+            for (int i = handOrder.Count - 1; i >= 0; i--)
+                if (In(homes[handOrder[i]], p)) { uid = handOrder[i]; at = where[uid]; return true; }
+            foreach (var kv in where)
+                if (kv.Value.kind == ZoneKind.Slot && In(homes[kv.Key], p)) { uid = kv.Key; at = kv.Value; return true; }
+            uid = -1; at = Zone.None; return false;
+        }
+
+        public Zone ZoneAt(Vector2 p)
+        {
+            var L = Layout; int op = 1 - viewerNow;
+            for (int i = 0; i < L.slotsBot.Length; i++)
+            {
+                if (In(Grow(L.slotsBot[i], 4), p)) return Zone.Slot(viewerNow, i);
+                if (In(Grow(L.slotsTop[i], 4), p)) return Zone.Slot(op, i);
+            }
+            if (In(Grow(L.altarMe, 8), p)) return Zone.Altar(viewerNow);
+            if (In(Grow(L.altarOpp, 8), p)) return Zone.Altar(op);
+            if (In(Grow(L.pyreMe, 8), p)) return Zone.Pyre(viewerNow);
+            if (In(Grow(L.pyreOpp, 8), p)) return Zone.Pyre(op);
+            if (In(L.handMe, p)) return Zone.Hand(viewerNow);
+            return Zone.None;
+        }
+
+        public bool OnReady(Vector2 p) { return In(Layout.readyBox, p); }
+        public bool OnShuffle(Vector2 p) { return shuffleBtn.gameObject.activeSelf && In(Rect(shuffleBtn.rectTransform), p); }
+
+        // 핸드에서 x 자리에 놓으면 몇 번째가 되나(끄는 카드 빼고)
+        public int HandIndexAt(float x, int dragUid)
+        {
+            int k = 0;
+            foreach (var u in handOrder) if (u != dragUid && homes[u].center.x < x) k++;
+            return k;
+        }
+
+        public IReadOnlyList<int> HandOrder { get { return handOrder; } }
+        public bool HomeOf(int uid, out Rect r) { return homes.TryGetValue(uid, out r); }
+
+        static Rect Grow(Rect r, float d) { return new Rect(r.x - d, r.y - d, r.width + 2 * d, r.height + 2 * d); }
+        static Rect Rect(RectTransform t) { var a = t.anchoredPosition; var s = t.sizeDelta; return new Rect(a.x, -a.y, s.x, s.y); }
+
+        // 카드를 왼쪽 위 기준 (x, y)에 — 끄는 카드 · 돌아가는 카드
+        public void MoveCard(int uid, Vector2 topLeft, float scale = 1)
+        {
+            CardView v;
+            if (!cards.TryGetValue(uid, out v)) return;
+            var r = (RectTransform)v.transform;
+            r.anchoredPosition = new Vector2(topLeft.x, -topLeft.y);
+            r.localScale = new Vector3(scale, scale, 1);
+            v.transform.SetAsLastSibling();
         }
 
         static string GroupName(GameData D, string g)
@@ -153,7 +271,7 @@ namespace Etherion.Client
             return v;
         }
 
-        void PlaceField(Match m, Player p, Rect[] slots, int viewer, HashSet<int> seen)
+        void PlaceField(Match m, Player p, Rect[] slots, int viewer, HashSet<int> seen, BoardUi ui)
         {
             for (int i = 0; i < p.field.Count && i < slots.Length; i++)
             {
@@ -161,13 +279,14 @@ namespace Etherion.Client
                 if (it == null) continue;
                 var v = Card(it, CardSize.Field);
                 v.Bind(CardFace.Of(m, it, viewer, CardSize.Field));
-                PutAt(v, slots[i]);
+                if (it.uid != ui.dragUid) PutAt(v, slots[i]);
+                homes[it.uid] = slots[i]; where[it.uid] = Zone.Slot(p.idx, i);
                 seen.Add(it.uid);
             }
         }
 
         // 내 핸드: 카드 폭 = 높이 맞춤(최대 130), 넘치면 겹친다
-        void PlaceHand(Match m, Player p, Rect a, int viewer, HashSet<int> seen)
+        void PlaceHand(Match m, Player p, Rect a, int viewer, HashSet<int> seen, BoardUi ui)
         {
             int n = p.hand.Count;
             if (n == 0) return;
@@ -179,8 +298,10 @@ namespace Etherion.Client
                 var it = p.hand[i];
                 var v = Card(it, CardSize.Hand);
                 v.Bind(CardFace.Of(m, it, viewer, CardSize.Hand));
-                PutAt(v, new Rect(x0 + step * i, a.y + 4, w, w * 1.4f));
-                v.transform.SetAsLastSibling();
+                bool raised = ui.sel.IsHand && ui.sel.uid == it.uid;
+                var home = new Rect(x0 + step * i, a.y + 4 - (raised ? RaiseSel : 0), w, w * 1.4f);
+                if (it.uid != ui.dragUid) { PutAt(v, home); v.transform.SetAsLastSibling(); }
+                homes[it.uid] = home; where[it.uid] = Zone.Hand(p.idx); handOrder.Add(it.uid);
                 seen.Add(it.uid);
             }
         }
@@ -204,6 +325,7 @@ namespace Etherion.Client
         {
             var r = (RectTransform)v.transform;
             v.SetWidth(a.width);
+            r.localScale = Vector3.one;
             r.anchorMin = r.anchorMax = new Vector2(0, 1); r.pivot = new Vector2(0, 1);
             r.anchoredPosition = new Vector2(a.x, -a.y);
         }

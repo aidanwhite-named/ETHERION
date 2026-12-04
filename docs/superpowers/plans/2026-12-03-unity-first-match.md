@@ -288,6 +288,16 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
   - `PrepInputTests.Drop_RejectedAction_StateUnchanged`(Review Focus 3): 에테르가 모자란 카드를 칸에 놓으면 `Act`가 거짓, 판 canon 그대로, 카드 `CardView`가 핸드 자리로 돌아온다.
 - [ ] **Step 2~4** · **Step 5: 커밋** — `Unity: 준비 단계 입력`
 
+> **실제 진행 (2026-12-04)** — 계획과 다른 점:
+> - `FocusPanel.cs`에 크게 보기 · 고른 카드 단추와 함께 알림(`ToastView`) · 묻는 창(`AskModal`)도 둔다. Task 6에서 미룬 ZoomPanel이 이것이다.
+> - `PrepInput`은 UGUI 이벤트(EventSystem) 대신 Input System을 직접 읽고, 보드 · 단추 · 창을 Canvas 좌표로 찾는다(`BoardView.CardAt` · `ZoneAt`). 시험이 `PointerDown/Move/Up` · `Key` · `Tick`을 바로 부른다.
+> - 숫자 키 1–9는 `p.hand[k−1]`(Unity 핸드는 p.hand 차례로 놓는다 — 웹 v3.19.4 자리 고정은 아직 없음).
+> - 손가락 한 번 탭은 300ms를 기다리지 않고 바로 고른다(PC 먼저). 올려 두기 고르기(190ms) · 장착 아이템 앞뒤 바꾸기 · 시간 끝(46초)은 Task 8 이후.
+> - 놓을 수 없는 곳: 판이 거절하면 까닭(`CanPlay` · `ShuffleBlock` …)을 알림으로 보이고 카드가 300ms에 제자리로.
+> - 전장은 늘 왼쪽부터 찬다(Core `ActPlace`가 PackField) — 빈 칸 2에 끌어 놓아도 맨 왼쪽 빈 칸에 들어간다(웹과 같음).
+> - `MatchScreen`이 사람(0번) 대 컴퓨터가 되었다. 멀리건은 그대로 가져가고, 코인 다시 던지기 물음엔 "아니요"(화면은 Task 8~9).
+> - 시험: `InputRulesTests` 15 · `PrepInputTests` 3, EditMode 40/40. 견본 `docs/unity/shots/task7-prep-{select,drag,ask}.png`(`Gallery.CapturePrep`).
+
 ### Task 8: 판 흐름 — 시작 화면 · 멀리건 · 띠 · 드로우 · 턴 시계 · 컴퓨터 차례 · 결과
 
 **Files:**
