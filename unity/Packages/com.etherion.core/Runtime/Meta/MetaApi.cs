@@ -29,13 +29,13 @@ namespace Etherion.Core.Meta
             return f(x, target, args ?? new JArray());
         }
 
-        // args[i] (없으면 undefined = null), { "$user": id }는 모험가 객체
+        // args[i] (없으면 undefined = null), { "$user": id }는 모험가 객체(x.UserRefs일 때만)
         public static JToken A(MetaCtx x, JArray a, int i)
         {
             if (i >= a.Count) return null;
             var v = a[i];
             var o = v as JObject;
-            if (o != null && o.Count == 1 && o["$user"] != null && o["$user"].Type == JTokenType.String) return x.UserById((string)o["$user"]);
+            if (x.UserRefs && o != null && o.Count == 1 && o["$user"] != null && o["$user"].Type == JTokenType.String) return x.UserById((string)o["$user"]);
             return v;
         }
 

@@ -87,6 +87,8 @@ namespace Etherion.Core.Meta
         public double TzOffsetMs = 9 * 3600000.0;
         // Store._srvCall (rewards.js matchSrvEnd가 matchEnd를 부르는 동안만 참 — 이 부르기 하나의 상태)
         public bool SrvCall;
+        // MetaApi 인자 자리의 { "$user": id }를 모험가 객체로 바꾸는가(정답 기록기의 꼴). 서버는 끈다 — 기기가 보낸 인자는 JS처럼 그대로
+        public bool UserRefs = true;
 
         readonly Func<double> _clock;
         readonly Func<double> _random;

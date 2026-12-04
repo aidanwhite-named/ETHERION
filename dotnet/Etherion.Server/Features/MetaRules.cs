@@ -49,6 +49,12 @@ namespace Etherion.Server.Features
         JObject FreshDeck(string g);
         JObject SaveDeck(JObject u, string g, JObject cards, string name);
         void MatchStart(JObject u, JObject info);
+        // MetaApi 이름으로 부르기(server.js runOp의 Store[fn] · /api/trade의 TradeLocal[fn]) — cur: Store.user(). save는 부르는 쪽(ops · trade)이 한다.
+        //   기기가 보낸 인자는 그대로(정답 기록기의 { "$user": id } 바꾸기 없음). 돌려준 C# null = undefined
+        bool Has(string fn);
+        JToken Call(string fn, JObject cur, JToken target, JArray args);
+        // R.pilOkDays(t) — 서버 시계의 오늘 · 어제 날짜 열쇠
+        JArray PilOkDays(double t);
     }
 
     // Core Meta(unity/Packages/com.etherion.core/Runtime/Meta — js/store.js · economy.js · trade.js · level.js · rewards.js · quests.js를 옮긴 것)로 부르는 구현.
@@ -158,6 +164,20 @@ namespace Etherion.Server.Features
             var r = Etherion.Core.Meta.Store.SaveDeck(Ctx(u), u, g == null ? null : new JValue(g), cards, name == null ? null : new JValue(name));
             if (r != null && JsValue.Truthy(r["ok"])) _save();   // store.js 154
             return r;
+        }
+
+        public bool Has(string fn) { return MetaApi.Has(fn); }
+
+        public JToken Call(string fn, JObject cur, JToken target, JArray args)
+        {
+            var x = Ctx(cur); x.UserRefs = false;
+            return MetaApi.Call(x, fn, target, args);
+        }
+
+        public JArray PilOkDays(double t)
+        {
+            var x = Ctx();
+            return new JArray(Pilgrim.DayKey(x, t), Pilgrim.DayKey(x, t - 86400e3));
         }
 
         public void MatchStart(JObject u, JObject info)

@@ -58,8 +58,10 @@ namespace Etherion.Server
         public readonly Matches Matches;   // 서버가 갖는 판(match.js) — 시험이 Match를 바꿔 끼우면 null
         public readonly Rooms Rooms;
         public readonly Lobby Lobby;
+        public readonly Ops Ops;           // /api/ops (server.js 358–433)
+        public readonly Trade Trade;       // /api/trade · 기한 정산 시계 (435–460)
         public readonly Features.Bots.Bots Bots;   // 서버 봇(server/bots) — 서버 판이 있을 때만
-        System.Threading.Timer _sweep, _prune, _roomSweep, _relaySweep, _lobbySweep, _matchSweep;
+        System.Threading.Timer _sweep, _prune, _roomSweep, _relaySweep, _lobbySweep, _matchSweep, _tradeSweep;
         WebApplication _app;
 
         EtherionServer(ServerOptions o)
@@ -133,6 +135,8 @@ namespace Etherion.Server
                 Bots.Mount(Api);
             }
             Accounts.MountSession(Api);
+            Ops = new Ops(this); Ops.Mount(Api);
+            Trade = new Trade(this); Trade.Mount(Api);
             Static = new StaticFiles(WebRoot, () => Now, e => Log.Error(e));   // 전환 기간 어댑터 (S6)
             Api.Static = ctx => Static.Serve(ctx, HttpApi.RawUrl(ctx));
         }
@@ -202,6 +206,7 @@ namespace Etherion.Server
             _relaySweep = new System.Threading.Timer(_ => Serial.Post(Relay.Sweep), null, 10000, 10000);   // 중계: 닫혔거나 소식 없는 것
             _lobbySweep = new System.Threading.Timer(_ => Serial.Post(Lobby.Sweep), null, 60000, 60000);   // 대기실: 접속 수 · 같은 글 기록
             if (Matches != null) _matchSweep = new System.Threading.Timer(_ => Serial.Post(Matches.Sweep), null, 5000, 5000);   // 판: 끊긴 사람 · 오래 끄는 단계 · 끝난 판
+            _tradeSweep = new System.Threading.Timer(_ => Serial.Post(Trade.Sweep), null, Trade.SweepMs, Trade.SweepMs);   // 거래 기한 정산 · 상대 보고 없는 온라인 판
             if (Bots != null) await Bots.Start();
             PrintHeader();
             if (Cfg.OpenBrowser) OpenBrowser("http://localhost:" + BoundPort.ToString(CultureInfo.InvariantCulture));
@@ -225,8 +230,8 @@ namespace Etherion.Server
             if (Bots != null) Bots.Stop();
             if (_sweep != null) { _sweep.Dispose(); _sweep = null; }
             if (_prune != null) { _prune.Dispose(); _prune = null; }
-            foreach (var t in new[] { _roomSweep, _relaySweep, _lobbySweep, _matchSweep }) if (t != null) t.Dispose();
-            _roomSweep = _relaySweep = _lobbySweep = _matchSweep = null;
+            foreach (var t in new[] { _roomSweep, _relaySweep, _lobbySweep, _matchSweep, _tradeSweep }) if (t != null) t.Dispose();
+            _roomSweep = _relaySweep = _lobbySweep = _matchSweep = _tradeSweep = null;
             if (_app == null) return;
             var a = _app; _app = null;
             await a.StopAsync();
