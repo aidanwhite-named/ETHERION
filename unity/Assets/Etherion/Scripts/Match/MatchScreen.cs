@@ -42,12 +42,23 @@ namespace Etherion.Client
         readonly HashSet<int> known = new HashSet<int>();
         readonly Countdown turnClock = Clocks.Turn();
         string clockKey;
+        // Task 12: 화면 맞춤 · 세로 덮개 · 뒤로 · 이어하기
+        ScreenFit fit;
+        RotateOverlay rotate;
+        ToastView homeToast;
+        readonly BackButton back = new BackButton();
+        ResumeRunner replay;
+        string level = "normal";
+        string savedKey;
+        bool Replaying { get { return replay != null && !replay.Live; } }
 
         void Start()
         {
             D = DataBundle.Shared;
             var canvas = Ui.Canvas("MatchCanvas", RefW, RefH);
-            canvasRoot = (RectTransform)canvas.transform;
+            var backdrop = Gfx.Image(canvas.transform, "Backdrop", null, Theme.Night); Gfx.Fill(backdrop.rectTransform);
+            fit = ScreenFit.Attach(canvas);
+            canvasRoot = fit.Frame;
             board = BoardView.Create(canvasRoot);
             banner = new PhaseBanner(board.OverLayer);
             mull = new MulliganPanel(canvasRoot);
@@ -57,7 +68,9 @@ namespace Etherion.Client
             spellPanel = new SpellCoinPanel(canvasRoot);
             result = new ResultPanel(canvasRoot);
             start = new StartScreen(canvasRoot, D);
-            start.Show(Size);
+            homeToast = new ToastView(canvasRoot);
+            rotate = new RotateOverlay(canvas.transform);
+            ShowStart();
             start.RunSelfCheck(D);
             Bgm.Scene("title");
             board.gameObject.SetActive(false);
@@ -65,23 +78,43 @@ namespace Etherion.Client
 
         Vector2 Size { get { var s = canvasRoot.rect.size; return s.x < 10 ? new Vector2(RefW, RefH) : s; } }
 
+        // 시작 화면(이어할 판이 있으면 "이어하기" 단추)
+        void ShowStart()
+        {
+            var r = ResumeStore.Load();
+            start.ResumeLabel = r == null ? null : "이어하기 — 라운드 " + BannerText.RoundOf(Mathf.Max(1, r.turn)) + " · " + GroupName(r.g0) + " 대 " + GroupName(r.g1);
+            start.Show(Size);
+        }
+
+        string GroupName(string g) { return g != null && D.T.GROUPS.ContainsKey(g) ? D.T.GROUPS[g].name : g; }
+
         // ── 판 시작 ──
-        void NewGame()
+        void NewGame() { NewGame(null); }
+
+        // resume이 있으면 그 판을 같은 시드로 열고 기록을 다시 둔 뒤 손을 넘긴다(ResumeRunner)
+        void NewGame(ResumeData resume)
         {
             var g = D.Manifest.groups;
-            var seed = (long)(uint)Random.Range(int.MinValue, int.MaxValue);   // 화면용 무작위 — 판에는 시드로만 들어간다(32비트)
-            string g0 = start.MyGroup, g1 = start.OppGroup ?? g[Random.Range(0, g.Count)];
-            SideCfg S(string name, string grp, bool ai) => new SideCfg { name = name, group = grp, cards = JsonCopy.IntMap(D.STARTER_DECKS[grp]), isAI = ai, ai = ai ? JsNullable<string>.Of(start.Level) : JsNullable<string>.Null };
-            var cfg = new MatchCfg { mode = "ai", speed = 1, seed = seed, verify = true, p0 = S("나", g0, false), p1 = S("상대", g1, true) };
-            string level = start.Level;
+            var meta = resume ?? new ResumeData
+            {
+                seed = (long)(uint)Random.Range(int.MinValue, int.MaxValue),   // 화면용 무작위 — 판에는 시드로만 들어간다(32비트)
+                g0 = start.MyGroup, g1 = start.OppGroup ?? g[Random.Range(0, g.Count)], level = start.Level,
+            };
+            var cfg = ResumeStore.Cfg(D, meta);
+            level = meta.level ?? "normal";
+            string lv = level;
             Detach();
-            session = new MatchSession(D, cfg, Human, i => level == "hard" ? (IMoveSource)new AiHard() : new AiNormal(), MainThread.Post);
+            if (resume == null) ResumeStore.Clear();
+            savedKey = null;
+            session = new MatchSession(D, cfg, Human, i => lv == "hard" ? (IMoveSource)new AiHard() : new AiNormal(), MainThread.Post);
+            replay = resume != null ? new ResumeRunner(session, ResumeStore.Entries(resume), resume.turn, resume.need) : null;
             board.gameObject.SetActive(true);
             Bgm.Scene("play");
             if (input == null)
             {
                 input = PrepInput.Attach(board, session);
-                input.Blocked = () => start.Open || mull.Open || result.Open || banner.Active || quitting || coinPanel.Open || spellPanel.Open;
+                input.Blocked = () => start.Open || mull.Open || result.Open || banner.Active || quitting || coinPanel.Open || spellPanel.Open || Replaying || rotate.Visible;
+                input.OnBack = Back;
                 input.HandLocked = () => now < handHold;
                 input.Decorate = Decorate;
                 input.OnSpeed = () => { Pace.Speed = Pace.Next(Pace.Speed); input.Refresh(); };
@@ -103,7 +136,58 @@ namespace Etherion.Client
             session.Over += OnOver;
             session.Failed += OnFailed;
             session.Start();
+            if (Replaying) input.ShowToast("지난 판을 이어 두는 중…");
             OnChanged();
+        }
+
+        // 이어 두기: 한 프레임에 12ms까지 기록을 둔다. 다 두면 지금 단계의 띠부터 화면이 넘겨받는다
+        void TickReplay()
+        {
+            if (!Replaying) return;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (Replaying && sw.ElapsedMilliseconds < 12)
+            {
+                if (!replay.Step()) break;
+                if (session.AiThinking && session.PendingAiActs == null) break;   // 생각 결과는 MainThread가 다음 프레임에 가져온다
+            }
+            if (replay.Live)
+            {
+                known.Clear(); foreach (var it in session.M.players[Human].hand) known.Add(it.uid);
+                firstShown = true; shownKey = null; aiNextAt = now;
+                input.ShowToast("이어서 둡니다.");
+                OnChanged();
+            }
+        }
+
+        // 저장(이어하기): 사람 차례가 올 때마다 · 앱이 내려가거나 꺼질 때
+        void SaveResume(bool force)
+        {
+            if (session == null || Replaying || quitting) return;
+            var m = session.M;
+            if (m.phase == "over" || m.vlog == null) return;
+            var n = session.Need;
+            string key = m.turn + ":" + n.kind + ":" + n.who;
+            if (!force && key == savedKey) return;
+            if (!force && !(n.who == Human && (n.kind == NeedKind.Prep || n.kind == NeedKind.Mulligan))) return;
+            savedKey = key;
+            ResumeStore.Save(ResumeStore.From(m.cfg, level, m.vlog, ResumeStore.NowMs, m.turn, n.kind.ToString()));
+        }
+
+        // 뒤로(Esc · 안드로이드 뒤로): 맨 위 창 → 결과 창 무시 → 판 중 항복 확인 → 시작 화면 두 번
+        void Back()
+        {
+            bool top = (input != null && input.Ask.Open) || coinPanel.Open;
+            bool inMatch = session != null && !start.Open && session.M.phase != "over";
+            switch (back.Press(top, result.Open, inMatch, now * 1000.0))
+            {
+                case BackAct.CloseTop:
+                    if (input != null && input.Ask.Open) input.Ask.Choose(0);
+                    else if (coinPanel.Flow != null) coinPanel.Flow.Close();
+                    break;
+                case BackAct.AskSurrender: if (!quitting && !Replaying) AskExit(); break;
+                case BackAct.QuitHint: homeToast.Show("한 번 더 누르면 게임을 끝냅니다.", Size); break;
+                case BackAct.Quit: Application.Quit(); break;
+            }
         }
 
         void OnAiReady() { aiNextAt = Mathf.Max(now + Pace.T(Pace.AiStart), busyUntil); }
@@ -178,7 +262,7 @@ namespace Etherion.Client
             if (e.StartsWith("sfx:", System.StringComparison.Ordinal)) { Sfx.Play(e.Substring(4)); return; }
             if (e.StartsWith("ether:", System.StringComparison.Ordinal)) input.ShowToast(e.EndsWith(":" + Human, System.StringComparison.Ordinal) ? "에테르 1로 코인을 다시 던졌습니다." : "상대가 에테르 1로 코인을 다시 던졌습니다.");
         }
-        void OnOver() { overAt = now + Pace.T(Pace.BeforeResult); }
+        void OnOver() { overAt = now + Pace.T(Pace.BeforeResult); ResumeStore.Clear(); }
         static void OnFailed(System.Exception e) { Debug.LogException(e); }
 
         // 지난 판의 알림을 끊는다(나가기 · 다시)
@@ -191,7 +275,7 @@ namespace Etherion.Client
 
         void OnChanged()
         {
-            if (session == null) return;
+            if (session == null || Replaying) return;   // 이어 두는 동안엔 띠 · 드로우 연출 없이
             input.Refresh();
             // 새로 손에 든 카드: 덱에서 날아온다(처음 나누기 · 멀리건 · 드로우 · 셔플)
             var hand = session.M.players[Human].hand.Select(h => h.uid).ToList();
@@ -239,6 +323,7 @@ namespace Etherion.Client
             {
                 if (!ok) return;
                 quitting = true;
+                ResumeStore.Clear();
                 session.Surrender();
                 GoHome();
             });
@@ -252,7 +337,8 @@ namespace Etherion.Client
             session = null;
             mull.Close(false); result.Hide(); banner.Hide(); banners.Clear();
             board.gameObject.SetActive(false);
-            start.Show(Size);
+            replay = null;
+            ShowStart();
             Bgm.Scene("title");
         }
 
@@ -263,9 +349,16 @@ namespace Etherion.Client
             now += dt;
             board.TickFx(dt);
             banner.Tick(dt);
-            Pointers();
+            homeToast.Tick(dt);
+            rotate.Tick();
+            if (!rotate.Visible) Pointers();
             SoundKeys();
+            var kbd = Keyboard.current;
+            if (kbd != null && kbd.escapeKey.wasPressedThisFrame && !rotate.Visible && (input == null || session == null || input.Blocked())) Back();
             if (session == null) return;
+            TickReplay();
+            SaveResume(false);
+            if (Replaying) return;
             var n = session.Need;
 
             // 띠: 앞 일이 끝난 뒤 차례로
@@ -334,8 +427,13 @@ namespace Etherion.Client
 
         void Pointers()
         {
+            if (input != null && input.Ask.Open)
+            {
+                // 판 입력이 막힌 동안(멀리건 · 코인 창) 뜬 확인 창은 여기서 누른다
+                if (input.Blocked()) { var fa = PointerFrame.Read(canvasRoot); if (fa.any && fa.up) input.Ask.TapAt(fa.at); }
+                return;
+            }
             if (!(start.Open || mull.Open || result.Open || coinPanel.Open)) return;
-            if (input != null && input.Ask.Open) return;
             var f = PointerFrame.Read(canvasRoot);
             if (coinPanel.Open) { if (f.any && f.up) coinPanel.Tap(f.at); return; }
             if (!f.any || !f.up) return;
@@ -345,6 +443,12 @@ namespace Etherion.Client
                 {
                     case StartScreen.Pick.Start: start.Hide(); NewGame(); break;
                     case StartScreen.Pick.Watch: SceneManager.LoadScene("Watch"); break;
+                    case StartScreen.Pick.Resume:
+                        {
+                            var r = ResumeStore.Load();
+                            if (r == null) { ShowStart(); break; }
+                            start.Hide(); NewGame(r); break;
+                        }
                 }
                 return;
             }
@@ -356,6 +460,12 @@ namespace Etherion.Client
             }
         }
 
-        void OnApplicationPause(bool paused) { if (session == null) return; if (paused) session.Pause(); else session.Resume(); }
+        void OnApplicationPause(bool paused)
+        {
+            if (session == null) return;
+            if (paused) { SaveResume(true); session.Pause(); } else session.Resume();
+        }
+
+        void OnApplicationQuit() { SaveResume(true); }
     }
 }

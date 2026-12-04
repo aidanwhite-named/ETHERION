@@ -29,6 +29,7 @@ namespace Etherion.Client
 
         // 판 흐름(MatchScreen)이 끼우는 것: 입력을 막을 때(멀리건 · 결과 · 시작 화면) · 핸드 잠금(드로우) · 띠 꾸미기 · 도구 단추
         public Func<bool> Blocked = () => false;
+        public Action OnBack;   // Esc인데 닫거나 풀 것이 없을 때(Task 12 뒤로 차례)
         public Func<bool> HandLocked = () => false;
         public Action<BoardUi> Decorate;
         public Action OnSpeed, OnExit;
@@ -351,6 +352,7 @@ namespace Etherion.Client
                 if (key == "escape") ask.Choose(0);
                 return;
             }
+            if (key == "escape" && Selected.kind == SelKind.None && InspectUid < 0 && PeekId == null) { if (OnBack != null) OnBack(); return; }
             var cmd = InputRules.Key(M, MeP, Ctrl, Selected, key, HandLocked());
             if (cmd.kind == CmdKind.Ready) { TryReady(false); return; }
             if (cmd.kind == CmdKind.Deselect) { InspectUid = -1; PeekId = null; }

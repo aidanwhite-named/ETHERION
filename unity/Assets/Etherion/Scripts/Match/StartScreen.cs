@@ -12,14 +12,15 @@ namespace Etherion.Client
     // 3단계 Task 8: 시작 화면 — 내 깃발(9) · 상대(무작위 또는 고르기) · 컴퓨터 보통/어려움 · 대전 시작 · 컴퓨터끼리 보기 · 자체 검사 줄.
     public sealed class StartScreen
     {
-        public enum Pick { None, Start, Watch }
+        public enum Pick { None, Start, Watch, Resume }
 
         readonly RectTransform root;
         readonly Image bg;
         readonly TMP_Text title, mineHead, oppHead, levelHead, check;
         readonly List<(string g, Image box, Image emb, TMP_Text name)> mine = new List<(string, Image, Image, TMP_Text)>();
         readonly List<(string g, Image box, Image emb, TMP_Text name)> opp = new List<(string, Image, Image, TMP_Text)>();
-        readonly FlatButton normal, hard, start, watch;
+        readonly FlatButton normal, hard, start, watch, resume;
+        public string ResumeLabel;   // 이어할 판이 있으면 단추 글(없으면 null — 단추를 숨김)
         Vector2 canvas;
 
         public string MyGroup { get; private set; }
@@ -40,6 +41,7 @@ namespace Etherion.Client
             foreach (var g in D.Manifest.groups) { opp.Add(Tile(g, D, "O")); }
             normal = new FlatButton(root, "Normal", "보통"); hard = new FlatButton(root, "Hard", "어려움");
             start = new FlatButton(root, "Start", "대전 시작", 20); watch = new FlatButton(root, "Watch", "컴퓨터끼리 보기");
+            resume = new FlatButton(root, "Resume", "이어하기", 17);
             check = Gfx.Text(root, "Check", Theme.Body, 14, Theme.Muted, TextAlignmentOptions.Center);
             MyGroup = D.Manifest.groups[0];
             OppGroup = null;
@@ -83,6 +85,9 @@ namespace Etherion.Client
             Gfx.Place(levelHead.rectTransform, new Rect(cx - 220, 456, 100, 40));
             normal.Place(new Rect(cx - 110, 456, 110, 40)); hard.Place(new Rect(cx + 10, 456, 110, 40));
             start.Place(new Rect(cx - 230, 530, 220, 56)); watch.Place(new Rect(cx + 10, 530, 220, 56));
+            resume.Place(new Rect(cx - 230, 598, 460, 40));
+            resume.bg.gameObject.SetActive(ResumeLabel != null);
+            if (ResumeLabel != null) resume.label.text = ResumeLabel;
             Gfx.Place(check.rectTransform, new Rect(0, size.y - 40, W, 24));
             Restyle();
         }
@@ -125,6 +130,7 @@ namespace Etherion.Client
             if (hard.Hit(p, Vector2.zero)) { Level = "hard"; Restyle(); return Pick.None; }
             if (start.Hit(p, Vector2.zero)) return Pick.Start;
             if (watch.Hit(p, Vector2.zero)) return Pick.Watch;
+            if (resume.Hit(p, Vector2.zero)) return Pick.Resume;
             return Pick.None;
         }
 
