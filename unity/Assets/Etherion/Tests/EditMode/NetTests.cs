@@ -127,7 +127,7 @@ namespace Etherion.Client.Tests
         // ── 진짜 서버 ──
         public sealed class LocalServer : IDisposable
         {
-            public readonly string Url, Dir; readonly Process p;
+            public readonly string Url, Dir; Process p; readonly string node, root, args;
             public LocalServer()
             {
                 Dir = Path.Combine(Path.GetTempPath(), "etherion-unity-net-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -135,17 +135,34 @@ namespace Etherion.Client.Tests
                 int port; var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop();
                 var cfg = new JObject { ["port"] = port, ["host"] = "127.0.0.1", ["adminPassword"] = Guid.NewGuid().ToString("N"), ["openBrowser"] = false, ["codeGapSec"] = 0 };
                 File.WriteAllText(Path.Combine(Dir, "config.json"), cfg.ToString());
-                string root = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..", ".."));
-                string node = new[] { "/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/node" }.FirstOrDefault(File.Exists) ?? "node";
-                p = Process.Start(new ProcessStartInfo(node, "\"" + Path.Combine(root, "server", "server.js") + "\" --config \"" + Path.Combine(Dir, "config.json") + "\" --data \"" + Path.Combine(Dir, "db.json") + "\" --no-open")
-                { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Dir });
-                p.OutputDataReceived += (s, e) => { }; p.ErrorDataReceived += (s, e) => { }; p.BeginOutputReadLine(); p.BeginErrorReadLine();
+                root = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, "..", ".."));
+                node = new[] { "/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/node" }.FirstOrDefault(File.Exists) ?? "node";
+                args = "\"" + Path.Combine(root, "server", "server.js") + "\" --config \"" + Path.Combine(Dir, "config.json") + "\" --data \"" + Path.Combine(Dir, "db.json") + "\" --no-open";
                 Url = "http://127.0.0.1:" + port;
+                Start();
+            }
+            void Start()
+            {
+                p = Process.Start(new ProcessStartInfo(node, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = Dir });
+                p.OutputDataReceived += (s, e) => { }; p.ErrorDataReceived += (s, e) => { }; p.BeginOutputReadLine(); p.BeginErrorReadLine();
                 var sw = Stopwatch.StartNew();
                 var probe = new Net(new HttpTransport(), Url);
                 while (sw.ElapsedMilliseconds < 20000) { if (Task.Run(() => probe.Hello()).GetAwaiter().GetResult()) return; System.Threading.Thread.Sleep(200); }
                 Dispose(); throw new Exception("로컬 서버가 켜지지 않음");
             }
+            // 저장하고 끄기(SIGTERM — 서버가 db.json을 씀) → db.json 고치기 → 같은 주소 · 같은 자료로 다시 켜기. 토큰(sessions)은 남는다
+            public void Restart(Action<JObject> edit)
+            {
+                using (var k = Process.Start(new ProcessStartInfo("/bin/kill", "-TERM " + p.Id) { UseShellExecute = false, CreateNoWindow = true })) k.WaitForExit(5000);
+                if (!p.WaitForExit(10000)) throw new Exception("로컬 서버가 꺼지지 않음");
+                var path = Path.Combine(Dir, "db.json");
+                var db = JObject.Parse(File.ReadAllText(path));
+                edit?.Invoke(db);
+                File.WriteAllText(path, db.ToString(Newtonsoft.Json.Formatting.None));
+                Start();
+            }
+            // 거래 시험: 등록 이틀 전 · 대전 3판(서버 tradeBlock 통과)
+            public static void Veteran(JObject db, string id) { var u = (JObject)db["users"][id]; u["created"] = (long)u["created"] - 3L * 86400000; u["stats"] = new JObject { ["w"] = 2, ["l"] = 1 }; }
             public void Dispose() { try { if (!p.HasExited) p.Kill(); } catch (Exception) { } try { Directory.Delete(Dir, true); } catch (Exception) { } }
         }
 

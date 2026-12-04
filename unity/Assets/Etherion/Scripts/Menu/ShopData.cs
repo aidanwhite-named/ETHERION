@@ -21,6 +21,9 @@ namespace Etherion.Client
         // 합성소(js/fusion.js RARE_FUSE · ORB, economy.js UPGRADE_COST · UPGRADE_SEALS, upgrades.js UPGRADE_OF)
         public sealed class Fuse { public int cost = 3, seals = 3; public string from = "uncommon", to = "rare"; public double @base = 14, power = 2, orbUnique = .08; public string orbName = "운명의 구슬"; public int orbDaily = 1; public Dictionary<string, double> adj = new Dictionary<string, double>(); public Dictionary<string, string> up = new Dictionary<string, string>(); }
         public Fuse fuse = new Fuse();
+        // 교역소(js/trade.js TRADE)
+        public sealed class Trade { public int maxCards = 6, maxShards = 1000000, maxOpen = 5, minStart = 10, stepMin = 10, noteMax = 60, defDur = 1440, newHours = 24, newMatches = 3, livePendMs = 120000; public double stepRate = .05; public List<(int min, string name)> durations = new List<(int, string)>(); }
+        public Trade trade = new Trade();
         public sealed class Block { public string h, p; public bool muted; public List<string> cols; public List<List<string>> rows; }
         public sealed class Section { public string key, title; public bool open; public List<Block> blocks = new List<Block>(); }
         public List<Section> odds = new List<Section>();
@@ -37,6 +40,13 @@ namespace Etherion.Client
             foreach (var p in ((JObject)o["cards"]).Properties()) { var a = (JArray)p.Value; m.cards[p.Name] = ((int)a[0], (int)a[1], (int)a[2] == 1); }
             foreach (var x in (JArray)o["known"]) m.known.Add((string)x);
             m.lead = (string)o["lead"];
+            if (o["trade"] is JObject tr)
+            {
+                var T = m.trade;
+                T.maxCards = (int)tr["maxCards"]; T.maxShards = (int)tr["maxShards"]; T.maxOpen = (int)tr["maxOpen"]; T.minStart = (int)tr["minStart"]; T.stepRate = (double)tr["stepRate"]; T.stepMin = (int)tr["stepMin"];
+                T.noteMax = (int)tr["noteMax"]; T.defDur = (int)tr["defDur"]; T.newHours = (int)tr["newHours"]; T.newMatches = (int)tr["newMatches"]; T.livePendMs = (int)tr["livePendMs"];
+                foreach (JArray d in (JArray)tr["durations"]) T.durations.Add(((int)d[0], (string)d[1]));
+            }
             if (o["fuse"] is JObject fu)
             {
                 var F = m.fuse;

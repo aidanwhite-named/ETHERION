@@ -21,6 +21,8 @@ namespace Etherion.Client
         }
 
         public static void Post(Action a) { if (a != null) queue.Enqueue(a); }
+        // 시험(EditMode — Update가 돌지 않음): 쌓인 일을 지금 돌린다
+        public static int Drain() { int n = 0; while (queue.TryDequeue(out var a)) { n++; try { a(); } catch (Exception e) { Debug.LogException(e); } } return n; }
 
         void Update()
         {

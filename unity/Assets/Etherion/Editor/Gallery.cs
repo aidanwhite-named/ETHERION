@@ -10,6 +10,7 @@ using Etherion.Core.Js;
 using Etherion.Core.State;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -750,6 +751,85 @@ namespace Etherion.EditorTools
             Shot(Path.Combine(dir, "menu_forge_fx.png"), 1600, 720, root => { var s = Make(root, upBase); s.Fx.Play(size, upBase, M.fuse.up[upBase], "up", 0, 3, null); s.Fx.Seek(1.3f); });
             Shot(Path.Combine(dir, "menu_forge_fx_burst.png"), 1600, 720, root => { var s = Make(root, upBase); s.Fx.Play(size, upBase, M.fuse.up[upBase], "up", 0, 3, null); s.Fx.Seek(1.8f); });
             Shot(Path.Combine(dir, "menu_forge_fx_done.png"), 1600, 720, root => { var s = Make(root, unc); s.Fx.Play(size, unc, outRare, "rare", .21, 3, null); s.Fx.Seek(4f); });
+        }
+
+        // 6단계 Task 7: 교역소(게시판 · 거래 창 · 꾸리기 · 실시간 거래 · 내 거래 · 소식)
+        public static void CaptureTrade()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var g = D.Manifest.groups; var f = g[1];
+            var size = new Vector2(1600, 720);
+            long now = ShopData.NowMs;
+            JObject P(string id, int k, int sh) { var a = TA.Blank(); if (id != null) TA.Add(a, id, k); a["shards"] = sh; return a; }
+            string Pick(int gi, int skip) { return CardFns.CardsOfGroup(D, g[gi % g.Count]).Where(c => !c.retired && string.IsNullOrEmpty(c.@base)).OrderByDescending(c => c.lv).Skip(skip).First().id; }
+            JObject Me()
+            {
+                var col = new JObject(); var deck = new JObject(); int i = 0;
+                foreach (var c in CardFns.CardsOfGroup(D, f)) { if (c.retired || !string.IsNullOrEmpty(c.@base)) continue; if (i % 3 == 0) col[c.id] = 1 + i % 3; i++; }
+                foreach (var kv in D.STARTER_DECKS[f]) { col[kv.Key] = System.Math.Max(kv.Value, (int?)col[kv.Key] ?? 0); deck[kv.Key] = kv.Value; }
+                var me = JObject.FromObject(new { id = "가람", gold = 12840, group = f });
+                me["created"] = now - 9L * 86400000; me["stats"] = new JObject { ["w"] = 14, ["l"] = 9 };
+                me["owned"] = new JObject { [f] = true }; me["collection"] = col;
+                me["decks"] = new JObject { [f] = new JObject { ["name"] = "용숨 불꽃 덱", ["cards"] = deck } };
+                return me;
+            }
+            JObject L(string id, string owner, string kind, JObject give, JObject want, double endsIn, string note, bool mine = false, JArray offers = null, bool openWant = false)
+            {
+                offers = offers ?? new JArray();
+                var open = offers.OfType<JObject>().Where(o => (string)o["state"] == "open").ToList();
+                JObject best = kind == "auction" ? open.OrderByDescending(o => TA.Shards(o)).FirstOrDefault() : null;
+                int minBid = best == null ? TA.Shards(want) : TA.Shards(best) + System.Math.Max(10, (int)System.Math.Ceiling(TA.Shards(best) * .05 / 10) * 10);
+                return new JObject
+                {
+                    ["id"] = id, ["owner"] = owner, ["kind"] = kind, ["created"] = now - 3600000, ["ends"] = now + endsIn, ["note"] = note, ["give"] = give, ["want"] = want, ["openWant"] = openWant,
+                    ["offers"] = offers, ["state"] = "open", ["mine"] = mine, ["open"] = open.Count, ["myOffer"] = null, ["joined"] = false, ["best"] = best, ["minBid"] = kind == "auction" ? minBid : (JToken)null, ["top"] = TA.TopGrade(D, give),
+                };
+            }
+            JObject O(string id, string by, JObject a, double ago, string st = "open", bool meets = false) { var o = (JObject)a.DeepClone(); o["id"] = id; o["by"] = by; o["at"] = now - ago; o["state"] = st; o["meets"] = meets; return o; }
+            var a1 = Pick(0, 0); var a2 = Pick(2, 1); var a3 = Pick(3, 0); var a4 = Pick(4, 2); var a5 = Pick(5, 0); var a6 = Pick(6, 1); var a7 = Pick(7, 0); var a8 = Pick(8, 3);
+            var g1 = P(a1, 1, 0); TA.Add(g1, a2, 2);
+            var board = new JArray(
+                L("T12", "하늘빛", "offer", g1, P(a3, 1, 200), 2 * 3600e3 + 840e3, "비술 덱 짜는 중, 레어 마법 구해요"),
+                L("T15", "모래바람", "auction", P(a4, 1, 0), P(null, 0, 300), 22 * 60e3, "급처", false, new JArray(O("T15-1", "새벽별", P(null, 0, 300), 600e3, "out"), O("T15-2", "가람", P(null, 0, 420), 120e3))),
+                L("T16", "가람", "offer", P(a5, 2, 0), P(null, 0, 900), 3 * 86400e3, "", true),
+                L("T18", "철새", "offer", P(a6, 1, 150), P(null, 0, 0), 5 * 3600e3, "아무 제안 받아요", false, null, true),
+                L("T19", "은하수", "auction", P(a7, 1, 0), P(a8, 1, 50), 26 * 3600e3, ""));
+            var held = P(a5, 2, 0);
+            var notices = new JArray(
+                new JObject { ["kind"] = "join", ["text"] = "교환 제안 #T16에 하늘빛님이 다른 제안으로 참여했습니다: “" + D.CARDS[a3].name + "” · 120 조각", ["at"] = now - 300e3, ["read"] = false, ["lid"] = "T16" },
+                new JObject { ["kind"] = "done", ["text"] = "거래 성사 #T9 — 올린 사람이 골라 철새님과 맞바꿨습니다. 내줌: “" + D.CARDS[a6].name + "” / 받음: 400 조각", ["at"] = now - 7200e3, ["read"] = true, ["lid"] = "T9" },
+                new JObject { ["kind"] = "out", ["text"] = "경매 #T7 — 더 높은 입찰(520 조각)이 들어와 맡긴 것을 돌려받았습니다: 480 조각", ["at"] = now - 86400e3 * 2, ["read"] = true, ["lid"] = "T7" });
+            var closed = (JObject)board[3].DeepClone(); closed["id"] = "T9"; closed["owner"] = "가람"; closed["mine"] = true; closed["state"] = "done"; closed["closed"] = now - 7200e3; closed["result"] = new JObject { ["by"] = "철새" }; closed["give"] = P(a6, 1, 0);
+            TradeScreen Make(RectTransform root, string tab)
+            {
+                var me = Me();
+                var t = new TradeScreen(root, D); t.Show(size, me, null, tab);
+                t.SetData(board, new JArray(board[2], board[1]), new JArray(closed), held, notices, now);
+                var b = new TopBar(root); b.Current = "trade"; b.TradeUnread = t.Unread; b.Show(size, me, "린데어 교역소", true);
+                return t;
+            }
+            Shot(Path.Combine(dir, "menu_trade.png"), 1600, 720, root => Make(root, "board"));
+            Shot(Path.Combine(dir, "menu_trade_detail.png"), 1600, 720, root => { var t = Make(root, "board"); t.Press("tile:T15"); });
+            Shot(Path.Combine(dir, "menu_trade_compose.png"), 1600, 720, root =>
+            {
+                var t = Make(root, "board"); t.Press("new");
+                var mine = t.PickList("give", t.C.pg, "").Where(c => new TradeData(D, Me()).Tradeable(c.id) > 0).Take(2).ToList();
+                foreach (var c in mine) t.PickAdd("give", c.id);
+                t.PickAdd("want", a3); t.C.want["shards"] = 150; t.Draw();
+            });
+            Shot(Path.Combine(dir, "menu_trade_mine.png"), 1600, 720, root => Make(root, "mine"));
+            Shot(Path.Combine(dir, "menu_trade_notices.png"), 1600, 720, root => Make(root, "notices"));
+            Shot(Path.Combine(dir, "menu_trade_live.png"), 1600, 720, root =>
+            {
+                var t = Make(root, "live"); var lv = t.Live;
+                var mine = t.PickList("live", t.LivePick, "").First().id;
+                lv.State = "open"; lv.Role = "host"; lv.Code = "K7Q2M";
+                lv.Receive(new JObject { ["t"] = "hi", ["name"] = "하늘빛", ["lv"] = 12, ["sig"] = TradeLive.Sig });
+                lv.Put(P(mine, 1, 100));
+                lv.Receive(new JObject { ["t"] = "put", ["cards"] = new JObject { [a3] = 1 }, ["shards"] = 0 });
+                lv.Receive(new JObject { ["t"] = "lock", ["on"] = true, ["k"] = lv.PairKey() });
+                t.Draw();
+            });
         }
 
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)

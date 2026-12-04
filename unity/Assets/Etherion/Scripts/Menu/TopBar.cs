@@ -19,6 +19,7 @@ namespace Etherion.Client
         readonly FlatButton sound, exit;
         Rect goldRect, crestRect;
         public string Current;
+        public int TradeUnread;   // 교역소 안 읽은 소식(단추 옆 숫자)
 
         static readonly (string key, string label)[] Nav =
         {
@@ -61,6 +62,7 @@ namespace Etherion.Client
                 bool on = key == Current, vis = key != "admin" || admin;
                 b.bg.gameObject.SetActive(vis);
                 if (!vis) continue;
+                if (key == "trade") b.label.text = TradeUnread > 0 ? "교역소 <size=80%><color=" + (on ? "#a3200f" : "#ff8a70") + "><b>" + (TradeUnread > 99 ? "99+" : TradeUnread.ToString()) + "</b></color></size>" : "교역소";
                 float w = b.label.GetPreferredValues(b.label.text).x + 26;
                 b.Place(new Rect(x, 12, w, 40)); b.Style(on);
                 x += w + 6;
