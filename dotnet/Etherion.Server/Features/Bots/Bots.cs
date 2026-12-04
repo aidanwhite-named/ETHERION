@@ -517,6 +517,7 @@ namespace Etherion.Server.Features.Bots
                     {
                         var crv = cr["view"] as JObject; var crc = cr["combat"] as JObject; var dn = done.ToArray();
                         var dr = await B.Brain.Call(() => ServerBot.NextCoin(D, crv, me, crc, dn), 8000, _cts.Token);
+                        CoinDump(crv, me, crc, dn, dr.Ok ? dr.Value : null);
                         if (!dr.Ok || dr.Value == null || string.IsNullOrEmpty(dr.Value.k)) break;
                         var d = dr.Value;
                         done.Add(d.k);
@@ -546,6 +547,17 @@ namespace Etherion.Server.Features.Bots
                     continue;
                 }
             }
+        }
+
+        // 시험용: ETHERION_BOT_COIN_DUMP=파일 이면 NextCoin의 입력 · 답을 한 줄씩 적는다(tools/csharp_server/coin_parity.js가 JS botCoin과 견줌)
+        static readonly string CoinDumpFile = Environment.GetEnvironmentVariable("ETHERION_BOT_COIN_DUMP");
+        static readonly object CoinDumpLock = new object();
+        static void CoinDump(JObject view, int me, JObject combat, string[] done, ServerBot.Coin d)
+        {
+            if (string.IsNullOrEmpty(CoinDumpFile)) return;
+            var o = new JObject { ["view"] = view, ["me"] = me, ["combat"] = combat, ["done"] = new JArray(done),
+                ["out"] = d == null ? (JToken)JValue.CreateNull() : new JObject { ["k"] = d.k, ["p"] = d.p, ["n"] = d.n, ["uid"] = d.uid, ["idx"] = d.idx == null ? (JToken)JValue.CreateNull() : d.idx.Value } };
+            lock (CoinDumpLock) File.AppendAllText(CoinDumpFile, o.ToString(Newtonsoft.Json.Formatting.None) + "\n");
         }
 
         // 내 준비 단계 (index.js 289–317): 생각 → 수를 그때 칸으로 바꿔 하나씩 → 전장 순서 맞추기 → 준비 완료
