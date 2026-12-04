@@ -18,6 +18,7 @@ namespace Etherion.Client
         public readonly TitleScreen Title;
         public readonly LoginScreen Login;
         public readonly LobbyScreen Lobby;
+        public readonly DeckEditor Editor;
         public readonly TopBar Bar;
         public readonly AiSetupPanel AiSetup;
         public readonly AskModal Ask;
@@ -37,6 +38,7 @@ namespace Etherion.Client
         {
             D = d; size = sizeOf; toast = toastView;
             Lobby = new LobbyScreen(parent, D);
+            Editor = new DeckEditor(parent, D);
             Bar = new TopBar(parent);
             Login = new LoginScreen(parent, D);
             Title = new TitleScreen(parent);
@@ -47,9 +49,16 @@ namespace Etherion.Client
             Login.Practice = () => { Login.Hide(); ShowPractice?.Invoke(); };
             Login.Reconnect = addr => { if (!string.IsNullOrEmpty(addr) && addr != Online.ServerAddress()) DeviceStore.Set(Online.KeyServer, addr); boot = null; Connect(); };
             Lobby.Act = OnLobby;
+            Editor.Act = OnEditor;
+            Editor.Toast = Say;
+            Editor.Confirm = (head, text, yes) =>
+            {
+                if (yes == null) { Ask.Ask(size(), head, text, "확인", true, "확인", true, 1, false, _ => { }); return; }
+                Ask.Ask(size(), head, text, "취소", false, "비우기", true, 1, true, ok => { if (ok) yes(); });
+            };
         }
 
-        public bool Open { get { return Title.Open || Login.Open || Lobby.Open || AiSetup.Open || Ask.Open; } }
+        public bool Open { get { return Title.Open || Login.Open || Lobby.Open || Editor.Open || AiSetup.Open || Ask.Open; } }
         public bool HasServer { get { return Online.ServerAddress() != null; } }
 
         void Say(string msg) { if (!string.IsNullOrEmpty(msg)) toast.Show(msg, size()); }
@@ -111,16 +120,16 @@ namespace Etherion.Client
                 DeviceStore.Set(Online.KeyToken, null);
                 if (Chat != null) Chat.Stop();
                 needLogin = true;
-                if (Lobby.Open) Home();
+                if (Lobby.Open || Editor.Open) Home();
             });
         }
-        void OnChanged() { MainThread.Post(() => { if (Lobby.Open) ShowLobby(); }); }
+        void OnChanged() { MainThread.Post(() => { if (Lobby.Open) ShowLobby(); else if (Editor.Open && Online.Net != null) Editor.Refresh(Online.Net.Me); }); }
 
         // ── 대기실 ──
         public void ShowLobby()
         {
             if (!Online.LoggedIn) { Home(); return; }
-            Title.Hide(); Login.Hide();
+            Title.Hide(); Login.Hide(); Editor.Hide();
             var me = Online.Net.Me;
             Lobby.Chat = Chat;
             Lobby.Show(size(), me);
@@ -150,7 +159,7 @@ namespace Etherion.Client
 
         void HideAll()
         {
-            Title.Hide(); Login.Hide(); Lobby.Hide(); Bar.Hide(); AiSetup.Hide(); Ask.Close();
+            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Bar.Hide(); AiSetup.Hide(); Ask.Close();
             if (Chat != null) Chat.Stop();
         }
 
@@ -166,7 +175,7 @@ namespace Etherion.Client
         {
             switch (key)
             {
-                case "lobby": ShowLobby(); return;
+                case "lobby": if (Editor.Open && Editor.F != null) Lobby.Select(Editor.F); ShowLobby(); return;
                 case "sound":
                     {
                         bool on = Bgm.Toggle(); if ((Sfx.Level != "off") != on) Sfx.Toggle();
@@ -196,11 +205,40 @@ namespace Etherion.Client
             {
                 case "locked": Say("보유하지 않은 덱입니다."); return;
                 case "unplayable": Say("저장된 " + D.RULES.deckSize + "장 덱이 있어야 대전할 수 있습니다."); return;
-                case "editor": Say("덱 조정실은 Unity판에 곧 옮겨 옵니다(6단계 Task 4)."); return;
+                case "editor": ShowEditor(Lobby.Group); return;
                 case "pvp": Say("온라인 대전은 Unity판에 곧 옮겨 옵니다(6단계 Task 10)."); return;
                 case "send": SendChat(); return;
                 case "ai":
                     if (!LobbyData.Playable(D, Lobby.Me, Lobby.Group)) { OnLobby("unplayable"); return; }
+                    AiSetup.Show(size(), ok => { if (ok) StartAi(); });
+                    return;
+            }
+        }
+
+        // ── 덱 조정실 ──
+        public void ShowEditor(string g)
+        {
+            if (!Online.LoggedIn) { Home(); return; }
+            var me = Online.Net.Me;
+            if (!LobbyData.Owns(me, g)) { Say("보유하지 않은 덱입니다."); return; }
+            Lobby.Hide(); if (Chat != null) Chat.Stop();
+            Editor.Show(size(), me, g, Online.Net);
+            Bar.Current = null;
+            Bar.Show(size(), me, "덱 조정실", Bgm.Level != "off");
+        }
+
+        void OnEditor(string act)
+        {
+            switch (act)
+            {
+                case "back":
+                    if (Editor.E != null && Editor.E.Dirty) Say("고치던 덱은 초안으로 남아 있습니다. 다시 오면 이어서 고칠 수 있습니다.");
+                    if (Editor.F != null) Lobby.Select(Editor.F);
+                    ShowLobby(); return;
+                case "shop": OnNav("shop"); return;
+                case "play":
+                    if (Editor.E == null || !Editor.E.CanPlay) return;
+                    Lobby.Select(Editor.F);
                     AiSetup.Show(size(), ok => { if (ok) StartAi(); });
                     return;
             }
@@ -247,7 +285,7 @@ namespace Etherion.Client
         // ── 매 프레임 · 누르기 · 키 ──
         public void Tick(float dt)
         {
-            Title.Tick(dt); Login.Tick(dt); Lobby.Tick(dt);
+            Title.Tick(dt); Login.Tick(dt); Lobby.Tick(dt); Editor.Tick(dt);
         }
 
         public void Tap(Vector2 p)
@@ -256,11 +294,20 @@ namespace Etherion.Client
             if (AiSetup.Open) { AiSetup.Tap(p); return; }
             if (Title.Open) { Title.Tap(p); return; }
             if (Login.Open) { Login.Tap(p); return; }
-            if (Lobby.Open)
+            if (Lobby.Open || Editor.Open)
             {
                 if (p.y <= TopBar.Height) { var k = Bar.Tap(p); if (k != null) { Sfx.Play("ui_click", .6f); OnNav(k); } return; }
-                Lobby.Tap(p);
+                if (Lobby.Open) Lobby.Tap(p); else Editor.Tap(p);
             }
+        }
+
+        // 화면의 포인터 한 프레임: 덱 조정실은 누름 · 끌기 · 굴리기를 모두 받고, 나머지는 뗄 때 누르기
+        public void Pointer(PointerFrame f)
+        {
+            if (!f.any) return;
+            if (Editor.Open && !Ask.Open && !AiSetup.Open && !(f.at.y <= TopBar.Height && !Editor.Dragging && !Editor.ZoomOpen && !Editor.CodeOpen))
+            { Editor.Pointer(f); return; }
+            if (f.up) Tap(f.at);
         }
 
         // 쓴 키면 true(밖에서 더 쓰지 않음)
@@ -272,6 +319,7 @@ namespace Etherion.Client
             if (AiSetup.Open) { if (esc) AiSetup.Choose(false); else if (enter) AiSetup.Choose(true); return true; }
             if (Title.Open) { if (enter) Title.Go(); return enter; }
             if (Login.Open) return Login.Keys(kbd) || !esc;
+            if (Editor.Open) return Editor.Keys(kbd);
             if (Lobby.Open)
             {
                 if (enter && Lobby.ChatFocused) { SendChat(); return true; }
@@ -281,6 +329,6 @@ namespace Etherion.Client
             return false;
         }
 
-        public bool Typing { get { return Login.Open || (Lobby.Open && Lobby.ChatFocused); } }
+        public bool Typing { get { return Login.Open || (Lobby.Open && Lobby.ChatFocused) || (Editor.Open && Editor.Typing); } }
     }
 }

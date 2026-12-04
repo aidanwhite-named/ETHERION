@@ -522,7 +522,7 @@ namespace Etherion.Client
                 return;
             }
             if (demo.Open) { var fd = PointerFrame.Read(canvasRoot); if (fd.any && fd.up && demo.Tap(fd.at)) ShowStart(); return; }
-            if (menus.Open) { var fl = PointerFrame.Read(canvasRoot); if (fl.any && fl.up) menus.Tap(fl.at); return; }
+            if (menus.Open) { var fl = PointerFrame.Read(canvasRoot); menus.Pointer(fl); return; }
             if (!(start.Open || mull.Open || result.Open || coinPanel.Open)) return;
             var f = PointerFrame.Read(canvasRoot);
             if (coinPanel.Open) { if (f.any && f.up) coinPanel.Tap(f.at); return; }

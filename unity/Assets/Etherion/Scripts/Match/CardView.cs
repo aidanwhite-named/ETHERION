@@ -15,7 +15,7 @@ namespace Etherion.Client
         public static readonly Color OkRing = new Color32(0x5f, 0xd1, 0x7f, 0xff);   // --ok-ring
         static readonly Color StatA = new Color32(0xff, 0xd2, 0xbf, 0xff), StatD = new Color32(0xd3, 0xe6, 0xff, 0xff), StatH = new Color32(0xff, 0xc9, 0xd1, 0xff);   // STYLE 3.3 작은 카드 숫자 색
         static readonly Color PinLock = new Color32(0xff, 0xe0, 0x8a, 0xff), PinUp = new Color32(0x8f, 0xe3, 0xa0, 0xff), PinDown = new Color32(0xff, 0x9b, 0x86, 0xff);
-        const float Ratio = 1.4f;
+        public const float Ratio = 1.4f;
 
         // frames.css 깃발별 글 상자 왼쪽(fl) · 스탯 열 오른쪽(fr) · 글 상자 아래(fb) · 스탯 열 아래(sb) · 스탯 글 크기(ss, em)
         struct FrameFit { public float fl, fr, fb, sb, ss, pipX; }

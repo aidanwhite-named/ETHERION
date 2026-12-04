@@ -25,7 +25,7 @@ namespace Etherion.Client
         readonly Image deckPanel, deckEmb;
         readonly TMP_Text deckName, deckSub, deckCount, grades, colL, colR, tip;
         readonly FlatButton[] tabs = new FlatButton[3];
-        readonly FlatButton goAi, goPvp;
+        readonly FlatButton goAi, goPvp, goEdit;
         readonly Image noticeBox, chatBox; readonly TMP_Text noticeText, chatHead, chatLog;
         readonly RectTransform chatClip;
         readonly TextBox chatIn; readonly FlatButton chatSend;
@@ -80,6 +80,7 @@ namespace Etherion.Client
             grades = Gfx.Text(deckPanel.rectTransform, "Grades", Theme.Body, 13, Theme.Ink, TextAlignmentOptions.MidlineLeft);
             string[] tl = { "카드 구성", "내 전적", "퀘스트" };
             for (int i = 0; i < 3; i++) tabs[i] = new FlatButton(root, "Tab_" + TabKeys[i], tl[i], 14);
+            goEdit = new FlatButton(root, "GoEdit", "덱 조정실", 14);
             colL = Gfx.Text(deckPanel.rectTransform, "ColL", Theme.Body, 14, Theme.Ink, TextAlignmentOptions.TopLeft);
             colR = Gfx.Text(deckPanel.rectTransform, "ColR", Theme.Body, 14, Theme.Ink, TextAlignmentOptions.TopLeft);
             colL.textWrappingMode = colR.textWrappingMode = TextWrappingModes.Normal;
@@ -103,6 +104,7 @@ namespace Etherion.Client
         }
 
         public void Hide() { root.gameObject.SetActive(false); }
+        public void Select(string g) { if (LobbyData.Owns(Me, g) || Me == null) Group = g; }
 
         public void Show(Vector2 size, JObject me)
         {
@@ -223,11 +225,12 @@ namespace Etherion.Client
             deckEmb.sprite = ArtLib.Emblem(g);
             Gfx.Place(deckEmb.rectTransform, new Rect(14, 12, 64, 64));
             deckName.text = LobbyChat.Plain(LobbyData.DeckName(D, Me, g));
-            Gfx.Place(deckName.rectTransform, new Rect(90, 10, w - 220, 36));
+            Gfx.Place(deckName.rectTransform, new Rect(90, 10, w - 430, 36));
             deckSub.text = G.name + " · " + G.role + " · " + D.T.FACTIONS[G.faction].name;
             Gfx.Place(deckSub.rectTransform, new Rect(90, 48, w - 220, 22));
-            deckCount.text = n + "/" + D.RULES.deckSize + " · " + (ok ? "출전 가능" : "저장 필요"); deckCount.color = ok ? Theme.Good : Theme.Bad;
-            Gfx.Place(deckCount.rectTransform, new Rect(w - 200, 14, 186, 28));
+            bool draft = Me != null && Me["drafts"] is JObject drs && drs[g] != null;
+            deckCount.text = n + "/" + D.RULES.deckSize + " · " + (ok ? "출전 가능" : "저장 필요") + (draft ? "  <color=#f0b44c>· 고치던 초안 있음</color>" : ""); deckCount.color = ok ? Theme.Good : Theme.Bad;
+            Gfx.Place(deckCount.rectTransform, new Rect(w - 330, 14, 316, 28));
             var gsb = new StringBuilder();
             foreach (var (grade, k) in LobbyData.GradeCounts(D, cards))
             {
@@ -238,6 +241,7 @@ namespace Etherion.Client
             Gfx.Place(grades.rectTransform, new Rect(14, 84, w - 28, 22));
             float tx = px + 14;
             for (int i = 0; i < 3; i++) { tabs[i].Place(new Rect(tx + i * 112, py + 114, 104, 34)); tabs[i].Style(TabKeys[i] == Tab); }
+            goEdit.Place(new Rect(px + w - 14 - 120, py + 114, 120, 34)); goEdit.Style(false);
             float ly = 158, lh = h - ly - 30;
             Gfx.Place(colL.rectTransform, new Rect(16, ly, w / 2 - 22, lh));
             Gfx.Place(colR.rectTransform, new Rect(w / 2 + 6, ly, w / 2 - 22, lh));
@@ -324,6 +328,7 @@ namespace Etherion.Client
                 return;
             }
             for (int i = 0; i < 3; i++) if (tabs[i].Hit(p, Vector2.zero)) { Tab = TabKeys[i]; PlayerPrefs.SetString(PrefTab, Tab); Sfx.Play("ui_click", .6f); Layout(); return; }
+            if (goEdit.Hit(p, Vector2.zero)) { Act?.Invoke("editor"); return; }
             if (goAi.Hit(p, Vector2.zero)) { Act?.Invoke("ai"); return; }
             if (goPvp.Hit(p, Vector2.zero)) { Act?.Invoke("pvp"); return; }
             if ((goAi.Visible && !goAi.Enabled) && (Inside(goAi, p) || Inside(goPvp, p))) { Act?.Invoke("unplayable"); return; }

@@ -621,6 +621,60 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 6단계 Task 4: 덱 조정실 — 보관함(가진 카드 · 덱 초안 47장) · 내 덱 거르기 · 크게 보기 · 덱 코드 창 · 넘침 경보
+        public static void CaptureEditor()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var g = D.Manifest.groups; var f = g[1];
+            var size = new Vector2(1600, 720);
+            Newtonsoft.Json.Linq.JObject Me()
+            {
+                var col = new Newtonsoft.Json.Linq.JObject(); var deck = new Newtonsoft.Json.Linq.JObject(); var draft = new Newtonsoft.Json.Linq.JObject();
+                int i = 0;
+                foreach (var c in CardFns.CardsOfGroup(D, f)) { if (c.retired) continue; if (i % 4 != 3) col[c.id] = 1 + i % 3; i++; }
+                foreach (var kv in D.STARTER_DECKS[f]) { col[kv.Key] = System.Math.Max(kv.Value, (int?)col[kv.Key] ?? 0); deck[kv.Key] = kv.Value; draft[kv.Key] = kv.Value; }
+                int cut = 0; foreach (var kv in D.STARTER_DECKS[f]) { if (cut >= 3) break; draft[kv.Key] = (int)draft[kv.Key] - 1; if ((int)draft[kv.Key] == 0) draft.Remove(kv.Key); cut++; }
+                var me = Newtonsoft.Json.Linq.JObject.FromObject(new { id = "가람", gold = 12840, group = f, stats = new { w = 41, l = 23 } });
+                me["owned"] = new Newtonsoft.Json.Linq.JObject { [g[0]] = true, [f] = true };
+                me["collection"] = col;
+                me["decks"] = new Newtonsoft.Json.Linq.JObject { [f] = new Newtonsoft.Json.Linq.JObject { ["name"] = "용숨 불꽃 덱", ["cards"] = deck } };
+                me["drafts"] = new Newtonsoft.Json.Linq.JObject { [f] = new Newtonsoft.Json.Linq.JObject { ["name"] = "용숨 불꽃 덱", ["cards"] = draft } };
+                string fr = null; foreach (var c in CardFns.CardsOfGroup(D, f)) if (c.type == "unit" && col[c.id] != null && deck[c.id] == null) { fr = c.id; break; }
+                if (fr != null) me["fresh"] = new Newtonsoft.Json.Linq.JObject { [fr] = 1 };
+                return me;
+            }
+            DeckEditor Make(RectTransform root)
+            {
+                var me = Me();
+                var e = new DeckEditor(root, D); e.Show(size, me, f, null);
+                var b = new TopBar(root); b.Show(size, me, "덱 조정실", true);
+                return e;
+            }
+            Shot(Path.Combine(dir, "menu_editor.png"), 1600, 720, root => Make(root));
+            Shot(Path.Combine(dir, "menu_editor_spell.png"), 1600, 720, root =>
+            {
+                var e = Make(root); e.E.PickKind(false, "spell", null); e.Draw(); e.E.PickGrade(false, ""); e.Draw();
+            });
+            Shot(Path.Combine(dir, "menu_editor_deck.png"), 1600, 720, root =>
+            {
+                var e = Make(root); e.Tap(e.ChipRect("scope", "deck").center);
+            });
+            Shot(Path.Combine(dir, "menu_editor_zoom.png"), 1600, 720, root =>
+            {
+                var e = Make(root); e.ShowZoom(e.VisibleIds[2]);
+            });
+            Shot(Path.Combine(dir, "menu_editor_code.png"), 1600, 720, root =>
+            {
+                var e = Make(root); e.ShowCode();
+            });
+            Shot(Path.Combine(dir, "menu_editor_full.png"), 1600, 720, root =>
+            {
+                var e = Make(root);
+                foreach (var id in e.VisibleIds) e.FillCard(id);
+                e.AddCard(e.VisibleIds[0]);
+            });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
