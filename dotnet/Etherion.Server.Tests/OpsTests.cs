@@ -53,6 +53,7 @@ namespace Etherion.Server.Tests
             {
                 var r = await Post("/api/login", new JObject { ["id"] = "admin", ["pw"] = AdminPw });
                 Assert.True((bool)r["ok"], (string)r["msg"]);
+                Assert.NotNull(r["me"]["seen"]);   // 응답의 me = db에 든 관리자(newSession이 적은 seen이 보인다 — dual.js가 찾은 차이)
                 return (string)r["token"];
             }
 

@@ -158,6 +158,7 @@ namespace Etherion.Server.Features
             Users.Remove(AID);
             if (u == null) throw new InvalidOperationException("TypeError: Cannot set properties of undefined (setting 'id')");
             u["id"] = AdminName; u.Remove("pw"); Users[AdminName] = u;
+            u = (JObject)Users[AdminName];   // 떼어 낸 JProperty가 아직 부모라 위 넣기는 복사본을 넣는다 — db에 든 그 객체를 돌려준다(seen 등이 응답에 보이게)
             Db.MarkDirty();
             return u;
         }
