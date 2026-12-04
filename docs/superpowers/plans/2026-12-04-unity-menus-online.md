@@ -36,3 +36,5 @@
 - EditMode: 통신 층은 가짜 응답으로(순서 · ack · 늦은 답 버림 · soft 바뀐 칸만), 화면은 그리기 · 누르기.
 - PlayMode: 로컬 Node 서버를 띄워 가입부터 대전 · 보상까지 자동 진행(AutoPilot 확장).
 - 서버를 띄우는 시험은 포트 · 데이터 폴더를 임시로, 끝나면 끈다.
+
+> **실제 진행 Task 1 (2026-12-04)**: `Scripts/Net/` — `Net`(js/net.js 옮김: 로그인 · 가입(동의 · 초대 · 메일 표) · 손님 · 메일 코드 · 다시 붙기 · 로그아웃, 작업 `Run`(동기, results[seq]) · `Queue`(setDraft · soft 합침) · `Flush` · `Ack` · `Settle`, `Apply`(늦은 rev 버림 · 보내지 않은 작업이 있으면 다음 답에 · 서버 정본 칸 = 서버 값 · 기기에서 바꾼 soft 칸은 지킴 · 다른 기기가 바꾼 soft 칸 받음 · fresh 지움 지킴), `SoftFlush`(바뀐 칸만 patch), `Trade`, 401 → `Lost`), `ITransport`(앱 `UnityTransport` · 시험 `HttpTransport`), `DeviceStore`(persistentDataPath/etherion/device.json), `Online`(서버 주소 = 기기 설정 → `Resources/server` → 없으면 오프라인 · 토큰 저장 · 60ms 늦게 보내기 · 3초 다시). 빌드에 운영 서버 주소를 넣는 것은 아직 안 함(사용자 결정 — 시험판이 실서버에 붙어도 되는지). 시험 `NetTests` 6(가짜 답 5 + **로컬 Node 서버**를 임시 설정 · 임시 db로 띄워 가입 → 덱 저장 → soft → 다른 Net으로 다시 붙기 → 로그아웃 → 다시 로그인).
