@@ -1,0 +1,135 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Etherion.Client;
+using Etherion.Core.Ai;
+using Etherion.Core.Combat;
+using Etherion.Core.Data;
+using Etherion.Core.Flow;
+using Etherion.Core.Js;
+using Etherion.Core.State;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Etherion.EditorTools
+{
+    // 카드 견본 그림(3단계 Task 5 확인용): 깃발마다 유닛 · 마법 · 아이템, 판 위 전장 유닛(수치 상태) · 숨은 상대 마법 · 낼 수 있는 핸드 · 크게 보기를
+    //   1600×720 한 장에 그려 PNG로. 쓰는 법(그래픽이 있는 배치 모드 — -nographics 빼고):
+    //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.Capture -etherionOut <png> -quit
+    public static class Gallery
+    {
+        public static void Capture()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-etherionOut");
+            string outPath = i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds", "gallery.png");
+            Render(outPath);
+        }
+
+        [MenuItem("Etherion/카드 견본 그림")]
+        public static void Menu() { Render(Path.Combine(Application.dataPath, "..", "Builds", "gallery.png")); }
+
+        static void Render(string outPath)
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            const int W = 1600, H = 720;
+            var camGo = new GameObject("Cam");
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Theme.Night; cam.orthographic = true;
+            var rtex = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+            cam.targetTexture = rtex;
+
+            var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler));
+            var canvas = canvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = cam; canvas.planeDistance = 5;
+            var sc = canvasGo.GetComponent<CanvasScaler>();
+            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(W, H); sc.matchWidthOrHeight = 1;
+            var root = (RectTransform)canvasGo.transform;
+
+            var D = DataBundle.Shared;
+            var views = new List<(CardView v, Vector2 pos)>();
+            CardView Put(CardFace f, CardSize size, float w, float x, float y)
+            {
+                var v = CardView.Create(root, size);
+                var r = (RectTransform)v.transform;
+                r.anchorMin = r.anchorMax = new Vector2(0, 1); r.pivot = new Vector2(0, 1);
+                v.Bind(f); v.SetWidth(w);
+                r.anchoredPosition = new Vector2(x, -y);
+                return v;
+            }
+
+            // 1줄: 깃발마다 유닛 하나(그림 있는 것, 레벨 높은 것)
+            float x = 12;
+            foreach (var g in D.Manifest.groups)
+            {
+                var c = D.CARD_LIST.Where(z => z.group == g && z.type == "unit" && ArtLib.CardArt(z.id) != null).OrderByDescending(z => z.lv).ThenBy(z => z.id).FirstOrDefault();
+                if (c == null) continue;
+                Put(CardFace.Of(D, c), CardSize.Hand, 112, x, 12); x += 120;
+            }
+            // 마법 셋 · 아이템 둘
+            foreach (var t in new[] { "atk", "def", "any" })
+            {
+                var c = D.CARD_LIST.FirstOrDefault(z => z.type == t && ArtLib.CardArt(z.id) != null && D.KW.SPELL_BRIEF != null && D.KW.SPELL_BRIEF.ContainsKey(z.id));
+                if (c != null) { Put(CardFace.Of(D, c), CardSize.Hand, 112, x, 12); x += 120; }
+            }
+
+            // 2줄: 판 위 — 컴퓨터끼리 몇 턴 돈 판의 전장(0번 기준으로 봄)
+            Match snap = null; int turnSeen = 0;
+            var cfg = Cfg(D, 3);
+            Headless.Play(D, cfg, new AiNormal(), new AiNormal(), (m, ev) =>
+            {
+                if (ev.t != "ai" || snap != null || ev.who != 1) return;
+                bool hurt = m.players.Any(p => p.field.Any(u => u != null && Engine.IsUnit(D, u) && u.t != null && Engine.HpLeft(u) < u.t.h));
+                bool spell = m.players[1].field.Any(u => u != null && !Engine.IsUnit(D, u));
+                if ((hurt && spell) || m.turn >= 9) { snap = m.CloneLive(() => 0.5); turnSeen = m.turn; }
+            });
+            if (snap != null)
+            {
+                x = 12;
+                foreach (var pi in new[] { 1, 0 })
+                {
+                    foreach (var u in snap.players[pi].field)
+                    {
+                        if (u == null) continue;
+                        Put(CardFace.Of(snap, u, 0, CardSize.Field), CardSize.Field, 104, x, 200 + (pi == 0 ? 0 : 0)); x += 110;
+                        if (x > 1050) break;
+                    }
+                    x += 20;
+                }
+                // 핸드(0번): 낼 수 있음 고리
+                x = 12;
+                foreach (var it in snap.players[0].hand.Take(6))
+                {
+                    var f = CardFace.Of(snap, it, 0, CardSize.Hand);
+                    f.playable = f.playable || it == snap.players[0].hand[0];   // 견본: 첫 장은 고리를 보이게
+                    Put(f, CardSize.Hand, 112, x, 360); x += 122;
+                }
+            }
+            // 크게 보기
+            var zc = D.CARD_LIST.Where(z => z.type == "unit" && z.gift != null && ArtLib.CardArt(z.id) != null).OrderByDescending(z => z.lv).First();
+            Put(CardFace.Of(D, zc), CardSize.Zoom, 300, 1280, 160);
+
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            RenderTexture.active = rtex;
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply();
+            RenderTexture.active = null;
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
+            File.WriteAllBytes(outPath, tex.EncodeToPNG());
+            Debug.Log("gallery: " + Path.GetFullPath(outPath) + " (turn " + turnSeen + ")");
+        }
+
+        static MatchCfg Cfg(GameData D, long seed)
+        {
+            var g = D.Manifest.groups;
+            string g0 = g[(int)(seed % g.Count)], g1 = g[(int)((seed * 7 + 3) % g.Count)];
+            SideCfg S(string name, string grp) => new SideCfg { name = name, group = grp, cards = JsonCopy.IntMap(D.STARTER_DECKS[grp]), isAI = true, ai = JsNullable<string>.Of("normal") };
+            return new MatchCfg { mode = "ai", speed = 0, headless = true, seed = seed, verify = true, p0 = S("A", g0), p1 = S("B", g1) };
+        }
+    }
+}

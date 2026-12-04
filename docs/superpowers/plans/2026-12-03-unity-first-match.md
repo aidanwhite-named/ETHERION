@@ -231,6 +231,11 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
   - `sealed class CardFace`: `id · name · level · type · group · grade · el · artId · hidden` · 수치 `a · d · h`와 각 수치의 상태(`Up` · `Down` · `Hurt` · `Aura` · `Base` — `view.js` `statCellHTML` VJ:306의 뜻) · `coinLine`(글) · 칩 목록(장착 · 오라 · 내려 준 능력 · 핀 — `fieldCardHTML` GJ:2286-2353과 칩 함수들) · `text`(핸드 · 크게 보기의 능력 글) · `shield` · `ward` · `playable`. `static CardFace Of(Match m, CardInst it, int viewer, CardSize size)` · `static CardFace Of(GameData D, CardDef c)`.
   - `CardView`: `static CardView Create(Transform parent, CardSize size)` · `void Bind(CardFace f)`. 웹 `cardHTML` VJ:337-392의 차례로 그린다: 깃발 틀 · 그림(없으면 깃발 문장) · 이름(송명) · 레벨 네모 · 수치(Cinzel, 문양 ⚔⛨♥) · 코인 줄 · 등급 색 테두리(카드 폭의 2.5%) · 낼 수 있으면 `#5fd17f` 고리 · 칩 · 숨은 상대 마법은 카드 뒷면. 글 크기는 카드 폭 × 0.1에 비례(설계 6.4).
 
+- **만든 것과 계획이 다른 점 (2026-12-04):**
+  - 능력 칩 글은 Core `CardFns.ItemAbilities`(웹 itemAbilities와 같은 글)에서, 마법 짧은 문구는 `keywords.json` `SPELL_BRIEF`에서. 크게 보기 뜻 글은 `ITEM_KW` · `SPELL_KW` · `UNIQUE_ABIL` · `evText`의 `{n}`을 채운 것.
+  - 낼 수 있음(`playable`)은 웹 handHTML처럼 `MatchFlow.CanPlay == null`만 본다(에테르도 그 안).
+  - 공 · 방 · 체 문양(STAT_SVG) · 표시 아이콘 · 속이 빈 유지비 칸 · 등급 빛 · 스페셜 광휘는 아직 그림이 없어 색 글자 · 흐린 칸으로 대신한다(전투 연출 단계에서 문양 그림을 더함). 크게 보기의 넘치는 문단 옮기기(v6.42)는 크게 보기 화면(Task 8)에서.
+  - 확인용 `Editor/Gallery.cs`(메뉴 "Etherion/카드 견본 그림" · 배치 `-executeMethod Etherion.EditorTools.Gallery.Capture -etherionOut <png>`, -nographics 없이). 시험 `Face_HandCard_PlayableFollowsCore` 더함.
 - [ ] **Step 1: 실패하는 시험 쓰기**
   - `Face_EveryActiveCard_MatchesDef`: 모든 카드의 `CardFace.Of(D, c)` 이름 · 레벨 · 수치가 `CardDef`와 같고 예외가 없다.
   - `Face_FieldUnit_StatStates`: 헤드리스 판을 몇 턴 돌린 뒤 전장 유닛마다 수치 상태가 그 유닛의 지금 값과 원래 값의 차이와 맞다(올랐으면 Up, 다쳤으면 Hurt …).
