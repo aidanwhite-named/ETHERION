@@ -32,6 +32,7 @@ namespace Etherion.Client
         public Func<bool> HandLocked = () => false;
         public Action<BoardUi> Decorate;
         public Action OnSpeed, OnExit;
+        public Func<Match> View;      // 전투 재생 중이면 재생용 판(CombatPlayer.View)을 그린다
 
         // 누르기 · 끌기 상태
         sealed class Press { public Vector2 at, offset; public bool touch, onCard; public DragSrc src; public int uid = -1; }
@@ -87,7 +88,8 @@ namespace Etherion.Client
             var ui = new BoardUi { ctrl = ctrl, sel = Selected, dragUid = dragging && press != null ? press.uid : -1, shuffleOk = ctrl && MatchFlow.ShuffleBlock(MeP) == null };
             if (dragging && press != null) ui.glow = InputRules.DropTargets(M, MeP, press.src);
             if (Decorate != null) Decorate(ui);
-            board.Render(M, Me, ui);
+            var vm = View != null ? View() : null;
+            board.Render(vm ?? M, Me, ui);
             foreach (var b in backs) board.MoveCard(b.uid, Vector2.Lerp(b.from, b.to, Ease(b.t)));
             ShowFocus(ctrl);
         }

@@ -12,12 +12,11 @@ namespace Etherion.Client
 {
     // 3단계 Task 8: Match.unity 맨 위 지휘 — 시작 화면 → 처음 나누기 · 멀리건 → 선공/후공 띠 → (단계 띠 · 준비 · 전투)… → 결과.
     //   박자는 웹 loop GJ:951-999를 따른다(Pace). 사람 = 0번(아래), 컴퓨터 = 1번.
-    //   아직 없는 것(Task 9~): 전투 연출(지금은 띠 뒤 1.2초 멈춤) · 코인 다시 던지기 물음(지금은 늘 "아니요") · 컴퓨터 수를 하나씩 보이기(첫 수에 판이 그 차례 끝 상태가 된다).
+    //   아직 없는 것(Task 10~): 코인 다시 던지기 물음(지금은 늘 "아니요") · 컴퓨터 수를 하나씩 보이기(첫 수에 판이 그 차례 끝 상태가 된다).
     public sealed class MatchScreen : MonoBehaviour
     {
         public const float RefW = 1600, RefH = 720;
         const int Human = 0;
-        const float CombatHold = 1200;
 
         GameData D;
         RectTransform canvasRoot;
@@ -28,8 +27,9 @@ namespace Etherion.Client
         PhaseBanner banner;
         ResultPanel result;
         MatchSession session;
+        CombatPlayer player;
 
-        float now, busyUntil, mullOpenAt = -1, aiNextAt = -1, combatDoneAt = -1, overAt = -1, clockHold, handHold;
+        float now, busyUntil, mullOpenAt = -1, aiNextAt = -1, overAt = -1, clockHold, handHold;
         string shownKey;
         bool firstShown, quitting;
         readonly Queue<Banner> banners = new Queue<Banner>();
@@ -78,7 +78,12 @@ namespace Etherion.Client
             else input.Rebind(session);
             known.Clear(); banners.Clear(); banner.Hide(); result.Hide();
             shownKey = null; firstShown = false; quitting = false;
-            busyUntil = now; mullOpenAt = -1; aiNextAt = -1; combatDoneAt = -1; overAt = -1; clockHold = handHold = now;
+            busyUntil = now; mullOpenAt = -1; aiNextAt = -1; overAt = -1; clockHold = handHold = now;
+            if (player != null) player.Stop();
+            player = new CombatPlayer(session, board, input.Refresh);
+            player.Finished += () => { busyUntil = Mathf.Max(busyUntil, now + Pace.T(Pace.AfterCombat)); };
+            player.CoinAsked += r => { AutoCoins(); player.Resume(); };   // 코인 창은 Task 10
+            input.View = () => player != null ? player.View : null;
             session.Changed += OnChanged;
             session.AiReady += OnAiReady;
             session.CombatStarted += OnCombat;
@@ -89,7 +94,7 @@ namespace Etherion.Client
         }
 
         void OnAiReady() { aiNextAt = Mathf.Max(now + Pace.T(Pace.AiStart), busyUntil); }
-        void OnCombat(CombatRun c) { AutoCoins(); combatDoneAt = -1; }
+        void OnCombat(CombatRun c) { AutoCoins(); }
         void OnOver() { overAt = now + Pace.T(Pace.BeforeResult); }
         static void OnFailed(System.Exception e) { Debug.LogException(e); }
 
@@ -165,6 +170,7 @@ namespace Etherion.Client
 
         void GoHome()
         {
+            if (player != null) player.Stop();
             Detach();
             session = null;
             mull.Close(false); result.Hide(); banner.Hide(); banners.Clear();
@@ -212,17 +218,10 @@ namespace Etherion.Client
                     aiNextAt = now + Pace.T(more && session.LastAiAct != null ? Pace.AiBeat(session.LastAiAct.fn) : Pace.AiEnd);
             }
 
-            // 전투: 띠가 지나간 뒤 잠깐 멈췄다 끝냄(연출은 Task 9) → 700ms 쉼
-            if (session != null && session.Combat != null && !banner.Active && banners.Count == 0)
-            {
-                if (combatDoneAt < 0) combatDoneAt = now + Pace.T(CombatHold);
-                else if (now >= combatDoneAt && session.Combat.Pending == null)
-                {
-                    combatDoneAt = -1;
-                    session.CombatDone();
-                    busyUntil = Mathf.Max(busyUntil, now + Pace.T(Pace.AfterCombat));
-                }
-            }
+            // 전투: 띠가 지나간 뒤 재생(CombatPlayer) → 끝나면 CombatDone · 700ms 쉼
+            if (session != null && session.Combat != null && !player.Playing && !banner.Active && banners.Count == 0)
+                player.Play(session.Combat);
+            if (player != null) player.Tick(dt);
 
             // 턴 시계(내 준비에서만, 창 · 띠 · 드로우 동안 멈춤)
             if (session != null)

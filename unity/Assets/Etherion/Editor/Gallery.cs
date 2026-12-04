@@ -221,6 +221,53 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 3단계 Task 9: 전투 재생 한가운데(공격이 맞는 순간) — 컴퓨터끼리 판을 턴 5 이후 첫 전투까지 돌린다
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CaptureCombat -etherionOut <폴더> -quit
+        public static void CaptureCombat()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-etherionOut");
+            string dir = i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds");
+            var D = DataBundle.Shared;
+            var q = new System.Collections.Concurrent.BlockingCollection<System.Action>();
+            var s = new MatchSession(D, Cfg(D, 4), -1, w => new AiNormal(), q.Add, aiReflips: false);
+            s.Start();
+            int shots = 0;
+            while (s.Need.kind != NeedKind.Over && shots < 2)
+            {
+                if (s.Combat != null)
+                {
+                    if (s.M.turn < 5 || !s.Combat.Steps.Any(st => st.fx != null && st.fx.act != null && st.fx.tgt != null)) { s.CombatDone(); continue; }
+                    var run = s.Combat; int n = shots;
+                    Shot(Path.Combine(dir, "combat_" + n + ".png"), 1600, 720, root =>
+                    {
+                        var b = BoardView.Create(root);
+                        CombatPlayer pl = null;
+                        pl = new CombatPlayer(s, b, () => b.Render(pl.View ?? s.M, 0));
+                        pl.Play(run);
+                        int seen = 0, guard = 0;
+                        // n번째 공격 걸음이 시작된 뒤 0.3초(돌진이 닿고 글이 떠오른 때)
+                        while (pl.Playing && guard++ < 20000)
+                        {
+                            int before = pl.StepsPlayed;
+                            pl.Tick(.02f);
+                            if (pl.StepsPlayed != before && pl.LastStep.fx != null && pl.LastStep.fx.act != null && pl.LastStep.fx.tgt != null && seen++ == n)
+                            {
+                                for (int k = 0; k < 15; k++) pl.Tick(.02f);
+                                break;
+                            }
+                        }
+                    });
+                    shots++;
+                    s.CombatDone();
+                    continue;
+                }
+                if (s.PendingAiActs != null) { while (s.ApplyNextAiAct()) { } continue; }
+                if (s.AiThinking) { System.Action a; if (q.TryTake(out a, 30000)) a(); continue; }
+                break;
+            }
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

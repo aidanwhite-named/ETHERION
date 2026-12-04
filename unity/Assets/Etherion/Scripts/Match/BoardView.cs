@@ -51,6 +51,7 @@ namespace Etherion.Client
         public LifeGem LifeMe, LifeOpp;
         public MidBar Mid;
         public BoardRects Layout { get; private set; }
+        public int Viewer { get { return viewerNow; } }
 
         // 화면에 보이는 카드(uid → CardView)와 상대 핸드 뒷면 수 — 시험이 센다
         public IReadOnlyDictionary<int, CardView> Cards { get { return cards; } }

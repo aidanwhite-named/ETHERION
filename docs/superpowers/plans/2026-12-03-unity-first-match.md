@@ -351,6 +351,13 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
   - `CombatPlayerTests.Playback_EndsOnFinalState`: 시험용 순간 재생으로 전투 하나를 끝까지 돌리면 화면이 `Finish` 뒤의 `M`을 그린 것과 같다.
 - [ ] **Step 2~4** · **Step 5: 커밋** — `Unity: 전투 재생 — 기본 연출`
 
+> **실제 진행 (2026-12-04)** — 계획과 다른 점:
+> - 시험은 한 파일 `CombatPlayTests` 6(박자 길이 · 반격/연쇄/관통 · 마법 단계 공개 · normFloats · 컴퓨터끼리 한 판 전부 재생 · 생명 붙잡기). 재생 시험은 판 끝까지 모든 전투를 돌려 걸음 수 · 끝난 판 그림 · Headless 결과와 같은지를 본다. EditMode 52/52.
+> - 연출은 단순한 모양만: 돌진(42% 나갔다 옴) · 맞음 흔들림 + 붉은 번쩍 · 마법 공개 1.5배 · 소환 내려앉음 · 부서짐/불발(유령 사각이 커지며 사라짐) · 떠오르는 글(피해 붉은 큰 숫자 · 회복 초록 · 상승 금 · 한국어 명판 · 코인 증감). 파티클 · 탄 · 연쇄/관통 줄 · 사라짐 날기 · 오라/막기 빛 · 보호막 코인은 4단계 연출 지휘자에서.
+> - 코인 다시 던지기 물음은 재생이 그 걸음 앞에서 멈추고 `CoinAsked`를 부르지만, 창(Task 10)이 없어 지금은 "아니요"로 답하고 바로 잇는다. 코인 걸음은 결과를 읽게 1.2초(÷ 속도) 더 쉰다.
+> - 고친 버그: `string.StartsWith`가 문화권 비교라 ⚔ · ⛨ 같은 기호를 같은 글자로 보았다 — `FloatText` · `Motions`에서 `StringComparison.Ordinal`로.
+> - 컴퓨터 수 하나씩 보이기는 여전히 뒤 Task. 견본 `docs/unity/shots/task9-combat-{0,1}.png`(`Gallery.CaptureCombat`).
+
 ### Task 10: 코인 맞붙음 · 마법 코인
 
 **Files:**
