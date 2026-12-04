@@ -675,6 +675,43 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 6단계 Task 5: 상점(조직도 · 카드 칸 · 크게 보기 · 확률 창)
+        public static void CaptureShop()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var g = D.Manifest.groups; var f = g[1];
+            var size = new Vector2(1600, 720);
+            Newtonsoft.Json.Linq.JObject Me()
+            {
+                var col = new Newtonsoft.Json.Linq.JObject(); var deck = new Newtonsoft.Json.Linq.JObject();
+                int i = 0;
+                foreach (var c in CardFns.CardsOfGroup(D, f)) { if (c.retired || !string.IsNullOrEmpty(c.@base)) continue; if (i % 3 == 0) col[c.id] = 1 + i % 2; i++; }
+                foreach (var kv in D.STARTER_DECKS[f]) { col[kv.Key] = System.Math.Max(kv.Value, (int?)col[kv.Key] ?? 0); deck[kv.Key] = kv.Value; }
+                var me = Newtonsoft.Json.Linq.JObject.FromObject(new { id = "가람", gold = 12840, group = f });
+                me["owned"] = new Newtonsoft.Json.Linq.JObject { [g[0]] = true, [f] = true };
+                me["collection"] = col;
+                me["decks"] = new Newtonsoft.Json.Linq.JObject { [f] = new Newtonsoft.Json.Linq.JObject { ["name"] = "용숨 불꽃 덱", ["cards"] = deck } };
+                return me;
+            }
+            Newtonsoft.Json.Linq.JObject Stock()
+            {
+                var st = new Newtonsoft.Json.Linq.JObject(); int i = 0;
+                foreach (var c in CardFns.CardsOfGroup(D, f)) { if (i % 7 == 2) st[c.id] = 0; else if (i % 5 == 1) st[c.id] = 1; i++; }
+                return st;
+            }
+            ShopScreen Make(RectTransform root, string node)
+            {
+                var me = Me();
+                var s = new ShopScreen(root, D); s.Show(size, me, Stock(), null, null, node);
+                var b = new TopBar(root); b.Current = "shop"; b.Show(size, me, "린데어 상점", true);
+                return s;
+            }
+            Shot(Path.Combine(dir, "menu_shop.png"), 1600, 720, root => Make(root, "root"));
+            Shot(Path.Combine(dir, "menu_shop_group.png"), 1600, 720, root => Make(root, f));
+            Shot(Path.Combine(dir, "menu_shop_zoom.png"), 1600, 720, root => { var s = Make(root, f); s.ShowZoom(s.Ids[3]); });
+            Shot(Path.Combine(dir, "menu_shop_odds.png"), 1600, 720, root => { var s = Make(root, "root"); s.Odds.Show(size, null); });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

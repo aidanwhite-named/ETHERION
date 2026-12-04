@@ -37,8 +37,8 @@ namespace Etherion.Client
         readonly Image alarmBox; readonly TMP_Text alarmText;
         // 보관함
         readonly Image poolBox; readonly TMP_Text poolTitle; readonly TextBox search;
-        readonly List<Chip> ownChips = new List<Chip>(), lvChips = new List<Chip>(), kindChips = new List<Chip>(), gradeChips = new List<Chip>(), scopeChips = new List<Chip>();
-        readonly Chip shopChip; readonly CheckBox hideOut;
+        readonly List<FilterChip> ownChips = new List<FilterChip>(), lvChips = new List<FilterChip>(), kindChips = new List<FilterChip>(), gradeChips = new List<FilterChip>(), scopeChips = new List<FilterChip>();
+        readonly FilterChip shopChip; readonly CheckBox hideOut;
         readonly RectTransform poolClip, poolContent;
         readonly Dictionary<string, Tile> tiles = new Dictionary<string, Tile>();
         readonly List<TMP_Text> secHeads = new List<TMP_Text>();
@@ -71,28 +71,6 @@ namespace Etherion.Client
         public bool CodeOpen { get { return codeRoot.gameObject.activeSelf; } }
         public string Alarm { get { return alarmBox.gameObject.activeSelf ? alarmText.text : null; } }
         public string F { get { return E == null ? null : E.F; } }
-
-        sealed class Chip
-        {
-            public readonly Image bg, line; public readonly TMP_Text label; public Rect at; public string key; public bool Enabled = true;
-            public Chip(Transform parent, string name, float size = 13)
-            {
-                bg = Gfx.Image(parent, name, Gfx.Rounded(), new Color(.06f, .065f, .1f, .92f));
-                line = Gfx.Outline(bg.rectTransform, Theme.LineGold);
-                label = Gfx.Text(bg.rectTransform, "T", Theme.Body, size, Theme.Ink, TextAlignmentOptions.Center); Gfx.Fill(label.rectTransform);
-            }
-            public float Want(string text) { label.text = text; return label.GetPreferredValues(text).x + 22; }
-            public void Place(Rect a) { at = a; Gfx.Place(bg.rectTransform, a); bg.gameObject.SetActive(true); }
-            public void Hide() { bg.gameObject.SetActive(false); }
-            public void Style(bool on, Color accent)
-            {
-                bg.color = on ? new Color(accent.r * .55f, accent.g * .5f, accent.b * .4f, .96f) : new Color(.06f, .065f, .1f, .92f);
-                line.color = on ? accent : new Color(accent.r, accent.g, accent.b, .45f);
-                label.color = !Enabled ? Theme.Muted : on ? Theme.GoldHi : Theme.Ink;
-                label.alpha = Enabled ? 1 : .5f;
-            }
-            public bool Hit(Vector2 p) { return bg.gameObject.activeSelf && Enabled && at.Contains(p); }
-        }
 
         sealed class DeckRow
         {
@@ -159,13 +137,13 @@ namespace Etherion.Client
             poolTitle = Gfx.Text(root, "PoolTitle", Theme.Body, 18, Theme.GoldHi, TextAlignmentOptions.MidlineLeft);
             search = new TextBox(root, "Search", null, "이름 검색", false, 30);
             search.field.onValueChanged.AddListener(v => { if (E == null) return; E.Q = (v ?? "").Trim(); poolScroll = 0; Draw(); });
-            for (int i = 0; i < 3; i++) ownChips.Add(new Chip(root, "Own" + i));
-            shopChip = new Chip(root, "Shop"); shopChip.label.text = "상점에서 사기 →";
-            for (int i = 0; i <= 8; i++) { var c = new Chip(root, "Lv" + i, 12); c.key = i.ToString(); lvChips.Add(c); }
+            for (int i = 0; i < 3; i++) ownChips.Add(new FilterChip(root, "Own" + i));
+            shopChip = new FilterChip(root, "Shop"); shopChip.label.text = "상점에서 사기 →";
+            for (int i = 0; i <= 8; i++) { var c = new FilterChip(root, "Lv" + i, 12); c.key = i.ToString(); lvChips.Add(c); }
             hideOut = new CheckBox(root, "HideOut", "남은 카드만");
-            scopeChips.Add(new Chip(root, "ScopePool", 14) { key = "pool" }); scopeChips.Add(new Chip(root, "ScopeDeck", 14) { key = "deck" });
-            for (int i = 0; i < 9; i++) kindChips.Add(new Chip(root, "Kind" + i));
-            for (int i = 0; i < 9; i++) gradeChips.Add(new Chip(root, "Grade" + i, 12));
+            scopeChips.Add(new FilterChip(root, "ScopePool", 14) { key = "pool" }); scopeChips.Add(new FilterChip(root, "ScopeDeck", 14) { key = "deck" });
+            for (int i = 0; i < 9; i++) kindChips.Add(new FilterChip(root, "Kind" + i));
+            for (int i = 0; i < 9; i++) gradeChips.Add(new FilterChip(root, "Grade" + i, 12));
             poolClip = Gfx.Node(root, "PoolClip"); poolClip.gameObject.AddComponent<RectMask2D>();
             poolContent = Gfx.Node(poolClip, "Grid");
             Gfx.Place(poolContent, new Rect(0, 0, 10, 10));
@@ -925,6 +903,8 @@ namespace Etherion.Client
         // 시험 · 그림 찍기
         public string DeckText { get { return string.Join("\n", rows.Where(r => r.id != null).Select(r => r.name.text + " " + r.n.text)); } }
         public List<string> VisibleIds { get { return poolHits.Select(h => h.id).ToList(); } }
+        // 상점에서 "덱 조정실에서 보기": 그 카드로 굴려 크게 보기
+        public void Focus(string id) { if (!tiles.ContainsKey(id)) return; ScrollTo(id); ShowZoom(id); }
         public void ScrollTo(string id) { var t = tiles[id]; poolScroll = t.content.y - 4; ClampScroll(); ApplyPoolScroll(); }
         public Vector2 TileCenter(string id) { var t = tiles[id]; return new Vector2(poolClipR.x + t.content.x + TileW / 2, poolClipR.y + t.content.y - poolScroll + TileCardH / 2); }
         public Vector2 TilePlus(string id) { var t = tiles[id]; return new Vector2(poolClipR.x + t.content.x + TileW - 10, poolClipR.y + t.content.y - poolScroll + TileCardH + 14); }

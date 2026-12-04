@@ -1,0 +1,69 @@
+/* ETHERION → Unity 상점 · 확률표 내보내기 (6단계 Task 5)   node tools/unity/export_meta.js [--check]
+   서버와 같은 규칙 문맥(server/rules.js — 게임 js를 그대로 읽음)에 rulebook.js · odds.js를 더 읽어
+   unity/Assets/Etherion/Resources/shopmeta.json 을 만든다(git에 넣는다 · 손으로 고치지 않는다):
+     sellRate   SHOP_SELL_RATE (판매 = 상점 값 × 이 비율, 내림)
+     grades     SHOP_GRADE_PRICE · SHOP_STOCK (등급별 값 · 처음 재고)
+     cards      { id: [기본 값(shopPriceBase), 재고 최대(stockMax), 사고팔 수 있나(shopTradable) 1/0] } — 관리자가 정한 값 · 최대는 서버 스냅샷(shop.c)이 덮는다
+     known      관리자 상점 설정이 처음 생길 때 있던 카드(Store.shopCfg().known — 서버 스냅샷에 known이 없을 때 쓰는 기본)
+     odds       확률 정보 창(js/odds.js)의 섹션 — [{ key, title, open, blocks: [{h}|{p, muted}|{cols, rows}] }]. 글은 TMP 서식(<b> · <color>)으로
+   숫자는 게임 상수에서 읽은 그대로다(odds.js의 html을 돌려 표 · 글을 옮김). 상수를 바꾸면 이걸 다시 돌린다.
+   --check: 쓰지 않고, 지금 파일과 다르면 종료 코드 1 */
+"use strict";
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const ROOT = path.join(__dirname, "../..");
+const OUT = path.join(ROOT, "unity/Assets/Etherion/Resources/shopmeta.json");
+const R = require(path.join(ROOT, "server/rules.js")).load();
+const run = code => vm.runInContext(code, R.ctx, { filename: "export_meta" });
+run("var modal = () => Promise.resolve(null); var esc = typeof esc === 'function' ? esc : (s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'));");
+for (const f of ["js/rulebook.js", "js/odds.js"]) vm.runInContext(fs.readFileSync(path.join(ROOT, f), "utf8"), R.ctx, { filename: f });
+
+const ent = s => s.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+// HTML 조각 → TMP 서식: 등급 칩 = 그 색 글, <b> 그대로, <small> = 85%, 나머지 꼬리표는 뗀다
+function inline(h) {
+  let s = String(h).replace(/\s+/g, " ");
+  s = s.replace(/<span class="mn-grade" style="--gr:(#[0-9a-fA-F]{3,8})">(.*?)<\/span>/g, "<color=$1><b>$2</b></color>");
+  s = s.replace(/<small[^>]*>/g, "<size=85%>").replace(/<\/small>/g, "</size>");
+  s = s.replace(/<br\s*\/?>/g, "\n");
+  s = s.replace(/<(?!\/?(b|color|size)\b)[^>]+>/g, "");
+  s = s.replace(/<b [^>]*>/g, "<b>");
+  return ent(s).replace(/「/g, "“").replace(/」/g, "”").trim();
+}
+function blocks(html) {
+  const out = [], re = /<h4[^>]*>([\s\S]*?)<\/h4>|<p( class="([^"]*)")?[^>]*>([\s\S]*?)<\/p>|<table[^>]*>([\s\S]*?)<\/table>/g;
+  let m;
+  while ((m = re.exec(html))) {
+    if (m[1] != null) out.push({ h: inline(m[1]) });
+    else if (m[4] != null) { const t = inline(m[4]); if (t) out.push(/muted/.test(m[3] || "") ? { p: t, muted: true } : { p: t }); }
+    else {
+      const head = /<thead>([\s\S]*?)<\/thead>/.exec(m[5]), body = /<tbody>([\s\S]*?)<\/tbody>/.exec(m[5]);
+      const cols = head ? [...head[1].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(x => inline(x[1])) : [];
+      const rows = body ? [...body[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(r => [...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(x => inline(x[1]))) : [];
+      out.push({ cols, rows });
+    }
+  }
+  return out;
+}
+
+const meta = run(`(() => {
+  const cards = {};
+  for (const c of CARD_LIST) cards[c.id] = [shopPriceBase(c), stockMax(c), shopTradable(c) ? 1 : 0];
+  return { sellRate: SHOP_SELL_RATE, grades: { price: SHOP_GRADE_PRICE, stock: SHOP_STOCK }, cards, known: CARD_LIST.filter(c => !c.base).map(c => c.id) };
+})()`);
+const pilOpen = run("typeof PILGRIM !== 'undefined' && !!PILGRIM.open");
+run("if (typeof PILGRIM !== 'undefined') PILGRIM.open = true");   // 섹션 글은 모두 뽑아 두고, 보일지는 open으로
+meta.odds = run("Odds.ORDER").map(k => {
+  const html = run(`Odds.SECTIONS.${k}.html(null)`);
+  if (/undefined|NaN|확률표를 읽지 못했습니다/.test(html)) throw new Error(k + ": 확률표에 undefined · NaN");
+  return { key: k, title: run(`Odds.SECTIONS.${k}.t`), open: k === "pilgrim" ? pilOpen : true, blocks: blocks(html) };
+});
+meta.lead = "무작위로 무언가를 얻는 곳의 확률입니다. 값은 게임이 실제로 쓰는 수에서 바로 읽어 옵니다.";
+
+const text = JSON.stringify(meta, null, 0) + "\n";
+if (process.argv.includes("--check")) {
+  const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
+  if (cur !== text) { console.log("shopmeta.json이 게임 상수와 다릅니다 — node tools/unity/export_meta.js"); process.exit(1); }
+  console.log("shopmeta.json 같음");
+} else {
+  fs.writeFileSync(OUT, text);
+  console.log("썼다: " + path.relative(ROOT, OUT) + " · 카드 " + Object.keys(meta.cards).length + " · 확률 섹션 " + meta.odds.length);
+}

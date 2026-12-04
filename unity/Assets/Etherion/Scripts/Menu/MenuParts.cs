@@ -91,4 +91,26 @@ namespace Etherion.Client
             return new Rect(at.center.x - w / 2, at.y, w, at.height).Contains(p);
         }
     }
+    // 작은 거르기 칸(웹 .chip) — 덱 조정실 · 상점이 함께 쓴다. at = 화면 좌표(부모가 화면을 꽉 채운다고 보고 Place한 사각형)
+    public sealed class FilterChip
+    {
+        public readonly Image bg, line; public readonly TMP_Text label; public Rect at; public string key; public bool Enabled = true;
+        public FilterChip(Transform parent, string name, float size = 13)
+        {
+            bg = Gfx.Image(parent, name, Gfx.Rounded(), new Color(.06f, .065f, .1f, .92f));
+            line = Gfx.Outline(bg.rectTransform, Theme.LineGold);
+            label = Gfx.Text(bg.rectTransform, "T", Theme.Body, size, Theme.Ink, TextAlignmentOptions.Center); Gfx.Fill(label.rectTransform);
+        }
+        public float Want(string text) { label.text = text; return label.GetPreferredValues(text).x + 22; }
+        public void Place(Rect a) { at = a; Gfx.Place(bg.rectTransform, a); bg.gameObject.SetActive(true); }
+        public void Hide() { bg.gameObject.SetActive(false); }
+        public void Style(bool on, Color accent)
+        {
+            bg.color = on ? new Color(accent.r * .55f, accent.g * .5f, accent.b * .4f, .96f) : new Color(.06f, .065f, .1f, .92f);
+            line.color = on ? accent : new Color(accent.r, accent.g, accent.b, .45f);
+            label.color = !Enabled ? Theme.Muted : on ? Theme.GoldHi : Theme.Ink;
+            label.alpha = Enabled ? 1 : .5f;
+        }
+        public bool Hit(Vector2 p) { return bg.gameObject.activeSelf && Enabled && at.Contains(p); }
+    }
 }
