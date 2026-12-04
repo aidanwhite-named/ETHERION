@@ -236,5 +236,30 @@ namespace Etherion.Client.Tests
             num.ForceMeshUpdate();
             Assert.LessOrEqual(num.textBounds.size.x, num.rectTransform.rect.width + .5f, "두 자리도 잘리지 않음");
         }
+
+        // 4단계 Task 8: 원소 시연 — 원소 9개 모두 카드가 서고 한 바퀴(7.2초)를 돌며 연출이 나고, 되풀이되며, ← → 가 감긴다
+        [Test]
+        public void FxDemo_AllElementsLoop()
+        {
+            host = new GameObject("Host", typeof(RectTransform), typeof(Canvas));
+            var r = (RectTransform)host.transform; r.sizeDelta = new Vector2(1600, 720);
+            var demo = new FxDemo(r, DataBundle.Shared); demo.Kit.Level = FxLevel.Rich;
+            demo.Show(new Vector2(1600, 720));
+            Assert.IsTrue(demo.Open);
+            for (int e = 0; e < FxDemo.Elements.Length; e++)
+            {
+                demo.Go(e);
+                Assert.AreEqual(FxDemo.Elements[e], demo.Element);
+                Assert.GreaterOrEqual(demo.Cards, 3, "등급 사다리 카드 " + demo.Element);
+                int peak = 0;
+                for (int i = 0; i < 380; i++) { demo.Tick(.02f); peak = Mathf.Max(peak, demo.Kit.Live); }
+                Assert.Greater(peak, 50, "연출 " + demo.Element);
+                Assert.Less(demo.T, 1.5f, "되풀이");
+            }
+            demo.Go(-1); Assert.AreEqual("dark", demo.Element);
+            demo.Go(9); Assert.AreEqual("fire", demo.Element);
+            Assert.IsFalse(demo.Tap(new Vector2(5, 700)));
+            demo.Hide(); Assert.IsFalse(demo.Open); Assert.AreEqual(0, demo.Kit.Live);
+        }
 }
 }

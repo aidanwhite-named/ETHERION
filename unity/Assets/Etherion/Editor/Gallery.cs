@@ -541,6 +541,24 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 4단계 Task 8: 원소 시연 9 — 원소마다 등급 사다리 착지 · 센 타격 · 마법이 닿는 순간 · 강화/회복/보호막 · 부서짐
+        public static readonly float[] DemoTimes = { 1.55f, 2.3f, 4.45f, 5.45f, 6.25f };
+        public static void CaptureFxDemo()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            for (int e = 0; e < FxDemo.Elements.Length; e++)
+                foreach (var at in DemoTimes)
+                {
+                    Random.InitState(9 + e);
+                    Shot(Path.Combine(dir, "fx_demo_" + FxDemo.Elements[e] + "_" + (int)(at * 100) + ".png"), 1600, 720, root =>
+                    {
+                        var demo = new FxDemo(root, D); demo.Kit.Level = FxLevel.Rich;
+                        demo.Show(new Vector2(1600, 720), e);
+                        demo.RunTo(at);
+                    });
+                }
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

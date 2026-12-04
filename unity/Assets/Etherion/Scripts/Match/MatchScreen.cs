@@ -25,6 +25,8 @@ namespace Etherion.Client
         BoardView board;
         PrepInput input;
         StartScreen start;
+        FxDemo demo;   // 4단계 Task 8: 연출 시연
+        public FxDemo Demo { get { return demo; } }
         MulliganPanel mull;
         PhaseBanner banner;
         ResultPanel result;
@@ -90,6 +92,7 @@ namespace Etherion.Client
             spellPanel = new SpellCoinPanel(canvasRoot);
             result = new ResultPanel(canvasRoot);
             start = new StartScreen(canvasRoot, D);
+            demo = new FxDemo(canvasRoot, D);
             homeToast = new ToastView(canvasRoot);
             rotate = new RotateOverlay(canvas.transform);
             ShowStart();
@@ -380,6 +383,18 @@ namespace Etherion.Client
             SoundKeys();
             var kbd = Keyboard.current;
             if (kbd != null && kbd.f11Key.wasPressedThisFrame) AppBoot.ToggleFullscreen();
+            if (demo.Open)
+            {
+                demo.Tick(dt);
+                if (kbd != null)
+                {
+                    if (kbd.escapeKey.wasPressedThisFrame) { demo.Hide(); ShowStart(); return; }
+                    if (kbd.leftArrowKey.wasPressedThisFrame) demo.Go(demo.Index - 1);
+                    if (kbd.rightArrowKey.wasPressedThisFrame) demo.Go(demo.Index + 1);
+                    if (kbd.fKey.wasPressedThisFrame) demo.CycleLevel();
+                }
+                return;
+            }
             if (kbd != null && kbd.escapeKey.wasPressedThisFrame && !rotate.Visible && (input == null || session == null || input.Blocked())) Back();
             if (session == null) return;
             TickReplay();
@@ -459,6 +474,7 @@ namespace Etherion.Client
                 if (input.Blocked()) { var fa = PointerFrame.Read(canvasRoot); if (fa.any && fa.up) input.Ask.TapAt(fa.at); }
                 return;
             }
+            if (demo.Open) { var fd = PointerFrame.Read(canvasRoot); if (fd.any && fd.up && demo.Tap(fd.at)) ShowStart(); return; }
             if (!(start.Open || mull.Open || result.Open || coinPanel.Open)) return;
             var f = PointerFrame.Read(canvasRoot);
             if (coinPanel.Open) { if (f.any && f.up) coinPanel.Tap(f.at); return; }
@@ -469,6 +485,7 @@ namespace Etherion.Client
                 {
                     case StartScreen.Pick.Start: start.Hide(); NewGame(); break;
                     case StartScreen.Pick.Watch: SceneManager.LoadScene("Watch"); break;
+                    case StartScreen.Pick.FxDemo: start.Hide(); demo.Show(Size); break;
                     case StartScreen.Pick.Resume:
                         {
                             var r = ResumeStore.Load();
