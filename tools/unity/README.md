@@ -35,6 +35,9 @@ python3 tools/unity/sync.py --check  # 쓰지 않고 다르면 종료 코드 1
 /Applications/Unity/Hub/Editor/6000.3.30f1/Unity.app/Contents/MacOS/Unity -batchmode -nographics -projectPath unity \
   -runTests -testPlatform EditMode -testResults /tmp/editmode.xml
 ```
+PlayMode(화면으로 한 판 · 성능, `Tests/PlayMode`)는 그림이 필요해 `-nographics` 없이 `-testPlatform PlayMode`로 돌린다(한 번에 10분쯤).
+- `FullMatch_ThroughScreen_Completes(normal|hard)`: `Match.unity`에서 사람 쪽을 화면 입력 길(`PrepInput.Execute` · 멀리건 창 · 확인 창)로 자동으로 두어 결과 창까지, 오류 로그 없이. 속도 ×3, 어려움은 굴림 2번.
+- `Perf_HardAiThinking_NoLongFrame`: 어려움(굴림 10번)이 생각하는 동안 프레임이 50ms를 넘지 않는다. 폰 60fps 측정은 기기에서.
 
 ## 빌드
 ```
@@ -47,5 +50,9 @@ python3 tools/unity/build.py android|mac|ios|ios-sim|windows|all [--zip]
 | ios | `unity/Builds/iOS/Xcode` (기기 SDK) | 서명 · 스토어는 7단계 |
 | ios-sim | `unity/Builds/iOS-Sim/dd/Build/Products/Release-iphonesimulator/ETHERION.app` | 시뮬레이터에 깔아 화면으로 |
 | windows | `unity/Builds/Windows/ETHERION.exe` (Mono · x86_64) | 윈도우 기계에서 한 번 켜 본다 |
+
+지금은 PC(맥 · 윈도우)가 먼저다 — 안드로이드 · iOS는 나중에(만드는 길은 위 표 그대로 남겨 둔다).
+- 맥: Unity Hub에 `mac-il2cpp` 모듈이 있어야 한다(위 "준비" 3). `python3 tools/unity/build.py mac` → 유니버설(Apple Silicon + Intel) `.app`을 짓고 바로 `-etherion-selfcheck`로 자체 검사, PASS가 아니면 실패. 서명 없이 지은 앱은 처음 켤 때 Finder에서 오른쪽 클릭 → 열기.
+- iOS: `ios` 모듈 + Xcode. `build.py ios`는 기기용 Xcode 프로젝트만 내보낸다(서명 · 스토어는 나중에), `build.py ios-sim`은 시뮬레이터 앱까지.
 
 앱 ID는 시험용 `com.etherion.unitytest`라 지금 앱(`com.etherion.game`) 옆에 따로 깔린다. 빌드 기록은 `unity/Builds/logs/`.

@@ -454,3 +454,9 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
 - [ ] **Step 3: 만들기** — 시험이 드러낸 문제를 고치고 맥/iOS 빌드 메서드 · README.
 - [ ] **Step 4: 통과 확인** — EditMode · PlayMode 전체, dotnet 전체 · parity, `build.py all --zip`.
 - [ ] **Step 5: 커밋** — `Unity: 대전 한 판 마무리 — 자동 한 판 시험 · 성능 · 맥/iOS 빌드 길`
+
+> **실제 진행 (2026-12-04)** — 계획과 다른 점:
+> - 범위: 사용자 결정으로 PC(맥 · 윈도우) 먼저. 최종 빌드는 `build.py all` 대신 `mac --zip` · `windows --zip`만(안드로이드 · iOS 길은 그대로 두고 지금은 짓지 않음). `BuildMac` · `BuildIOS`는 앞 Task에서 이미 있어 README 안내만 더했다.
+> - 시험 손잡이: `MatchScreen`에 `Live` · `TestStart(g0, g1, level, seed, sims)` · `TestKeepHand()` · `Prep` · `ResultOpen` 등을 열었다. 사람 쪽 자동 입력(`Tests/PlayMode/AutoPilot.cs`)은 `PrepInput.Execute`(놓기 → 없으면 결정화 → 준비 완료) · 확인 창 `Choose(1)` · 멀리건 창 닫기로만 둔다. 코인 창은 자동 모드 설정으로 닫힌다. 시계를 짧게 할 필요는 없었다(자동 입력이 바로 둔다).
+> - 장면은 빌드 목록과 상관없이 `EditorSceneManager.LoadSceneAsyncInPlayMode`로 연다.
+> - 결과: 화면 한 판 보통 · 어려움(굴림 2) 각 10턴 · 약 55초, 오류 로그 없음. 성능은 어려움(굴림 10) 생각 20번(그 전에 판이 끝나면 거기까지) 동안의 프레임을 잰다 — 생각 11번 · 프레임 206개에서 가장 긴 프레임 20.7ms(생각은 작업 스레드라 화면을 막지 않음).

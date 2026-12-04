@@ -52,6 +52,28 @@ namespace Etherion.Client
         string savedKey;
         bool Replaying { get { return replay != null && !replay.Live; } }
 
+        // ── Task 13: PlayMode 시험 손잡이 — 입력은 화면 길 그대로(PrepInput.Execute · 멀리건 창 닫기 · 확인 창 고르기) ──
+        public static MatchScreen Live { get; private set; }
+        public MatchSession Session { get { return session; } }
+        public PrepInput Prep { get { return input; } }
+        public bool StartOpen { get { return start != null && start.Open; } }
+        public bool MulliganOpen { get { return mull != null && mull.Open; } }
+        public bool ResultOpen { get { return result != null && result.Open; } }
+        public string ResultHead { get { return result != null ? result.Head : null; } }
+        int hardSims = AiHard.HARD.sims;
+        // 시작 화면을 건너뛰고 판을 연다(시드 · 무리 · 수준 · 어려움 굴림 횟수)
+        public void TestStart(string g0, string g1, string lv, long seed, int sims = AiHard.HARD.sims)
+        {
+            hardSims = sims;
+            start.Hide();
+            NewGame(new ResumeData { seed = seed, g0 = g0, g1 = g1, level = lv }, false);
+        }
+        // 멀리건 창: 바꾸지 않고 시작(창의 "그대로 시작"과 같은 길)
+        public void TestKeepHand() { if (mull.Open) Mulligan(mull.Close(false)); }
+
+        void Awake() { Live = this; }
+        void OnDestroy() { if (Live == this) Live = null; }
+
         void Start()
         {
             D = DataBundle.Shared;
@@ -89,24 +111,26 @@ namespace Etherion.Client
         string GroupName(string g) { return g != null && D.T.GROUPS.ContainsKey(g) ? D.T.GROUPS[g].name : g; }
 
         // ── 판 시작 ──
-        void NewGame() { NewGame(null); }
+        void NewGame() { NewGame(null, false); }
+        void NewGame(ResumeData resume) { NewGame(resume, resume != null); }
 
         // resume이 있으면 그 판을 같은 시드로 열고 기록을 다시 둔 뒤 손을 넘긴다(ResumeRunner)
-        void NewGame(ResumeData resume)
+        void NewGame(ResumeData given, bool isResume)
         {
+            var resume = isResume ? given : null;
             var g = D.Manifest.groups;
-            var meta = resume ?? new ResumeData
+            var meta = given ?? new ResumeData
             {
                 seed = (long)(uint)Random.Range(int.MinValue, int.MaxValue),   // 화면용 무작위 — 판에는 시드로만 들어간다(32비트)
                 g0 = start.MyGroup, g1 = start.OppGroup ?? g[Random.Range(0, g.Count)], level = start.Level,
             };
             var cfg = ResumeStore.Cfg(D, meta);
             level = meta.level ?? "normal";
-            string lv = level;
+            string lv = level; int sims = hardSims;
             Detach();
-            if (resume == null) ResumeStore.Clear();
+            if (!isResume) ResumeStore.Clear();
             savedKey = null;
-            session = new MatchSession(D, cfg, Human, i => lv == "hard" ? (IMoveSource)new AiHard() : new AiNormal(), MainThread.Post);
+            session = new MatchSession(D, cfg, Human, i => lv == "hard" ? (IMoveSource)new AiHard(sims) : new AiNormal(), MainThread.Post);
             replay = resume != null ? new ResumeRunner(session, ResumeStore.Entries(resume), resume.turn, resume.need) : null;
             board.gameObject.SetActive(true);
             Bgm.Scene("play");
