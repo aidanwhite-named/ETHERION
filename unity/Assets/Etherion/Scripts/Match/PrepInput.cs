@@ -32,7 +32,7 @@ namespace Etherion.Client
         public Action OnBack;   // Esc인데 닫거나 풀 것이 없을 때(Task 12 뒤로 차례)
         public Func<bool> HandLocked = () => false;
         public Action<BoardUi> Decorate;
-        public Action OnSpeed, OnExit;
+        public Action OnSpeed, OnExit, OnFxLevel;
         public Func<Match> View;      // 전투 재생 중이면 재생용 판(CombatPlayer.View)을 그린다
 
         // 누르기 · 끌기 상태
@@ -318,6 +318,7 @@ namespace Etherion.Client
             if (board.OnReady(p)) { if (ctrl) TryReady(true); return; }
             if (board.OnShuffle(p)) { if (!HandLocked()) Execute(InputRules.Click(M, me, ctrl, Selected, Tap.Shuffle)); return; }
             if (board.OnSpeed(p)) { if (OnSpeed != null) OnSpeed(); return; }
+            if (board.OnFxLevel(p)) { if (OnFxLevel != null) OnFxLevel(); return; }
             if (board.OnExit(p)) { if (OnExit != null) OnExit(); return; }
             int uid; Zone at;
             if (board.CardAt(p, out uid, out at) && at.kind == ZoneKind.Hand)

@@ -64,6 +64,8 @@ namespace Etherion.Client
         public string ResultHead { get { return result != null ? result.Head : null; } }
         int hardSims = AiHard.HARD.sims;
         // 시작 화면을 건너뛰고 판을 연다(시드 · 무리 · 수준 · 어려움 굴림 횟수)
+        public BoardView Board { get { return board; } }
+        public void TestOpenDemo() { start.Hide(); demo.Show(Size); }
         public void TestStart(string g0, string g1, string lv, long seed, int sims = AiHard.HARD.sims)
         {
             hardSims = sims;
@@ -145,6 +147,7 @@ namespace Etherion.Client
                 input.HandLocked = () => now < handHold;
                 input.Decorate = Decorate;
                 input.OnSpeed = () => { Pace.Speed = Pace.Next(Pace.Speed); input.Refresh(); };
+                input.OnFxLevel = CycleFx;
                 input.OnExit = AskExit;
             }
             else input.Rebind(session);
@@ -241,6 +244,15 @@ namespace Etherion.Client
             if (kb == null || (input != null && input.Ask.Open)) return;
             if (kb.mKey.wasPressedThisFrame) { bool on = Bgm.Toggle(); if (input != null && session != null) input.ShowToast(on ? "음악을 켰습니다." : "음악을 껐습니다."); }
             if (kb.nKey.wasPressedThisFrame) { bool on = Sfx.Toggle(); if (input != null && session != null) input.ShowToast(on ? "효과음을 켰습니다." : "효과음을 껐습니다."); }
+            if (kb.fKey.wasPressedThisFrame && session != null && !demo.Open) CycleFx();
+        }
+
+        // 4단계 Task 9: 연출 단계 끔 → 낮음 → 보통 → 화려함(저장). 끔이면 걸음도 짧아진다(FxTier.OffPace)
+        void CycleFx()
+        {
+            FxTier.Current = FxTier.Next(FxTier.Current);
+            if (!FxTier.On) board.Fx.Clear();
+            if (input != null) { input.ShowToast("연출: " + FxTier.Name(FxTier.Current)); input.Refresh(); }
         }
 
         // 코인 맞붙음 걸음: 창을 열고, 닫히면 남은 내 물음을 "아니요"로 답한 뒤 재생을 잇는다
@@ -342,6 +354,7 @@ namespace Etherion.Client
             ui.clockLow = turnClock.Low;
             ui.thinking = session.AiThinking || session.PendingAiActs != null;
             ui.speedLabel = "×" + Pace.Speed.ToString("0.#");
+            ui.fxLabel = FxTier.Name(FxTier.Current);
             ui.tools = true;
         }
 

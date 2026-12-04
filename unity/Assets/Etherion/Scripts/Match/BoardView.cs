@@ -24,6 +24,7 @@ namespace Etherion.Client
         public bool clockLow;
         public bool thinking;          // 컴퓨터가 생각 중
         public string speedLabel = "×1";
+        public string fxLabel = "화려함";   // 4단계 Task 9: 연출 단계 단추(끔 · 낮음 · 보통 · 화려함, F)
         public bool tools = true;      // 속도 · 나가기 단추
     }
 
@@ -33,7 +34,7 @@ namespace Etherion.Client
         RectTransform root, slotLayer, cardLayer, backLayer, overLayer;
         Image selMark, glowAltar, glowPyre, shuffleBtn;
         TMPro.TMP_Text shuffleT;
-        FlatButton speedBtn, exitBtn;
+        FlatButton speedBtn, exitBtn, fxBtn;
         // 드로우: 덱에서 핸드로 날아오는 카드(uid → 남은 지연 · 흐른 시간)
         sealed class Fly { public float delay, t, dur; public Rect from; }
         readonly Dictionary<int, Fly> flies = new Dictionary<int, Fly>();
@@ -101,6 +102,7 @@ namespace Etherion.Client
             shuffleT.text = "셔플 <size=10><color=#b9b2a0>S</color></size>"; Gfx.Fill(shuffleT.rectTransform);
             speedBtn = new FlatButton(parts, "Speed", "×1", 15);
             exitBtn = new FlatButton(parts, "Exit", "나가기", 15);
+            fxBtn = new FlatButton(parts, "FxLevel", "화려함", 13);
             backLayer = Gfx.Fill(Gfx.Node(root, "OppHand"));
             var ground = Gfx.Fill(Gfx.Node(root, "FxGround"));   // 4단계: 카드 밑 연출(바닥 고리 · 빛기둥 뿌리)
             cardLayer = Gfx.Fill(Gfx.Node(root, "Cards"));
@@ -180,6 +182,9 @@ namespace Etherion.Client
             speedBtn.label.text = ui.speedLabel;
             speedBtn.Place(new Rect(tb.xMax - 6 - 96 - 8 - 64, tb.y + 6, 64, tb.height - 12)); speedBtn.Style(false);
             exitBtn.Place(new Rect(tb.xMax - 6 - 96, tb.y + 6, 96, tb.height - 12)); exitBtn.Style(false);
+            fxBtn.bg.gameObject.SetActive(ui.tools);
+            fxBtn.label.text = "<size=9>연출</size>\n" + ui.fxLabel; fxBtn.label.lineSpacing = -18;
+            fxBtn.Place(new Rect(tb.xMax - 6 - 96 - 8 - 64 - 6 - 62, tb.y + 6, 62, tb.height - 12)); fxBtn.Style(false);
             shuffleT.alpha = ui.shuffleOk ? 1 : .4f;
             GlowAt(glowAltar, L.altarMe, ui.glow.HasValue && ui.glow.Value.altar);
             GlowAt(glowPyre, L.pyreMe, ui.glow.HasValue && ui.glow.Value.pyre);
@@ -242,6 +247,7 @@ namespace Etherion.Client
         public bool OnShuffle(Vector2 p) { return shuffleBtn.gameObject.activeSelf && In(Rect(shuffleBtn.rectTransform), p); }
         public bool OnSpeed(Vector2 p) { return speedBtn.Hit(p, Vector2.zero); }
         public bool OnExit(Vector2 p) { return exitBtn.Hit(p, Vector2.zero); }
+        public bool OnFxLevel(Vector2 p) { return fxBtn.bg.gameObject.activeSelf && fxBtn.Hit(p, Vector2.zero); }
 
         // ── 드로우 날기(drawFly GJ:3732): 덱 자리에서 핸드 자리로, 왼쪽 카드부터 gap 간격 ──
         public float FlyIn(IList<int> uids, float baseDelay = 0)

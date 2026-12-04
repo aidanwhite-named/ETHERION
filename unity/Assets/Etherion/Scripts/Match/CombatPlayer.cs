@@ -188,7 +188,7 @@ namespace Etherion.Client
             var fx = s.fx ?? new Fx();
             if (fx.reveal != null) casting = true;
             else if (SpellBreak(fx)) casting = false;
-            double speed = Pace.Speed;
+            double speed = Pace.Speed / (board.Fx.On ? 1 : FxTier.OffPace);   // 연출 끔 = 걸음 × 0.55(웹 FX_OFF_PACE)
             var sch = StepSchedule.Of(s, speed, casting);
 
             // 사라질 카드의 지금 자리(부서짐 연출용)
