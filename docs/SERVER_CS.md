@@ -61,7 +61,8 @@ dotnet …/Etherion.Server.dll backup [--out 폴더] | list <묶음> | restore <
 | `dotnet test dotnet/Etherion.Server.Tests` | 서버 xUnit |
 | `dotnet test dotnet/Etherion.sln` · `dotnet run --project dotnet/Etherion.Tools -c Release -- parity` | Core까지 전부 · 정답 묶음(`PARITY OK`) |
 | `node tools/csharp_server/run.js tools/<…>/test.js [--no-build] [--cs-cli]` | 옛 JS 시험을 고치지 않고 C# 서버로(`server/server.js` 띄우기를 바꿔 끼움). `--cs-cli`는 admin · backup도 C# 명령으로 |
-| `node tools/csharp_server/ws_test.js` | `/ws` |
+| `node tools/csharp_server/ws_test.js [--url http://127.0.0.1:8788]` | `/ws` (`--url`: 이미 떠 있는 서버 — 오라클 옆 포트를 `csharp-tunnel`로 연 것. 시험 계정 `가람시험` · `미라시험`을 만들거나 다시 씀) |
+| `node tools/csharp_server/coin_parity.js <덤프>` | 봇 코인 결정: C# 서버를 `ETHERION_BOT_COIN_DUMP=<파일>`로 켜 모은 `NextCoin` 입력 · 답을 JS `botCoin`(server/bots/brain.js)과 견줌 |
 | `node tools/csharp_server/dual.js` | Node와 C#을 같은 설정으로 띄워 같은 65걸음을 보내고 답 · 마지막 db.json을 견줌(토큰 · 시각 · 난수 자리는 가림) + C# db로 Node 켜기 |
 | `node tools/csharp_server/client_e2e.js [--shots 폴더]` | headless Chrome 두 창(폰 흉내 844×390 · 소리 끔)으로 진짜 클라이언트를 끝까지: 가입 → 덱 · 상점 → 교역 → 컴퓨터 판 검산 · 보상 → 방 서버 판 · 전적 |
 | `bash tools/csharp_server/all.sh` | 위 전부(빌드 · xUnit · run.js 8종 + `--cs-cli` · ws · dual · client_e2e). 마지막 줄 `CSHARP SERVER OK`. `ETHERION_SKIP_CORE=1`이면 Core xUnit을 건너뜀 |
@@ -69,11 +70,10 @@ dotnet …/Etherion.Server.dll backup [--out 폴더] | list <묶음> | restore <
 
 ## 알려진 문제
 
-- **`tools/bots/e2e.js`(서버 봇과 사람 기기 한 판)가 C# 서버에서 가끔 "판이 어긋났습니다"로 실패한다. 원인은 못 찾았다.**
-  - 비율(2026-12-04, 맥): Node 서버 11번 중 0번. C# 서버 고치기 전 12번 중 2번, 아래 큐 고침 뒤 17번 중 2번(그중 13번은 봇 코인 기록 줄을 넣은 채 돌려 모두 통과 — 시간에 민감한 경합으로 보인다). 다른 run.js 시험 · `client_e2e.js`(사람 둘의 서버 판)는 늘 통과.
-  - 잡은 한 번: 사람 기기 기록 `[online] 판이 어긋남: coin 5:1:d ≠ 6:1:a` — 6턴 전투에서 봇의 첫 코인 결정을 기다렸는데 5턴 교전 1의 봇 방어 코인 결정(`5:1:d`)이 먼저 와 있었다. 곧 5턴에 사람 기기는 그 자리를 묻지 않았는데(뒷면 코인 없음 · 봇 에테르 1 미만 · 고정 코인 중 하나) 봇(`ServerBot.NextCoin`)은 결정 자리로 보고 보냈다. 봇은 그 판 소식(`view`의 `ether` · `combat`)으로, 사람 기기는 자기 판(`srvApply`로 받은 판 + JS 전투)으로 따지므로, 둘이 본 판이 어긋나는 때가 있는 듯하다.
-  - 해 본 것: 다시 두기 결과 넣기와 소식 · 깨우기를 한 큐 차례로 묶음(`Matches.Replay`의 `then` — Node와 같은 원자성). 실패는 남았다.
-  - 다음에 볼 것: 그 순간 봇이 쓴 `view.players[*].ether`와 사람 기기의 `ether(G.players[*])`, 같은 `combat`으로 JS `botCoin`(server/bots/brain.js)과 C# `NextCoin`이 같은 자리를 내는지.
+- (고침 2026-12-05) `tools/bots/e2e.js`가 가끔 "판이 어긋났습니다"로 실패하던 것. **Node 서버에서도 나는 경합**이었다.
+  - 봇이 다시 던지기를 빨리 정하면, 기기가 '전투' 배너를 띄우는 동안 받은 `combat.over`에 그 결과가 이미 들어 있었다. 그래서 기기는 그 자리를 묻지 않았고, 소식(ev)으로 온 봇의 결정이 줄에 남았다.
+  - 고침: 사람에게 주는 over에는 그 사람이 던진 것만 둔다(RULINGS 서버 계획 S17).
+  - 확인: `tools/csharp_server/bots_probe.js`(기기 쪽 `canReflip` 기록 · `PROBE_SLOW=1`이면 전투 배너를 3초 늦춰 경합을 일부러 만든다). 봇 결정 입력은 `ETHERION_BOT_COIN_DUMP`로 모아 `coin_parity.js`로 JS `botCoin`과 같은지 본다.
 
 ## 배포 — 오라클 옆 포트 (Task 24, **사용자 허락 뒤에만**)
 
@@ -87,7 +87,10 @@ dotnet …/Etherion.Server.dll backup [--out 폴더] | list <묶음> | restore <
 | `csharp-tunnel` | `ssh -N -L 8788:127.0.0.1:8788` — 맥에서 `http://127.0.0.1:8788` |
 
 - 서비스는 `User=ubuntu`, `127.0.0.1:8788`에만 붙고 `Restart=always`. 웹 파일은 `/opt/etherion`(Node가 쓰는 git 사본)을 `--web`으로 읽기만 한다.
-- 처음 올린 뒤 할 일(계획): 터널로 시험 묶음을 복사본에 돌리고, 운영 복사본 계정의 해시 모양 · 이메일 풀기만 확인(관리자 로그인은 사용자가 직접).
+- **2026-12-04 올림**(사용자 허락): `/opt/etherion-cs` · `etherion-cs.service`(enabled · active), 메모리 약 45MB. 운영 db 복사본은 관리자 계정 하나(암호는 config `adminHash`)뿐이다.
+  - 터널로 `ws_test.js --url` 5번 통과(방 → 서버 판 → 끝까지 · 끊었다 다시 붙기), 하루 가입 한도도 운영 설정대로 걸림.
+  - `/` · `/js/*.js` 를 Node(8787)와 C#(8788)이 같은 바이트로 낸다.
+  - 시험 뒤 `csharp-refresh-db`로 복사본을 운영 db로 되돌린다. 관리자 로그인(adminHash)은 사용자가 직접 본다.
 
 ## 전환 날 할 일 (아직 하지 않음 — 사용자가 정함)
 

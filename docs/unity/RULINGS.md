@@ -90,6 +90,12 @@ Node 서버를 `dotnet/Etherion.Server`로 옮기며 정한 것. S1~S8은 계획
 - **S14 `soft` 지울 칸 이름은 글로 바꾼 뒤 거른다**(Node는 거른 뒤 바꿔 `[["pw"]]`가 지나감 — 보안이라 일부러 다르게).
 - **S15 Node의 버그성 동작 중 500이 나는 자리**(깨진 해시 · 끝난 판의 coin 등)는 같은 오류 글 대신 무해한 답으로 — 하나하나 QUIRKS에.
 - **S16 배포 명령(Task 24)은 써 두기만** 했다(`tools/deploy_oci.sh csharp-*` · `tools/csharp_server/etherion-cs.service`). 맥에서 `bash -n`과 `dotnet publish -r linux-arm64 --self-contained`까지만 확인. 오라클에 올리는 것은 사용자 허락 뒤.
+  - 2026-12-04 사용자 허락("다 구현하고 배포")으로 `csharp-deploy`를 돌려 오라클 `127.0.0.1:8788`에 올렸다(`docs/SERVER_CS.md` 배포 절).
+- **S17 사람 기기에게 주는 `combat.over`에는 그 사람이 다시 던진 것만 둔다** — Node `server/match.js`와 다른 점(봇에게는 전부).
+  - 까닭: 기기(js/online.js)는 전투 그림을 시작하기 전까지 받은 combat을 시작 그림으로 쓴다. 그 사이(‘전투’ 배너)에 상대가 다시 던지면, over에 결과가 이미 들어 있어 기기는 그 자리를 묻지 않는다. ev로 온 상대 결정은 줄에 남아 다음 전투에서 "판이 어긋남"이 된다.
+  - `tools/bots/e2e.js`가 가끔 실패하던 원인이다. Node 서버에서도 난다(맥에서 Node 10판 중 1판, 탐침 5판 중 2판).
+  - 상대 결정은 ev로 오므로 기기는 그것만으로 같은 전투를 그린다(다시 접속해도 ev를 처음부터 다시 받아 차례대로 쓴다).
+  - `tools/match/test.js`는 다시 던진 사람 자신의 답에서만 over를 보므로 그대로 통과한다.
 
 ### 서버 계획에서 넘긴 것
 - **Task 24 실행**(첫 `csharp-deploy` · 터널로 시험 묶음 · 운영 복사본 계정 확인) — 사용자 허락 뒤.

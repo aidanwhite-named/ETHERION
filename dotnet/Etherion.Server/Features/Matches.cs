@@ -57,6 +57,7 @@ namespace Etherion.Server.Features
             public Task Chain = Task.CompletedTask;
             // 지금 판(St)의 JSON — 판이 바뀔 때만 새로 만든다
             internal JToken[] ViewsJ;
+            internal JToken[] CombatStartViewsJ;   // S17: 이 전투가 시작될 때의 판(사람에게 상대 쪽은 이것으로 보인다)
             internal JArray LogJ;
             internal JObject CombatJ;
         }
@@ -147,7 +148,7 @@ namespace Etherion.Server.Features
             {
                 var c = (JObject)JsJson.Parse(Canon.Write(r.Combat));
                 m.CombatJ = new JObject { ["seed"] = c["seed"], ["start"] = c["start"], ["over"] = c["over"], ["turn"] = c["turn"], ["attacker"] = c["attacker"], ["rules"] = c["rules"] };
-                if (m.Cturn != r.Combat.turn) { m.Cturn = r.Combat.turn; m.Cdone = new bool[2]; m.CAt = Now; }
+                if (m.Cturn != r.Combat.turn) { m.Cturn = r.Combat.turn; m.Cdone = new bool[2]; m.CAt = Now; m.CombatStartViewsJ = m.ViewsJ; }
             }
             else m.Cdone = new bool[2];
             if (r.Wait == "over") Finish(m, ResultOf(r.Result), null);
@@ -255,6 +256,24 @@ namespace Etherion.Server.Features
             return d > int.MaxValue ? int.MaxValue : (int)d;
         }
 
+        // 사람 기기에게 주는 전투의 over에는 그 사람이 다시 던진 것만 둔다 (Node match.js와 다른 점 — 서버 계획 S17). 판(view)의 상대 쪽도 전투 시작 때 그대로(News).
+        //   기기(js/online.js)는 전투 그림을 그리기 시작하기 전까지 받은 combat을 시작 그림으로 쓴다. 상대의 다시 던지기 결과가 over에 이미 들어 있으면
+        //   그 교전의 코인은 처음부터 앞면이라 기기는 상대의 결정을 묻지 않고, 소식(ev)으로 온 그 결정은 줄에 남아 다음 전투에서 "판이 어긋남"이 된다
+        //   (빠르게 정하는 봇과 '전투' 배너를 띄우는 기기 사이의 경합 — Node 서버에서도 난다). 상대의 결정은 ev로 오므로 기기는 그것만으로 같은 전투를 그린다.
+        //   봇은 전투를 다시 굴려 다음 자리를 찾으므로(ServerBot.NextCoin) 모두 받는다.
+        JToken CombatFor(M m, int i)
+        {
+            if (!(m.CombatJ["over"] is JObject over) || over.Count == 0) return m.CombatJ;
+            if (_s.Bots != null && _s.Bots.IsBot(m.Uids[i])) return m.CombatJ;
+            var mine = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var e in m.Log)
+                if (e.t == "coin" && e.p == i && e.turn == m.Cturn && e.n != null && e.uid != null && e.idx != null) mine.Add(e.n + ":" + e.uid + ":" + e.idx);
+            var keep = new JObject();
+            foreach (var pr in over.Properties()) if (mine.Contains(pr.Name)) keep[pr.Name] = pr.Value;
+            if (keep.Count == over.Count) return m.CombatJ;
+            var c = (JObject)m.CombatJ.DeepClone(); c["over"] = keep; return c;
+        }
+
         // match.js 112–119 news
         public JObject News(M m, int i, JToken b)
         {
@@ -269,7 +288,15 @@ namespace Etherion.Server.Features
                 ["mull"] = new JArray(m.Mull[0] != null, m.Mull[1] != null), ["cdone"] = new JArray(m.Cdone[0], m.Cdone[1]),
                 ["names"] = new JArray(m.Uids[0], m.Uids[1]), ["groups"] = new JArray(m.Decks.Select(d => d["group"])), ["info"] = m.Info
             };
-            if (m.Wait == "combat" && m.CombatJ != null) o["combat"] = m.CombatJ;
+            if (m.Wait == "combat" && m.CombatJ != null)
+            {
+                var cj = CombatFor(m, i); o["combat"] = cj;
+                // 상대가 다시 던지며 쓴 에테르(spent)도 아직 보이지 않게 — 기기는 그 판으로 상대가 다시 던질 수 있는지(에테르 1)를 본다
+                if (!ReferenceEquals(cj, m.CombatJ) && m.CombatStartViewsJ != null && m.CombatStartViewsJ[i]["players"] is JArray sp && sp.Count == 2)
+                {
+                    var v = (JObject)m.ViewsJ[i].DeepClone(); ((JArray)v["players"])[1 - i] = sp[1 - i].DeepClone(); o["view"] = v;
+                }
+            }
             if (m.Result != null) o["result"] = new JObject { ["winner"] = m.Result["winner"], ["reason"] = m.Result["reason"], ["turn"] = m.Result["turn"], ["how"] = m.Result["how"] };
             return (JObject)o.DeepClone();
         }

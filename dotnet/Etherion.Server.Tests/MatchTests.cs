@@ -146,6 +146,9 @@ namespace Etherion.Server.Tests
                     var ev = foe["ev"].Last;
                     Assert.Equal("coin", (string)ev["t"]); Assert.Equal((int)e["n"], (int)ev["cn"]); Assert.Equal((bool)res["heads"], (bool)ev["heads"]); Assert.Equal(key, (string)ev["k"]);
                     Assert.True((bool)res["combat"]["over"][e["n"] + ":" + e["uid"] + ":" + e["idx"]] == (bool)res["heads"]);
+                    // S17: 상대 기기의 combat.over에는 이 다시 던지기가 없다(상대는 ev로 받는다 — 전투 그리기 전에 받으면 그 자리를 묻지 않게 되는 경합)
+                    Assert.Null(foe["combat"]["over"][e["n"] + ":" + e["uid"] + ":" + e["idx"]]);
+                    Assert.True((int)foe["view"]["players"][p]["spent"] < (int)res["view"]["players"][p]["spent"], "상대에게는 다시 던지며 쓴 에테르도 아직 안 보인다");
                     var again = await r.Match(tok[p], B("coin", new { id, n = e["n"], uid = e["uid"], idx = e["idx"] }));
                     Assert.False((bool)again["ok"]); Assert.True((bool)again["bad"]); Assert.Equal("다시 던질 수 없는 코인입니다.", (string)again["msg"]);
                     coins++;
