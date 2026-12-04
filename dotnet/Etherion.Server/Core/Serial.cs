@@ -10,25 +10,28 @@ namespace Etherion.Server.Core
     public sealed class Serial
     {
         readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);   // 기다리는 이들은 온 차례로
-        readonly AsyncLocal<bool> _inside = new AsyncLocal<bool>();
+        // 지금 큐의 차례를 돌리는 스레드(없으면 0). f는 동기 함수라 "큐 안" = 이 스레드 위에서 f가 도는 중.
+        //   예전엔 AsyncLocal이었는데, 큐 안에서 건 ContinueWith · CancellationToken.Register(롱폴 시간 끝 · 끊김)가 그 값을 물려받아
+        //   다른 스레드에서 Post가 큐 밖인데도 "안"으로 여겨 바로 돌았다 — 방 기다림 목록을 큐와 함께 고쳐 깨졌다(rooms/e2e)
+        volatile int _owner;
         readonly Action<Exception> _onError;
 
         public Serial(Action<Exception> onError = null) { _onError = onError; }
 
-        public bool Inside { get { return _inside.Value; } }
+        public bool Inside { get { return _owner != 0 && _owner == Environment.CurrentManagedThreadId; } }
 
         public async Task<T> Run<T>(Func<T> f)
         {
-            if (_inside.Value) return f();
+            if (Inside) return f();
             await _gate.WaitAsync().ConfigureAwait(false);
             try
             {
-                _inside.Value = true;
+                _owner = Environment.CurrentManagedThreadId;
                 return f();
             }
             finally
             {
-                _inside.Value = false;
+                _owner = 0;
                 _gate.Release();
             }
         }
