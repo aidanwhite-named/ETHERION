@@ -374,6 +374,14 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
   - `CoinFlow_SealsAt6500` · `CoinFlow_IgnoresInputFirst400ms` · `CoinFlow_CpuSide_UsesAiWantsReflip` · `CoinFlow_KeptDefense_NoQuestion`.
 - [ ] **Step 2~4** · **Step 5: 커밋** — `Unity: 코인 맞붙음 · 마법 코인`
 
+> **실제 진행 (2026-12-04)** — 계획과 다른 점:
+> - 파일: `CoinFlow.cs`(맞붙음 상태 기계 + `SpellCoinFlow` 박자) · `CoinBridge.cs`(창 ↔ 판) · `CoinClashPanel.cs`(맞붙음 창 + `SpellCoinPanel`). 시험 `CoinFlowTests` 9.
+> - 판은 동전마다 따로 묻는다(`CombatRun.Pending`). 창은 웹처럼 한 번에 고르고, `CoinBridge`가 고른 동전 물음에만 "예" · 나머지 "아니요"로 답한다. 넘김 · 시간 끝 · × · "다시 던지기 건너뛰기"는 모두 "아니요".
+> - 컴퓨터 쪽 다시 던지기는 `MatchSession`이 이미 답했다(AiWantsReflip). 창은 그것을 Core에 더한 읽기 전용 `CombatRun.Flips`에서 읽어 보이기만 한다(다시 던지기 전 면을 손해 면으로 되돌려 보여 주고, 650ms 뒤 다시 던지는 모습). 가린 상대 쪽은 내가 정한 뒤 드러낼 때 읽는다. 다시 던진 결과는 판의 값과 같다(시험이 판마다 대조).
+> - `CombatPlayer`는 `PendingStepIndex` 앞에서 멈추던 것을 버리고, 웹 runCombat처럼 코인 걸음을 그린 뒤 `Clash` · `SpellCoin`을 부르고 창이 닫히면 (다시 돈) 기록의 같은 맞붙음 다음부터 잇는다.
+> - 코인 그림은 금빛 원(앞) · 청동 원(뒤) + 값 글자, 돌기는 가로 폭으로 흉내(4단계에서 COIN_CREST 그림). 소리(`coin_flip` 등)는 알림만 남기고 Task 11에서 잇는다. 에테르 −1은 지금은 알림 글. 설정 `coinAuto` · `coinNoFlip`은 PlayerPrefs `etherion.pref.*`.
+> - EditMode 61/61. 견본 `docs/unity/shots/task10-coin-{spin,pick,result,spell}.png`(`Gallery.CaptureCoin`).
+
 ### Task 11: 소리 — 효과음 · 배경음 · 믹서
 
 **Files:**

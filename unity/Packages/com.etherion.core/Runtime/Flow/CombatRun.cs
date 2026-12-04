@@ -31,6 +31,9 @@ namespace Etherion.Core.Flow
         Player P;
 
         public IReadOnlyList<Step> Steps { get { return rec; } }
+        // 이 전투에서 들어간 다시 던지기(물음에 "예"한 차례대로) — 화면이 누가 어느 동전을 다시 던졌는지 보인다(Unity 3단계 Task 10). 판 셈에는 쓰지 않는다
+        public IReadOnlyList<VlogEntry> Flips { get { return flips; } }
+        readonly List<VlogEntry> flips = new List<VlogEntry>();
         public CoinAsk Pending { get; private set; }
         public int PendingPlayer { get { return Pending == null ? -1 : pi; } }
         public Player PendingP { get { return Pending == null ? null : P; } }
@@ -108,6 +111,7 @@ namespace Etherion.Core.Flow
             var pick = groups[gi];
             var e = new VlogEntry { t = "coin", turn = m.turn, n = n, p = pi, uid = uid, idx = pick.g };
             MatchFlow.Vrec(m, e);
+            flips.Add(e);
             int spent = MatchFlow.P0(P.spent);
             (rec, X) = MatchFlow.ReplayCoins(m, new List<VlogEntry> { e }, rec, X, run, over);
             if (MatchFlow.P0(P.spent) != spent + 1) throw new InvalidOperationException("coin reflip " + n + ":" + uid + ":" + pick.g + " was not applied");

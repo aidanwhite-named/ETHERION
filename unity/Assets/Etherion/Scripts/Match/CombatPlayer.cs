@@ -11,7 +11,8 @@ namespace Etherion.Client
 {
     // 3단계 Task 9: 전투 재생(runCombat GJ:470-542의 화면 쪽). 재생용 판 복사본(View)에 걸음마다 ApplySnap하고 그린다.
     //   바뀐 수치(유닛 t · 생명)는 맞는 순간까지 앞 값으로 붙잡았다가 바꾼다(holdStats · revealStat).
-    //   run.Pending이 있으면 PendingStepIndex 걸음 앞에서 멈추고 CoinAsked를 부른다 — 답한 뒤 Resume()하면 새 Steps의 같은 걸음부터.
+    //   코인 걸음(fx.coin · fx.spellCoin)은 판을 바꿔 그린 뒤 멈추고 Clash · SpellCoin을 부른다(Task 10 — 웹 runCombat GJ:521-534).
+    //   창이 닫히면 Resume(): 맞붙음이면 (다시 던져 바뀐) 새 Steps에서 같은 맞붙음 걸음 다음부터 잇는다. 듣는 쪽이 없으면 멈추지 않는다.
     //   다 끝나면 session.CombatDone() 뒤 Finished. 시간은 Tick(dt)이 쥔다(시험은 큰 dt로).
     public sealed class CombatPlayer
     {
@@ -31,7 +32,9 @@ namespace Etherion.Client
         public bool WaitingCoin { get; private set; }
         public int StepsPlayed { get; private set; }
         public Step LastStep { get; private set; }
-        public event Action<CombatRun> CoinAsked;
+        public event Action<CombatRun, FxCoin> Clash;
+        public event Action<FxSpellCoin> SpellCoin;
+        FxCoin waitClash;
         public event Action Finished;
 
         // render: 지금 판(View 또는 session.M)을 다시 그리는 일 — 화면은 PrepInput.Refresh
@@ -50,8 +53,19 @@ namespace Etherion.Client
             render();
         }
 
-        // 코인 물음에 답한 뒤(Task 10): 같은 걸음부터 이어 간다
-        public void Resume() { WaitingCoin = false; }
+        // 코인 창이 닫힌 뒤: 맞붙음이면 다시 돈 기록에서 그 걸음 다음부터
+        public void Resume()
+        {
+            if (!WaitingCoin) return;
+            WaitingCoin = false; wait = 0;
+            if (waitClash != null && run != null)
+            {
+                int n = waitClash.n;
+                int j = -1; for (int i = 0; i < run.Steps.Count; i++) if (run.Steps[i].fx != null && run.Steps[i].fx.coin != null && run.Steps[i].fx.coin.n == n) { j = i; break; }
+                if (j >= 0) idx = j + 1;
+            }
+            waitClash = null;
+        }
 
         public void Stop()
         {
@@ -69,21 +83,27 @@ namespace Etherion.Client
             while (Playing && !WaitingCoin && wait <= 0 && guard++ < 1000)
             {
                 var steps = run.Steps;
-                if (run.Pending != null && idx >= run.PendingStepIndex && run.PendingStepIndex >= 0)
-                {
-                    WaitingCoin = true;
-                    if (CoinAsked != null) CoinAsked(run);
-                    return;
-                }
                 if (idx >= steps.Count) { End(); return; }
-                double w = PlayStep(steps[idx]);
+                var st = steps[idx];
+                double w = PlayStep(st);
                 idx++; StepsPlayed++;
                 wait += w;
+                var fx = st.fx;
+                if (fx != null && fx.spellCoin != null && SpellCoin != null && fx.spellCoin.sets != null && fx.spellCoin.sets.Count > 0)
+                {
+                    WaitingCoin = true; waitClash = null; SpellCoin(fx.spellCoin); return;
+                }
+                if (fx != null && fx.coin != null && Clash != null)
+                {
+                    WaitingCoin = true; waitClash = fx.coin; Clash(run, fx.coin); return;
+                }
             }
         }
 
         void End()
         {
+            // 남은 내 물음(창 없이 재생한 경우)은 "아니요" — 판은 묻지 않은 것과 같다
+            while (run.Pending != null && run.PendingPlayer == session.Me) session.AnswerCoin(false);
             Playing = false;
             tw.Clear(); mo.Clear();
             View = null;
@@ -160,7 +180,7 @@ namespace Etherion.Client
                 if (FloatText.KindOf(f) == FloatKind.Damage && struck.Add(f.target)) mo.Hit(f.target, (float)sch.HitAt(f.target), FloatText.Amount(f.text));
             }
             double w = sch.wait;
-            if (fx.coin != null || fx.spellCoin != null) w += 1.2 / Math.Max(.1, speed);   // 코인 맞붙음 화면은 Task 10 — 그동안 결과를 읽을 틈
+            if ((fx.coin != null && Clash == null) || (fx.spellCoin != null && SpellCoin == null)) w += 1.2 / Math.Max(.1, speed);   // 창이 없으면 결과를 읽을 틈
             return w;
         }
     }

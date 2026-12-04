@@ -119,7 +119,7 @@ namespace Etherion.Client.Tests
             player = new CombatPlayer(s, board, render);
             int finished = 0, combats = 0, steps = 0;
             player.Finished += () => finished++;
-            player.CoinAsked += run => Assert.Fail("AI-only match never asks");
+            player.Clash += (run, c) => { Assert.IsNull(run.Pending, "AI-only match never asks"); player.Resume(); };
             s.Start();
             var sw = Stopwatch.StartNew();
             while (s.Need.kind != NeedKind.Over)

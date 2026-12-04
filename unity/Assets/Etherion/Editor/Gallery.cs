@@ -268,6 +268,49 @@ namespace Etherion.EditorTools
             }
         }
 
+        // 3단계 Task 10: 코인 창 견본 — 도는 중 · 고르기(내가 다시 굴릴 코인) · 다시 굴린 결과 · 마법 코인
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CaptureCoin -etherionOut <폴더> -quit
+        sealed class ShotHost : ICoinHost
+        {
+            public bool Reflip(int side, int gi) { return true; }
+            public void Skip(int side) { }
+            public int CpuPick(int side, out bool heads) { heads = true; return 0; }
+        }
+
+        public static void CaptureCoin()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-etherionOut");
+            string dir = i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds");
+            var D = DataBundle.Shared;
+            var s = new MatchSession(D, Cfg(D, 4), -1, w => new AiNormal(), a => { }, aiReflips: false);
+            s.Start();
+            System.Func<CoinFlow> make = () =>
+            {
+                CoinGroup G(int g, bool h, string st, int v) { return new CoinGroup { g = g, heads = h, p = .5, parts = new List<CoinPart> { new CoinPart { st = st, v = v } } }; }
+                var a = new CoinSideIn { who = "a", p = 0, human = true, name = "나", unit = "가시숲 맨드레이크", canReflip = true, ether = 2, groups = new List<CoinGroup> { G(0, false, "a", 2), G(1, true, "h", 1) } };
+                var d = new CoinSideIn { who = "d", p = 1, human = false, name = "상대", unit = "고목 거목", canReflip = true, ether = 1, groups = new List<CoinGroup> { G(0, false, "d", 1) } };
+                return new CoinFlow(a, d, 0, new ShotHost(), 1, rand: () => .3);
+            };
+            System.Action<string, System.Action<CoinFlow>> shot = (name, drive) => Shot(Path.Combine(dir, name), 1600, 720, root =>
+            {
+                var b = BoardView.Create(root); b.Render(s.M, 0);
+                var p = new CoinClashPanel(root); var f = make(); p.Show(f, new Vector2(1600, 720));
+                drive(f); p.Tick(.6f);
+            });
+            shot("coin_spin.png", f => { f.Tick(230); });
+            shot("coin_decide.png", f => { f.Tick(450); f.KeySeal(); f.Tick(900); });
+            shot("coin_pick.png", f => { f.Tick(450); f.KeySeal(); f.Tick(2000); });
+            shot("coin_result.png", f => { f.Tick(450); f.KeySeal(); f.Tick(2000); f.KeyReflip(); f.Tick(1300); });
+            Shot(Path.Combine(dir, "coin_spell.png"), 1600, 720, root =>
+            {
+                var b = BoardView.Create(root); b.Render(s.M, 0);
+                var sp = new SpellCoinPanel(root);
+                sp.Show(new FxSpellCoin { uid = 0, id = null, sets = new List<FxSpellCoinSet> { new FxSpellCoinSet { label = "피해", v = 2, faces = new List<bool> { true, false, true } } } }, "불꽃 화살", 1, new Vector2(1600, 720));
+                for (int k = 0; k < 40; k++) sp.Tick(.05f);
+            });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
