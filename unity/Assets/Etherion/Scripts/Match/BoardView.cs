@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Etherion.Core.Ai;
 using Etherion.Core.Data;
 using Etherion.Core.Flow;
 using Etherion.Core.State;
@@ -36,6 +37,15 @@ namespace Etherion.Client
         // 드로우: 덱에서 핸드로 날아오는 카드(uid → 남은 지연 · 흐른 시간)
         sealed class Fly { public float delay, t, dur; public Rect from; }
         readonly Dictionary<int, Fly> flies = new Dictionary<int, Fly>();
+        // 4단계 Task 2: 전장에 새로 오른 카드의 착지 · 바뀜 알아채기(앞 그림과 견줌)
+        sealed class Drop { public float delay, t, dur; }
+        readonly Dictionary<int, Drop> drops = new Dictionary<int, Drop>();
+        readonly HashSet<int> prevField = new HashSet<int>();
+        readonly Dictionary<int, string> prevEquip = new Dictionary<int, string>();
+        readonly int[] prevCrys = { -1, -1 }, prevBurn = { -1, -1 };
+        bool primed;
+        public const float DropT = .5f, DropContact = .56f;
+        public bool Dropping { get { return drops.Count > 0; } }
         readonly Dictionary<int, Rect> homes = new Dictionary<int, Rect>();
         readonly Dictionary<int, Zone> where = new Dictionary<int, Zone>();
         readonly List<int> handOrder = new List<int>();
@@ -183,6 +193,8 @@ namespace Etherion.Client
             foreach (var kv in cards) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
             foreach (var u in gone) { Kill(cards[u].gameObject); cards.Remove(u); }
             PlaceOppHand(op.hand.Count, L.handOpp);
+            NoticeChanges(m, viewer);
+            ApplyDrops();
             // 고른 카드 테두리
             int su = ui.sel.IsHand ? ui.sel.uid : ui.sel.IsField && ui.sel.slot < me.field.Count && me.field[ui.sel.slot] != null ? me.field[ui.sel.slot].uid : -1;
             Rect sr;
@@ -248,9 +260,101 @@ namespace Etherion.Client
         }
         public bool Flying { get { return flies.Count > 0; } }
 
+        // 새 판: 앞 그림 기억을 지운다(다음 그림은 연출 없이 기억만)
+        public void ResetFx() { primed = false; drops.Clear(); prevField.Clear(); prevEquip.Clear(); prevCrys[0] = prevCrys[1] = prevBurn[0] = prevBurn[1] = -1; if (Fx != null) Fx.Clear(); }
+
+        void NoticeChanges(Match m, int viewer)
+        {
+            var D = m.D;
+            var nowField = new HashSet<int>();
+            var nowEquip = new Dictionary<int, string>();
+            foreach (var p in m.players)
+                foreach (var it in p.field)
+                {
+                    if (it == null) continue;
+                    nowField.Add(it.uid);
+                    if (it.item.HasValue && it.item.Value != null) nowEquip[it.uid] = it.item.Value.id;
+                }
+            if (primed)
+            {
+                float speed = Mathf.Max(.25f, Pace.Speed);
+                foreach (var u in nowField)
+                {
+                    Rect home; CardInst it;
+                    if (!homes.TryGetValue(u, out home) || !m.reg.TryGetValue(u, out it) || it == null) continue;
+                    CardDef c; D.CARDS.TryGetValue(it.id ?? "", out c);
+                    string grade = c != null ? Grades.GradeOf(D, c) : null;
+                    if (!prevField.Contains(u))
+                    {
+                        float dur = DropT / speed;
+                        if (FxTier.On) drops[u] = new Drop { dur = dur };
+                        CardFx.Land(Fx, home, grade, c != null ? c.el : null, c != null ? c.group : null, dur * DropContact);
+                        continue;
+                    }
+                    string eq, was;
+                    nowEquip.TryGetValue(u, out eq); prevEquip.TryGetValue(u, out was);
+                    if (eq != null && eq != was)
+                    {
+                        CardDef ic; D.CARDS.TryGetValue(eq, out ic);
+                        CardFx.Equip(Fx, home, ic != null ? Grades.GradeOf(D, ic) : null, ic != null ? ic.group : null);
+                    }
+                }
+                for (int i = 0; i < m.players.Length && i < 2; i++)
+                {
+                    var p = m.players[i]; bool mine = i == viewer;
+                    int cr = p.crystals != null ? p.crystals.Count : 0, bu = p.burn != null ? p.burn.Count : 0;
+                    if (prevCrys[i] >= 0 && cr > prevCrys[i]) CardFx.Crystal(Fx, mine ? Layout.altarMe : Layout.altarOpp);
+                    if (prevBurn[i] >= 0 && bu > prevBurn[i]) CardFx.Burn(Fx, mine ? Layout.pyreMe : Layout.pyreOpp);
+                }
+            }
+            prevField.Clear(); foreach (var u in nowField) prevField.Add(u);
+            prevEquip.Clear(); foreach (var kv in nowEquip) prevEquip[kv.Key] = kv.Value;
+            for (int i = 0; i < m.players.Length && i < 2; i++) { prevCrys[i] = m.players[i].crystals != null ? m.players[i].crystals.Count : 0; prevBurn[i] = m.players[i].burn != null ? m.players[i].burn.Count : 0; }
+            primed = true;
+        }
+
+        // 착지 모습(2.8): 위(카드 높이 .9)에서 1.12배로 가속하며 내려와 56%에 닿고, 가로 1.07 · 세로 .9로 눌렸다 .97 · 1.035로 튀고 멈춘다(바닥 기준)
+        public static void DropPose(float k, float h, out float lift, out float sx, out float sy)
+        {
+            if (k < DropContact) { float e = k / DropContact; e *= e; lift = h * .9f * (1 - e); sx = sy = 1.12f - .12f * e; return; }
+            lift = 0;
+            if (k < .74f) { float b = Mathf.Sin((k - DropContact) / (.74f - DropContact) * Mathf.PI); sx = 1 + .07f * b; sy = 1 - .1f * b; return; }
+            float q = Mathf.Sin((k - .74f) / .26f * Mathf.PI); sx = 1 - .03f * q; sy = 1 + .035f * q;
+        }
+
+        void ApplyDrops()
+        {
+            foreach (var kv in drops)
+            {
+                Rect home; CardView v;
+                if (!homes.TryGetValue(kv.Key, out home) || !cards.TryGetValue(kv.Key, out v)) continue;
+                var d = kv.Value; float k = Mathf.Clamp01(d.t / d.dur);
+                float lift, sx, sy; DropPose(k, home.height, out lift, out sx, out sy);
+                var r = (RectTransform)v.transform;
+                r.anchoredPosition = new Vector2(home.center.x - home.width * sx / 2, -(home.yMax - home.height * sy - lift));
+                r.localScale = new Vector3(sx, sy, 1);
+                v.transform.SetAsLastSibling();
+            }
+        }
+
+        void TickDrops(float dt)
+        {
+            if (drops.Count == 0) return;
+            var done = new List<int>();
+            foreach (var kv in drops) { kv.Value.t += dt; if (kv.Value.t >= kv.Value.dur) done.Add(kv.Key); }
+            ApplyDrops();
+            foreach (var u in done)
+            {
+                drops.Remove(u);
+                Rect home; CardView v;
+                if (homes.TryGetValue(u, out home) && cards.TryGetValue(u, out v)) { var r = (RectTransform)v.transform; r.localScale = Vector3.one; r.anchoredPosition = new Vector2(home.x, -home.y); }
+            }
+        }
+
         public void TickFx(float dt)
         {
             if (Fx != null) Fx.Tick(dt);
+            TickDrops(dt);
             if (flies.Count == 0) return;
             var done = new List<int>();
             foreach (var kv in flies)

@@ -201,7 +201,8 @@ namespace Etherion.Client
             border.gameObject.SetActive(!hid);
             ring.gameObject.SetActive(!hid && f.playable);
             group.alpha = f.dying ? .45f : 1f;
-            if (hid) { SetWidth(Width); return; }
+            if (hid) { SetWidth(Width); GradeShine.Apply(gameObject, null, null, 0); return; }
+            if (Size != CardSize.Mulligan) GradeShine.Apply(gameObject, f.grade, f.group, (GetInstanceID() & 7) * .9f);   // 4단계 Task 2: 유니크 · 스페셜 빛
 
             border.color = Theme.Grade(f.grade);
             if (f.grade == "common") border.color = Color.Lerp(border.color, Color.black, .22f);   // STYLE 3.4: 일반은 검정 22%

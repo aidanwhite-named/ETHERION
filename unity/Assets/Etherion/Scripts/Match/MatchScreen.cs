@@ -146,6 +146,7 @@ namespace Etherion.Client
             }
             else input.Rebind(session);
             known.Clear(); banners.Clear(); banner.Hide(); result.Hide();
+            board.ResetFx();
             shownKey = null; firstShown = false; quitting = false;
             busyUntil = now; mullOpenAt = -1; aiNextAt = -1; overAt = -1; clockHold = handHold = now;
             if (player != null) player.Stop();

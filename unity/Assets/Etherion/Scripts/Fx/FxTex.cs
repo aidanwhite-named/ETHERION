@@ -71,7 +71,7 @@ namespace Etherion.Client
                         float k = Mathf.Clamp01(1 - Mathf.Abs(c) / th);
                         return Mathf.Clamp01(Mathf.Pow(k, 1.5f) * (.55f + .45f * (u + 1) / 2) * Mathf.Clamp01((1 - Mathf.Abs(u)) * 6));
                     }
-                case FxShape.Ring: return Mathf.Clamp01((1 - r) * 10) * Mathf.Clamp01(Ring(r, .8f, .12f) + .35f * Ring(r, .8f, .3f));
+                case FxShape.Ring: return Mathf.Clamp01((1 - r) * 10) * Mathf.Clamp01(Ring(r, .82f, .06f) + .3f * Ring(r, .82f, .16f));
                 case FxShape.RuneRing:
                     {
                         float a = Ring(r, .93f, .035f) * .9f + Ring(r, .80f, .02f);

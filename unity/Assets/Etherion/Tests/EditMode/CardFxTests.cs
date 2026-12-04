@@ -1,0 +1,101 @@
+using System.Linq;
+using Etherion.Core.Combat;
+using Etherion.Core.Data;
+using Etherion.Core.Flow;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Etherion.Client.Tests
+{
+    // 4단계 Task 2: 등급 사다리 · 착지 · 결정화 연출이 판의 바뀜을 따라 걸린다(연출 끔이면 아무것도 없음)
+    public sealed class CardFxTests
+    {
+        static GameData D { get { return DataBundle.Shared; } }
+        GameObject host;
+        [TearDown] public void Down() { if (host != null) Object.DestroyImmediate(host); FxTier.Override(null); }
+
+        (MatchSession s, BoardView b, PrepInput pi) Setup(long seed)
+        {
+            var s = InputRulesTests.MyPrep(seed, new InputRulesTests.FakeMain());
+            host = new GameObject("Host", typeof(RectTransform));
+            ((RectTransform)host.transform).sizeDelta = new Vector2(1600, 720);
+            var b = BoardView.Create((RectTransform)host.transform);
+            var pi = PrepInput.Attach(b, s);
+            s.Changed += pi.Refresh;
+            pi.Refresh();
+            return (s, b, pi);
+        }
+
+        [Test]
+        public void GradeLadder_Ordered()
+        {
+            var g = new[] { "common", "uncommon", "rare", "upgrade", "epic", "unique", "special" };
+            for (int i = 1; i < g.Length; i++) Assert.Greater(GradeFx.Rank(g[i]), GradeFx.Rank(g[i - 1]), g[i]);
+            Assert.AreEqual(0, GradeFx.Power("common")); Assert.AreEqual(1, GradeFx.Power("special"));
+        }
+
+        [Test]
+        public void DropPose_TouchesAtContact_ThenSettles()
+        {
+            float lift, sx, sy;
+            BoardView.DropPose(0, 100, out lift, out sx, out sy); Assert.AreEqual(90, lift, .01); Assert.AreEqual(1.12f, sx, .001);
+            BoardView.DropPose(BoardView.DropContact, 100, out lift, out sx, out sy); Assert.AreEqual(0, lift, .01); Assert.AreEqual(1, sx, .01);
+            BoardView.DropPose(.65f, 100, out lift, out sx, out sy); Assert.Greater(sx, 1.05f); Assert.Less(sy, .93f);
+            BoardView.DropPose(1, 100, out lift, out sx, out sy); Assert.AreEqual(1, sx, .001); Assert.AreEqual(1, sy, .001);
+        }
+
+        [Test]
+        public void Place_Drops_WithParticles()
+        {
+            FxTier.Override(FxLevel.Rich);
+            BoardView b = null; int placed = -1;
+            for (long seed = 1; seed < 40 && placed < 0; seed++)
+            {
+                if (host != null) Object.DestroyImmediate(host);
+                var (s, bb, pi) = Setup(seed); b = bb;
+                Assert.AreEqual(0, b.Fx.Live);
+                var me = s.M.players[0];
+                // 결정 둘: 비용 2짜리까지 낼 수 있게(웹 첫 준비처럼 결정화는 여러 번)
+                Assert.IsTrue(pi.Execute(PrepCommand.Crystal(me.hand.First().uid)));
+                Assert.Greater(b.Fx.Live, 0, "결정화 연출");
+                pi.Execute(PrepCommand.Crystal(me.hand.First().uid));
+                b.TickFx(3); Assert.AreEqual(0, b.Fx.Live);
+                foreach (var h in me.hand.ToList()) if (InputRules.WhyRefused(s.M, me, PrepCommand.Place(h.uid, null)) == null && pi.Execute(PrepCommand.Place(h.uid, null))) { placed = h.uid; break; }
+            }
+            Assert.GreaterOrEqual(placed, 0, "낼 수 있는 카드가 있는 시드");
+            Assert.IsTrue(b.Dropping, "새로 오른 카드는 내려앉는다");
+            Assert.Greater(b.Fx.Live, 0, "착지 연출");
+            var v = b.Cards[placed]; Rect home; b.HomeOf(placed, out home);
+            Assert.Greater(((RectTransform)v.transform).localScale.x, 1.01f, "처음엔 1.12배로 위에");
+            for (int i = 0; i < 40; i++) b.TickFx(.05f);
+            Assert.IsFalse(b.Dropping);
+            Assert.AreEqual(Vector3.one, ((RectTransform)v.transform).localScale);
+            var a = ((RectTransform)v.transform).anchoredPosition;
+            Assert.AreEqual(home.x, a.x, .5); Assert.AreEqual(-home.y, a.y, .5);
+        }
+
+        [Test]
+        public void Off_NoDrop_NoParticles()
+        {
+            FxTier.Override(FxLevel.Off);
+            var (s, b, pi) = Setup(4);
+            var me = s.M.players[0];
+            Assert.IsTrue(pi.Execute(PrepCommand.Crystal(me.hand.First().uid)));
+            foreach (var h in me.hand.ToList()) if (pi.Execute(PrepCommand.Place(h.uid, null))) break;
+            Assert.IsFalse(b.Dropping); Assert.AreEqual(0, b.Fx.Live);
+        }
+
+        [Test]
+        public void GradeShine_OnlyUniqueAndSpecial()
+        {
+            host = new GameObject("Host", typeof(RectTransform));
+            var c1 = CardView.Create(host.transform, CardSize.Field);
+            GradeShine.Apply(c1.gameObject, "rare", "B1", 0);
+            Assert.IsNull(c1.GetComponent<GradeShine>());
+            GradeShine.Apply(c1.gameObject, "unique", "B1", 0);
+            Assert.IsNotNull(c1.transform.Find("GradeShine"));
+            GradeShine.Apply(c1.gameObject, "common", "B1", 0);
+            Assert.IsFalse(c1.transform.Find("GradeShine").gameObject.activeSelf, "등급이 바뀌면 끈다");
+        }
+    }
+}

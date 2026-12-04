@@ -195,7 +195,6 @@ namespace Etherion.Client
             // 연출
             float dur = (float)sch.dur;
             if (fx.reveal != null) mo.Reveal(fx.reveal.Value, dur);
-            if (fx.conjure != null) mo.Conjure(fx.conjure.Value, dur);
             if (fx.counter != null && fx.act != null) mo.Lunge(fx.counter.Value, fx.act.Value.ToString(), dur, (float)StepSchedule.CounterAt);
             else if (fx.act != null && fx.tgt != null) mo.Lunge(fx.act.Value, fx.tgt.Value.ToString(), dur, .12f);
             if (fx.shatter != null)

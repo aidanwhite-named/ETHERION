@@ -338,6 +338,60 @@ namespace Etherion.EditorTools
             });
         }
 
+        static string OutDir()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-etherionOut");
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds");
+        }
+
+        // 등급마다 유닛 카드 하나(일반 · 고급 · 레어 · 강화 · 에픽 · 유니크 · 스페셜)
+        public static readonly string[] GradeOrder = { "common", "uncommon", "rare", "upgrade", "epic", "unique", "special" };
+        public static List<CardDef> UnitsByGrade(GameData D)
+        {
+            var r = new List<CardDef>();
+            foreach (var g in GradeOrder)
+            {
+                CardDef pick = null;
+                foreach (var c in D.CARDS.Select(kv => kv.Value)) if (c.type == "unit" && Grades.GradeOf(D, c) == g && ArtLib.CardArt(c.id) != null) { pick = c; break; }
+                if (pick == null) foreach (var c in D.CARDS.Select(kv => kv.Value)) if (c.type == "unit" && Grades.GradeOf(D, c) == g) { pick = c; break; }
+                if (pick != null) r.Add(pick);
+            }
+            return r;
+        }
+
+        // 4단계 Task 2: 등급 사다리 — 일곱 등급 카드가 같은 때 내려앉은 모습(닿고 0.08초 · 0.3초)
+        public static void CaptureLand()
+        {
+            var D = DataBundle.Shared; string dir = OutDir();
+            var cards = UnitsByGrade(D);
+            foreach (var after in new[] { .08f, .3f })
+            {
+                Random.InitState(11);
+                Shot(Path.Combine(dir, "fx_land_" + (int)(after * 100) + ".png"), 1600, 720, root =>
+                {
+                    var bg = Gfx.Image(root, "Bg", ArtLib.BattleBg(false), new Color(1, 1, 1, .9f)); Gfx.Fill(bg.rectTransform);
+                    var fxg = Gfx.Fill(Gfx.Node(root, "G")); var layer = Gfx.Fill(Gfx.Node(root, "Cards")); var over = Gfx.Fill(Gfx.Node(root, "O"));
+                    var k = new FxKit(fxg, over) { Level = FxLevel.Rich };
+                    float w = 150, h = w * 1.4f, gap = 60, x0 = (1600 - (w * cards.Count + gap * (cards.Count - 1))) / 2;
+                    float dur = BoardView.DropT, at = dur * BoardView.DropContact, t = at + after;
+                    for (int i = 0; i < cards.Count; i++)
+                    {
+                        var r = new Rect(x0 + i * (w + gap), 300, w, h);
+                        CardFx.Land(k, r, Grades.GradeOf(D, cards[i]), cards[i].el, cards[i].group, at);
+                        var v = CardView.Create(layer, CardSize.Field); v.SetWidth(w); v.Bind(CardFace.Of(D, cards[i]));
+                        float lift, sx, sy; BoardView.DropPose(Mathf.Clamp01(t / dur), h, out lift, out sx, out sy);
+                        var rt = (RectTransform)v.transform;
+                        rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
+                        rt.anchoredPosition = new Vector2(r.center.x - w * sx / 2, -(r.yMax - h * sy - lift)); rt.localScale = new Vector3(sx, sy, 1);
+                        var lab = Gfx.Text(root, "L", Theme.Body, 18, Theme.Grade(Grades.GradeOf(D, cards[i])), TMPro.TextAlignmentOptions.Center);
+                        lab.text = Grades.GradeOf(D, cards[i]); Gfx.Place(lab.rectTransform, new Rect(r.x - 20, r.yMax + 40, w + 40, 26));
+                    }
+                    for (float tt = 0; tt < t; tt += .02f) k.Tick(.02f);
+                });
+            }
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

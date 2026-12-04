@@ -44,17 +44,22 @@ namespace Etherion.Client
 
         public void Clear() { Stop = 0; foreach (var b in batches.Values) if (b != null) b.Clear(); }
 
-        FxBatch Batch(FxShape s, bool add)
+        // 층: ground = 카드 밑, 아니면 카드 위. 위층은 보통 섞기를 먼저(아래), 가산을 나중(위)에 만든다
+        FxBatch Batch(FxShape s, bool add, bool ground)
         {
-            long k = (long)s * 2 + (add ? 1 : 0);
+            long k = ((long)s * 2 + (add ? 1 : 0)) * 2 + (ground ? 1 : 0);
             FxBatch b;
             if (batches.TryGetValue(k, out b) && b != null) return b;
-            b = FxBatch.Create(add ? over : under, "Fx_" + s + (add ? "+" : ""), FxTex.Get(s), add);
+            var parent = ground ? under : over;
+            b = FxBatch.Create(parent, "Fx_" + s + (add ? "+" : "") + (ground ? "_g" : ""), FxTex.Get(s), add);
+            if (!add) b.transform.SetAsFirstSibling();
             batches[k] = b;
             return b;
         }
 
-        public void Emit(FxShape s, bool add, FxP p) { if (On) Batch(s, add).Add(p); }
+        public bool Ground;   // 참이면 이어지는 내보내기를 카드 밑 층에(using 대신: k.Ground = true; …; k.Ground = false;)
+
+        public void Emit(FxShape s, bool add, FxP p) { if (On) Batch(s, add, Ground).Add(p); }
 
         static Color A(Color c, float a) { c.a = a; return c; }
         static Vector2 Dir(float deg) { float r = deg * Mathf.Deg2Rad; return new Vector2(Mathf.Cos(r), Mathf.Sin(r)); }
@@ -66,9 +71,10 @@ namespace Etherion.Client
             Emit(shape, add, new FxP { pos = at, age = -delay, life = life, size0 = size0, size1 = size1, aspect = 1, c0 = c, c1 = c });
         }
 
-        public void Ring(Vector2 at, Color c, float r0, float r1, float life, float delay = 0, FxShape shape = FxShape.Ring, float spin = 0, float rot = 0)
+        // aspect > 1 = 가로로 납작한 고리(바닥에 깔린 고리)
+        public void Ring(Vector2 at, Color c, float r0, float r1, float life, float delay = 0, FxShape shape = FxShape.Ring, float spin = 0, float rot = 0, float aspect = 1, float fadeIn = 0)
         {
-            Emit(shape, true, new FxP { pos = at, age = -delay, life = life, size0 = r0 * 2, size1 = r1 * 2, aspect = 1, c0 = c, c1 = A(c, c.a * .6f), spin = spin, rot = rot });
+            Emit(shape, true, new FxP { pos = at, age = -delay, life = life, size0 = r0 * 2 / aspect, size1 = r1 * 2 / aspect, aspect = aspect, c0 = c, c1 = A(c, 0), spin = spin, rot = rot, fadeIn = fadeIn });
         }
 
         // 길게 누운 빛(베기 · 사선 · 탄 줄기): 길이 len, 굵기 thick, 각도 deg(판 좌표, y 아래로 +)
