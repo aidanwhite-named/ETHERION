@@ -378,6 +378,7 @@ namespace Etherion.Client
             if (!rotate.Visible) Pointers();
             SoundKeys();
             var kbd = Keyboard.current;
+            if (kbd != null && kbd.f11Key.wasPressedThisFrame) AppBoot.ToggleFullscreen();
             if (kbd != null && kbd.escapeKey.wasPressedThisFrame && !rotate.Visible && (input == null || session == null || input.Blocked())) Back();
             if (session == null) return;
             TickReplay();

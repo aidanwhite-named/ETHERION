@@ -27,8 +27,47 @@ namespace Etherion.Client
             Screen.autorotateToLandscapeLeft = true;
             Screen.autorotateToLandscapeRight = true;
 
+            if (!Application.isMobilePlatform && !Application.isEditor && !Application.isBatchMode) FirstWindow();
+
             var outFile = ArgAfter(SelfCheckArg);
             if (outFile != null && !Application.isEditor) RunSelfCheckAndQuit(outFile);
+        }
+
+        // PC: 처음 켤 때 한 번 창 모드(지금 모니터의 85% 안 16:9)로 연다 — 창은 모니터 사이로 옮기고 크기를 바꿀 수 있다.
+        //   그 뒤로는 사용자가 고른 모드(F11 · Alt+Enter)를 Unity가 기억한다. 옛 판이 남긴 전체 화면 기억도 이 한 번으로 덮는다.
+        const string PrefWindow = "etherion.pref.window";
+        static void FirstWindow()
+        {
+            if (PlayerPrefs.GetString(PrefWindow, "") == "1") return;
+            PlayerPrefs.SetString(PrefWindow, "1"); PlayerPrefs.Save();
+            Windowed();
+        }
+
+        public static Vector2Int WindowSize(int dw, int dh)
+        {
+            float w = Mathf.Min(1600, dw * .85f), h = w * 9 / 16;
+            if (h > dh * .85f) { h = dh * .85f; w = h * 16 / 9; }
+            return new Vector2Int(Mathf.RoundToInt(w), Mathf.RoundToInt(h));
+        }
+
+        public static void Windowed()
+        {
+            var d = Screen.mainWindowDisplayInfo;
+            int dw = d.width > 0 ? d.width : Screen.currentResolution.width, dh = d.height > 0 ? d.height : Screen.currentResolution.height;
+            var s = WindowSize(dw, dh);
+            Screen.SetResolution(s.x, s.y, FullScreenMode.Windowed);
+        }
+
+        // F11: 창 ↔ 전체 화면(지금 창이 있는 모니터)
+        public static void ToggleFullscreen()
+        {
+            if (Application.isMobilePlatform) return;
+            if (Screen.fullScreenMode == FullScreenMode.Windowed)
+            {
+                var d = Screen.mainWindowDisplayInfo;
+                Screen.SetResolution(d.width, d.height, FullScreenMode.FullScreenWindow);
+            }
+            else Windowed();
         }
 
         public static string ArgAfter(string name)

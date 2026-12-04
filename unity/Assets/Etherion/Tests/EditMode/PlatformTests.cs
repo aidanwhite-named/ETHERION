@@ -89,6 +89,35 @@ namespace Etherion.Client.Tests
         }
 
         [Test]
+        public void RotateOverlay_DesktopCanDismiss_PhoneCannot()
+        {
+            PlayerPrefs.DeleteKey(RotateOverlay.PrefOk);
+            var go = new GameObject("c", typeof(RectTransform));
+            try
+            {
+                var pc = new RotateOverlay(go.transform, true);
+                Assert.IsFalse(pc.Dismissed);
+                Assert.IsNotNull(go.transform.Find("Rotate/Ok"), "PC: 세로로 계속하기 단추");
+                pc.Dismiss();
+                Assert.IsTrue(pc.Dismissed); Assert.IsFalse(pc.Visible);
+                Assert.IsTrue(new RotateOverlay(go.transform, true).Dismissed, "PC: 넘긴 것은 다음에도 기억");
+                var phone = new RotateOverlay(go.transform, false);
+                Assert.IsFalse(phone.Dismissed, "폰: 넘길 수 없다");
+            }
+            finally { PlayerPrefs.DeleteKey(RotateOverlay.PrefOk); UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void WindowSize_FitsMonitor()
+        {
+            Assert.AreEqual(new Vector2Int(1600, 900), AppBoot.WindowSize(2560, 1440), "넓은 모니터: 1600×900");
+            var p = AppBoot.WindowSize(1080, 1920);   // 세로 모니터
+            Assert.LessOrEqual(p.x, 1080 * .85f + 1); Assert.Greater(p.x, p.y, "세로 모니터에서도 창은 가로(16:9)");
+            var w = AppBoot.WindowSize(1920, 1080);
+            Assert.LessOrEqual(w.y, 1080 * .85f + 1);
+        }
+
+        [Test]
         public void BackButton_Order()
         {
             var b = new BackButton();

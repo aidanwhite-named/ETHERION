@@ -60,28 +60,66 @@ namespace Etherion.Client
     }
 
     // 세로 덮개: 화면이 세로면(창을 세로로 줄였을 때도) "가로로 돌려 주세요" — 판 입력을 막는다
+    // 세로 덮개: 폰은 가로로 돌려 달라고만 한다. PC(맥 · 윈도우)는 세로 모니터로도 둘 수 있어
+    //   "세로로 계속하기" 단추(누름 · Enter · Space)로 넘기고, 넘긴 것은 기억한다(etherion.pref.portraitOk).
     public sealed class RotateOverlay
     {
+        public const string PrefOk = "etherion.pref.portraitOk";
         readonly RectTransform root;
+        readonly TMPro.TMP_Text text;
+        readonly FlatButton ok;
+        readonly bool desktop;
         public static bool ShouldShow(float w, float h) { return w > 0 && h > 0 && w < h; }
         public bool Visible { get { return root.gameObject.activeSelf; } }
+        public bool Dismissed { get; private set; }
 
-        public RotateOverlay(Transform canvas)
+        public RotateOverlay(Transform canvas) : this(canvas, !Application.isMobilePlatform) { }
+
+        public RotateOverlay(Transform canvas, bool desktop)
         {
+            this.desktop = desktop;
             root = Gfx.Fill(Gfx.Node(canvas, "Rotate"));
             var dim = Gfx.Image(root, "Dim", null, new Color(.02f, .02f, .04f, .97f)); Gfx.Fill(dim.rectTransform);
-            var t = Gfx.Text(root, "T", Theme.Body, 26, Theme.GoldHi, TMPro.TextAlignmentOptions.Center);
-            t.text = "화면을 가로로 돌려 주세요\n<size=16><color=#b9b2a0>창이면 가로로 넓혀 주세요</color></size>";
-            t.textWrappingMode = TMPro.TextWrappingModes.Normal;
-            Gfx.Fill(t.rectTransform, 20, 0, 20, 0);
+            text = Gfx.Text(root, "T", Theme.Body, 26, Theme.GoldHi, TMPro.TextAlignmentOptions.Center);
+            text.text = desktop
+                ? "세로 화면입니다\n<size=16><color=#b9b2a0>창을 가로로 넓히면 판이 크게 보입니다.\n세로 그대로 두려면 아래 단추를 누르세요.</color></size>"
+                : "화면을 가로로 돌려 주세요\n<size=16><color=#b9b2a0>창이면 가로로 넓혀 주세요</color></size>";
+            text.textWrappingMode = TMPro.TextWrappingModes.Normal;
+            Gfx.Fill(text.rectTransform, 20, 0, 20, 0);
+            if (desktop)
+            {
+                ok = new FlatButton(root, "Ok", "세로로 계속하기", 18);
+                ok.Style(true);
+                Dismissed = PlayerPrefs.GetString(PrefOk, "") == "on";
+            }
+            root.gameObject.SetActive(false);
+        }
+
+        public void Dismiss()
+        {
+            Dismissed = true;
+            PlayerPrefs.SetString(PrefOk, "on"); PlayerPrefs.Save();
             root.gameObject.SetActive(false);
         }
 
         public void Tick()
         {
-            bool on = ShouldShow(Screen.width, Screen.height);
+            bool on = ShouldShow(Screen.width, Screen.height) && !Dismissed;
             if (on != root.gameObject.activeSelf) root.gameObject.SetActive(on);
-            if (on) root.SetAsLastSibling();
+            if (!on) return;
+            root.SetAsLastSibling();
+            if (ok == null) return;
+            var sz = root.rect.size;
+            Gfx.Place(text.rectTransform, new Rect(20, sz.y / 2 - 130, sz.x - 40, 120));
+            ok.Place(new Rect((sz.x - 240) / 2, sz.y / 2 + 10, 240, 52));
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) { Dismiss(); return; }
+            Vector2? up = null;
+            var t = UnityEngine.InputSystem.Touchscreen.current;
+            if (t != null && t.primaryTouch.press.wasReleasedThisFrame) up = t.primaryTouch.position.ReadValue();
+            var m = UnityEngine.InputSystem.Mouse.current;
+            if (up == null && m != null && m.leftButton.wasReleasedThisFrame) up = m.position.ReadValue();
+            if (up.HasValue && RectTransformUtility.RectangleContainsScreenPoint(ok.bg.rectTransform, up.Value, null)) Dismiss();
         }
     }
 }

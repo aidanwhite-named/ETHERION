@@ -55,6 +55,13 @@ namespace Etherion.EditorTools
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            // PC: 창 모드 · 크기 바꿈 · Alt+Enter 전체 화면(처음 크기는 AppBoot.FirstWindow가 모니터에 맞춘다)
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.defaultIsNativeResolution = false;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+            PlayerSettings.allowFullscreenSwitch = true;
             foreach (var t in new[] { NamedBuildTarget.Android, NamedBuildTarget.iOS, NamedBuildTarget.Standalone })
                 PlayerSettings.SetManagedStrippingLevel(t, ManagedStrippingLevel.Minimal);
         }
