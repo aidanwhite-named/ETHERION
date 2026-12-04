@@ -151,23 +151,37 @@ namespace Etherion.Client
             if (c.ChangesMatch)
             {
                 var why = InputRules.WhyRefused(M, MeP, c);
+                string cardId = null; CardInst ci; if (c.uid >= 0 && M.reg.TryGetValue(c.uid, out ci) && ci != null) cardId = ci.id;
                 bool ok = session.Act((m, p) => c.Run(m, p));
-                if (ok) { Selected = Sel.None; InspectUid = -1; PeekId = null; }
-                else if (why != null) ShowToast(why);
+                if (ok) { Selected = Sel.None; InspectUid = -1; PeekId = null; Sound(c.kind, cardId); }
+                else { if (why != null) ShowToast(why); Sfx.Play("deny", .6f); }
                 Refresh();
                 return ok;
             }
             switch (c.kind)
             {
                 case CmdKind.Ready: TryReady(false); return true;
-                case CmdKind.Select: Selected = c.sel; InspectUid = -1; PeekId = null; break;
-                case CmdKind.Deselect: Selected = Sel.None; InspectUid = -1; PeekId = null; break;
+                case CmdKind.Select: Selected = c.sel; InspectUid = -1; PeekId = null; Sfx.Play("select", .7f); break;
+                case CmdKind.Deselect: Selected = Sel.None; InspectUid = -1; PeekId = null; Sfx.Play("unselect", .6f); break;
                 case CmdKind.Inspect: InspectUid = InspectUid == c.uid ? -1 : c.uid; Selected = Sel.None; PeekId = null; break;
                 case CmdKind.Peek: PeekId = PeekId == c.text ? null : c.text; InspectUid = -1; if (Selected.IsField) Selected = Sel.None; break;
                 case CmdKind.Toast: ShowToast(c.text); break;
             }
             Refresh();
             return true;
+        }
+
+        // 준비 행동 소리(웹 GJ:3882-3894 · FEEL): 놓기 place · 장착 휙 + 아이템마다 장착 소리 · 결정/소각 불 · 셔플
+        static void Sound(CmdKind k, string id)
+        {
+            switch (k)
+            {
+                case CmdKind.Place: Sfx.Play("place"); break;
+                case CmdKind.Equip: Sfx.Play("swing", .6f); Sfx.Card(id, "equip", .9f, "equip", 1, .25f); break;
+                case CmdKind.Crystal: case CmdKind.BurnHand: case CmdKind.BurnField: Sfx.Play("burn", .8f); break;
+                case CmdKind.Move: case CmdKind.Reorder: Sfx.Play("move"); break;
+                case CmdKind.Shuffle: Sfx.Play("shuffle"); break;
+            }
         }
 
         public void ShowToast(string s) { LastToast = s; toast.Show(s, board.Layout.canvas); }
@@ -221,6 +235,7 @@ namespace Etherion.Client
         {
             if (!Ctrl) return;
             Selected = Sel.None; InspectUid = -1; PeekId = null;
+            Sfx.Play("confirm", .8f);
             session.Ready();
         }
 

@@ -26,6 +26,7 @@ namespace Etherion.Client
         int idx;
         double wait;
         bool casting;
+        int spellRun;
 
         public Match View { get; private set; }     // 재생 중 그리는 판(아니면 null)
         public bool Playing { get; private set; }
@@ -46,7 +47,7 @@ namespace Etherion.Client
 
         public void Play(CombatRun r)
         {
-            run = r; idx = 0; wait = 0; casting = false; StepsPlayed = 0; LastStep = null;
+            run = r; idx = 0; wait = 0; casting = false; spellRun = 0; StepsPlayed = 0; LastStep = null; waitClash = null;
             View = session.M.CloneLive(() => .5);
             Playing = true; WaitingCoin = false;
             tw.Clear(); mo.Clear();
@@ -110,6 +111,37 @@ namespace Etherion.Client
             session.CombatDone();
             render();
             if (Finished != null) Finished();
+        }
+
+        string Id(int uid) { CardInst it; return View != null && View.reg.TryGetValue(uid, out it) && it != null ? it.id : null; }
+
+        // 걸음 소리(웹 GJ:4482-4483 공격/반격 · spellfx 453 마법 공개 · floatSfx · 부서짐 2178). 플레이 중이 아니면 Sfx가 조용하다
+        void Sounds(Fx fx, StepSchedule sch, float dur)
+        {
+            if (fx.reveal != null) { Sfx.Card(Id(fx.reveal.Value), "cast", 1, "sp_reveal", SfxPicker.ChainRate(spellRun)); spellRun++; }
+            else if (SpellBreak(fx)) spellRun = 0;
+            if (fx.counter != null && fx.act != null)
+            {
+                float at = dur * (float)StepSchedule.CounterAt;
+                Sfx.Card(Id(fx.counter.Value), "atk", .85f, "hit", 1, at);
+                Sfx.Card(Id(fx.act.Value), "def", .65f, null, 1, at + .07f);
+            }
+            else if (fx.act != null && fx.tgt != null && fx.hit != null)
+            {
+                float at = dur * .11f;
+                var key = fx.tgt.Value.ToString();
+                bool life = key.StartsWith("life", StringComparison.Ordinal);
+                Sfx.Card(Id(fx.act.Value), "atk", life ? 1.1f : 1, "hit", 1, at);
+                int tu;
+                if (life) { Sfx.At(at, "hitBig", .7f); tw.At(at, () => Bgm.Duck()); }
+                else if (int.TryParse(key, out tu)) Sfx.Card(Id(tu), "def", .75f, null, 1, at + .07f);
+            }
+            foreach (var (f, at) in sch.floats)
+            {
+                var k = SfxPicker.ForFloat(f.target, f.text, f.cls);
+                if (k != null) Sfx.At((float)at, k, .8f);
+            }
+            if (fx.shatter != null && fx.shatter.Count > 0) Sfx.At(dur * .3f, "shatter");
         }
 
         static bool SpellBreak(Fx f) { return f.act != null || f.counter != null || f.coin != null; }
@@ -179,6 +211,7 @@ namespace Etherion.Client
                 mo.Float(f, (float)at);
                 if (FloatText.KindOf(f) == FloatKind.Damage && struck.Add(f.target)) mo.Hit(f.target, (float)sch.HitAt(f.target), FloatText.Amount(f.text));
             }
+            Sounds(fx, sch, dur);
             double w = sch.wait;
             if ((fx.coin != null && Clash == null) || (fx.spellCoin != null && SpellCoin == null)) w += 1.2 / Math.Max(.1, speed);   // 창이 없으면 결과를 읽을 틈
             return w;

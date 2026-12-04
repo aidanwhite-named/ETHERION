@@ -402,6 +402,13 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
   - `BgmPickerTests.PickAvoidsRecent` · `CrossfadeStartsAt4s`.
 - [ ] **Step 2~4** · **Step 5: 커밋** — `Unity: 소리 — 효과음 · 배경음 · 믹서`
 
+> **실제 진행 (2026-12-04)** — 계획과 다른 점:
+> - 파일: `Scripts/Audio/SfxPicker.cs`(순수 — SND_ALIAS · FLOAT_SFX/floatSfx · bannerSfx · chainRate · 크기, 그리고 `SfxGate` 45ms · `BgmPicker`) · `Sfx.cs` · `Bgm.cs`. 시험은 한 파일 `SoundPickTests` 7(떠오름 표 · cls 규칙 · 별칭/띠 · 쓰는 열쇠가 다 있음 · 45ms · 최근 곡 피하기 · 4초 교차).
+> - **믹서는 만들지 않았다.** Unity는 AudioMixer 에셋을 코드로 만드는 공개 API가 없어(내부 클래스를 리플렉션으로 써야 함) 깨지기 쉽다 — 효과음 · 음악 크기는 AudioSource에서 바로 정하고, 웹 마스터링(EQ · 포화 · 잔향 · 압축 · 리미터)은 4단계에서 믹서를 에디터에서 손으로 만들어 붙인다.
+> - 소리를 붙인 곳: 준비 행동(고르기 · 놓기 · 장착 + 아이템 장착 소리 · 결정/소각 불 · 셔플 · 거절 · 준비 완료) · 멀리건 · 드로우 · 단계 띠(+ 에테르 차오름 · 유지비) · 전투(마법 공개 카드 소리 + 연쇄 음높이 · 공격/반격 카드 공격 · 방어 소리 · 생명 타격 + 음악 낮춤 · 떠오름 · 부서짐) · 코인 창(돌기 · 앞/뒷면 · 다시 던지기) · 마법 코인 창(돌기만).
+> - 단추 누름/올림 소리(FEEL.bindPress) · 능력 소리(abilSfx) · 마법 연쇄 고동(sp_chain) · 마무리(sp_finale)는 4단계 연출 지휘자와 함께. M/N 키는 시작 화면 · 판 어디서나.
+> - 확인은 파일 · 시험으로(소리를 직접 들어 보지는 않음). EditMode 68/68, 맥 자체 검사 PASS.
+
 ### Task 12: 플랫폼 — 뒤로 단추 · 세로 덮개 · 안전 영역 · 화면비 · 이어하기
 
 **Files:**

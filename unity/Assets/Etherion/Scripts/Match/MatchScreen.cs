@@ -59,6 +59,7 @@ namespace Etherion.Client
             start = new StartScreen(canvasRoot, D);
             start.Show(Size);
             start.RunSelfCheck(D);
+            Bgm.Scene("title");
             board.gameObject.SetActive(false);
         }
 
@@ -76,6 +77,7 @@ namespace Etherion.Client
             Detach();
             session = new MatchSession(D, cfg, Human, i => level == "hard" ? (IMoveSource)new AiHard() : new AiNormal(), MainThread.Post);
             board.gameObject.SetActive(true);
+            Bgm.Scene("play");
             if (input == null)
             {
                 input = PrepInput.Attach(board, session);
@@ -107,6 +109,28 @@ namespace Etherion.Client
         void OnAiReady() { aiNextAt = Mathf.Max(now + Pace.T(Pace.AiStart), busyUntil); }
         void OnCombat(CombatRun c) { }
 
+        // 단계 띠 소리(bannerSfx GJ:1502): 내 공격 준비 띠엔 에테르 차오름(+300ms) · 유지비(+750ms)
+        void BannerSound(Banner b)
+        {
+            var m = session.M;
+            if (b.kind == "coin") { Sfx.Play("first_turn"); return; }
+            Sfx.Play(SfxPicker.ForBanner(m.phase, b.kind));
+            if (m.phase == "atkPrep" && b.kind != "foe")
+            {
+                Sfx.At(.3f, "ether_gain", .7f);
+                if (MatchFlow.UpkeepOf(m, m.players[Human]) > 0) Sfx.At(.75f, "upkeep", .7f);
+            }
+        }
+
+        // M · N 키: 음악 · 효과음 끄고 켜기
+        void SoundKeys()
+        {
+            var kb = Keyboard.current;
+            if (kb == null || (input != null && input.Ask.Open)) return;
+            if (kb.mKey.wasPressedThisFrame) { bool on = Bgm.Toggle(); if (input != null && session != null) input.ShowToast(on ? "음악을 켰습니다." : "음악을 껐습니다."); }
+            if (kb.nKey.wasPressedThisFrame) { bool on = Sfx.Toggle(); if (input != null && session != null) input.ShowToast(on ? "효과음을 켰습니다." : "효과음을 껐습니다."); }
+        }
+
         // 코인 맞붙음 걸음: 창을 열고, 닫히면 남은 내 물음을 "아니요"로 답한 뒤 재생을 잇는다
         void OnClash(CombatRun run, Etherion.Core.Combat.FxCoin c)
         {
@@ -122,6 +146,7 @@ namespace Etherion.Client
             if (m.reg.TryGetValue(sc.uid, out it) && it != null && D.CARDS.ContainsKey(it.id)) name = D.CARDS[it.id].name;
             else if (sc.id != null && D.CARDS.ContainsKey(sc.id)) name = D.CARDS[sc.id].name;
             spellPanel.Show(sc, name, 1 / Pace.Speed, Size);
+            Sfx.Play("coin_flip");
         }
 
         void TickCoins(float dt)
@@ -150,6 +175,7 @@ namespace Etherion.Client
         // 창의 알림: 에테르 −1 떠오름(소리는 Task 11)
         void CoinEvent(string e)
         {
+            if (e.StartsWith("sfx:", System.StringComparison.Ordinal)) { Sfx.Play(e.Substring(4)); return; }
             if (e.StartsWith("ether:", System.StringComparison.Ordinal)) input.ShowToast(e.EndsWith(":" + Human, System.StringComparison.Ordinal) ? "에테르 1로 코인을 다시 던졌습니다." : "상대가 에테르 1로 코인을 다시 던졌습니다.");
         }
         void OnOver() { overAt = now + Pace.T(Pace.BeforeResult); }
@@ -174,6 +200,7 @@ namespace Etherion.Client
             if (fresh.Count > 0)
             {
                 float end = board.FlyIn(fresh);
+                for (int i = 0; i < fresh.Count && i < 6; i++) Sfx.At(i * .15f / Pace.Speed, "draw", .7f);
                 clockHold = Mathf.Max(clockHold, now + end + Pace.T(Pace.ClockAfter));
                 handHold = Mathf.Max(handHold, now + end + Pace.T(Pace.HandAfter));
                 busyUntil = Mathf.Max(busyUntil, now + end);
@@ -226,6 +253,7 @@ namespace Etherion.Client
             mull.Close(false); result.Hide(); banner.Hide(); banners.Clear();
             board.gameObject.SetActive(false);
             start.Show(Size);
+            Bgm.Scene("title");
         }
 
         // ── 매 프레임 ──
@@ -236,6 +264,7 @@ namespace Etherion.Client
             board.TickFx(dt);
             banner.Tick(dt);
             Pointers();
+            SoundKeys();
             if (session == null) return;
             var n = session.Need;
 
@@ -244,6 +273,7 @@ namespace Etherion.Client
             {
                 var b = banners.Dequeue();
                 banner.Show(b, Size, b.kind == "coin" ? Pace.FirstBanner : Pace.BannerBase);
+                BannerSound(b);
                 input.Refresh();
             }
 
@@ -298,6 +328,7 @@ namespace Etherion.Client
         {
             if (session == null) return;
             if (back.Count > 0) input.ShowToast(back.Count + "장을 새로 뽑았습니다.");
+            Sfx.Play("mulligan");
             session.Mulligan(back);
         }
 
