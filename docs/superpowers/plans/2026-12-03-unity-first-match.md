@@ -262,6 +262,13 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
   - `Render_Twice_SameTree`: 같은 상태를 두 번 그리면 카드 객체가 새로 생기지 않는다.
 - [ ] **Step 2~4** · **Step 5: 커밋** — `Unity: 전장 그리기`
 
+> **실제 진행 (2026-12-04)** — 계획과 다른 점:
+> - 구역 조각 8개 파일 대신 `BoardParts.cs` 하나(Gfx 도구 · Nameplate · EtherAltar · PyreView · DeckView · LifeGem · MidBar). 전장 줄 · 핸드 줄은 `BoardView` 안 함수(PlaceField · PlaceHand · PlaceOppHand). ZoomPanel은 자리(`BoardRects.zoom`)만 — 그림은 누르기가 붙는 Task 7에서.
+> - 배치 수치는 웹판을 헤드리스 Chrome으로 1600×720 · 1280×720에서 잰 값(`BoardLayout` 주석). 여백 = 폭 × 0.026, 왼쪽 기둥은 왼쪽, 덱 · 생명은 오른쪽, 전장 · 핸드는 가운데.
+> - `Match.unity` + `MatchScreen`: 지금은 컴퓨터끼리 두는 판을 그린다(전투는 연출 없이 1.2초 뒤 끝냄). 빌드 장면 목록에 Watch 다음으로 들어간다.
+> - 시험 3개(`Render_ShowsEveryCardOnce` · `Render_Twice_SameTree` · `Layout_FitsCanvas`), EditMode 21/21.
+> - 견본: `Gallery.CaptureBoard` → `docs/unity/shots/task6-board-1600.png` · `-1280.png`. 웹판과 다른 점(뒤 Task에서): 도구 줄 단추 · 결정 칸 둘레 · 생명 눈금 · 소각장 장수 인장 모양.
+
 ### Task 7: 준비 단계 입력 — 끌어 놓기 · 누르기 · 키
 
 **Files:**

@@ -18,21 +18,28 @@ namespace Etherion.EditorTools
     public static class Builder
     {
         public const string WatchScene = "Assets/Etherion/Scenes/Watch.unity";
+        public const string MatchScene = "Assets/Etherion/Scenes/Match.unity";   // 3단계 Task 6: 전장 화면(지금은 컴퓨터끼리)
         const string DataAsset = "Assets/Etherion/Imported/Resources/etherion-data.json";
 
         [MenuItem("ETHERION/장면 만들기")]
         public static void EnsureScenes()
         {
-            if (File.Exists(WatchScene)) return;
-            Directory.CreateDirectory(Path.GetDirectoryName(WatchScene));
+            Scene(WatchScene, "Watch", typeof(WatchScreen));
+            Scene(MatchScene, "Match", typeof(MatchScreen));
+        }
+
+        static void Scene(string path, string name, Type screen)
+        {
+            if (File.Exists(path)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var cam = new GameObject("Main Camera", typeof(Camera));
             cam.tag = "MainCamera";
             var c = cam.GetComponent<Camera>();
             c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.black; c.orthographic = true;
-            new GameObject("Watch", typeof(WatchScreen));
+            new GameObject(name, screen);
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-            EditorSceneManager.SaveScene(scene, WatchScene);
+            EditorSceneManager.SaveScene(scene, path);
             AssetDatabase.Refresh();
         }
 
@@ -64,7 +71,7 @@ namespace Etherion.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { WatchScene }, locationPathName = path, target = target, targetGroup = group, options = opt,
+                scenes = new[] { WatchScene, MatchScene }, locationPathName = path, target = target, targetGroup = group, options = opt,
             });
             var s = r.summary;
             Debug.Log("ETHERION build " + target + ": " + s.result + " · " + s.totalSize / (1024 * 1024) + " MB · " + s.totalTime + " · " + path);

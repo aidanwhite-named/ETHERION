@@ -124,6 +124,48 @@ namespace Etherion.EditorTools
             Debug.Log("gallery: " + Path.GetFullPath(outPath) + " (turn " + turnSeen + ")");
         }
 
+        // 전장 견본(Task 6): 컴퓨터끼리 몇 턴 돈 판을 BoardView로 — 폭 1600 · 1280(높이 720)
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CaptureBoard -etherionOut <폴더> -quit
+        public static void CaptureBoard()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-etherionOut");
+            string dir = i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds");
+            var D = DataBundle.Shared;
+            Match snap = null;
+            Headless.Play(D, Cfg(D, 5), new AiNormal(), new AiNormal(), (m, ev) =>
+            {
+                if (ev.t != "ai" || snap != null || ev.who != 1 || m.turn < 5) return;
+                if (m.players.Sum(p => p.field.Count(u => u != null)) >= 4) snap = m.CloneLive(() => 0.5);
+            });
+            foreach (var w in new[] { 1600, 1280 })
+                Shot(Path.Combine(dir, "board_" + w + ".png"), w, 720, root => BoardView.Create(root).Render(snap, 0));
+        }
+
+        static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var cam = new GameObject("Cam").AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Theme.Night; cam.orthographic = true;
+            var rtex = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+            cam.targetTexture = rtex;
+            var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler));
+            var canvas = canvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = cam; canvas.planeDistance = 5;
+            var sc = canvasGo.GetComponent<CanvasScaler>();
+            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1600, 720); sc.matchWidthOrHeight = 1;
+            Canvas.ForceUpdateCanvases();
+            fill((RectTransform)canvasGo.transform);
+            for (int k = 0; k < 2; k++) { Canvas.ForceUpdateCanvases(); cam.Render(); }
+            RenderTexture.active = rtex;
+            var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply();
+            RenderTexture.active = null;
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
+            File.WriteAllBytes(outPath, tex.EncodeToPNG());
+            Debug.Log("board shot: " + Path.GetFullPath(outPath));
+        }
+
         static MatchCfg Cfg(GameData D, long seed)
         {
             var g = D.Manifest.groups;
