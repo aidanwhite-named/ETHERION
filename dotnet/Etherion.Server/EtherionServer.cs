@@ -60,6 +60,7 @@ namespace Etherion.Server
         public readonly Lobby Lobby;
         public readonly Ops Ops;           // /api/ops (server.js 358–433)
         public readonly Trade Trade;       // /api/trade · 기한 정산 시계 (435–460)
+        public readonly Verify Verify;     // 판 검산 일꾼 (462–501 · replay.js)
         public readonly Features.Bots.Bots Bots;   // 서버 봇(server/bots) — 서버 판이 있을 때만
         System.Threading.Timer _sweep, _prune, _roomSweep, _relaySweep, _lobbySweep, _matchSweep, _tradeSweep;
         WebApplication _app;
@@ -137,6 +138,7 @@ namespace Etherion.Server
             Accounts.MountSession(Api);
             Ops = new Ops(this); Ops.Mount(Api);
             Trade = new Trade(this); Trade.Mount(Api);
+            Verify = new Verify(this); Ops.OnPending = Verify.Queue;   // 결과에 pending이 있으면 검산 대기열로 (setImmediate(rpQueue))
             Static = new StaticFiles(WebRoot, () => Now, e => Log.Error(e));   // 전환 기간 어댑터 (S6)
             Api.Static = ctx => Static.Serve(ctx, HttpApi.RawUrl(ctx));
         }
@@ -207,6 +209,7 @@ namespace Etherion.Server
             _lobbySweep = new System.Threading.Timer(_ => Serial.Post(Lobby.Sweep), null, 60000, 60000);   // 대기실: 접속 수 · 같은 글 기록
             if (Matches != null) _matchSweep = new System.Threading.Timer(_ => Serial.Post(Matches.Sweep), null, 5000, 5000);   // 판: 끊긴 사람 · 오래 끄는 단계 · 끝난 판
             _tradeSweep = new System.Threading.Timer(_ => Serial.Post(Trade.Sweep), null, Trade.SweepMs, Trade.SweepMs);   // 거래 기한 정산 · 상대 보고 없는 온라인 판
+            Serial.Post(Verify.Queue);   // 켤 때 못 끝낸 검산을 다시 (일꾼 ready → rpQueue)
             if (Bots != null) await Bots.Start();
             PrintHeader();
             if (Cfg.OpenBrowser) OpenBrowser("http://localhost:" + BoundPort.ToString(CultureInfo.InvariantCulture));
