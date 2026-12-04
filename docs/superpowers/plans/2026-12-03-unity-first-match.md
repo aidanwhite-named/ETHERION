@@ -29,6 +29,11 @@
 - **3단계 끝**: 네 플랫폼에서 한 판이 끝까지 돎 — 안드로이드 · macOS · iOS(시뮬레이터)는 이 맥에서, 윈도우 EXE는 윈도우 기계에서 사용자가 한 번 켜 본다.
 - **겹치는 옛 도구**: `tools/unity_export/`(export_all.js · sync_assets.py, `unity/EtherionUnity/`를 가정)는 이 계획 이전에 따로 만든 것이다. 이 계획은 `tools/oracle/export.js` → Core `Data/` → `tools/unity/sync.py` 길을 쓴다. `tools/unity_export/`는 지우지 않고 쓰지도 않는다 — 정리는 사용자에게 묻는다.
 
+## 대상 변경 — PC 먼저 (2026-12-04, 사용자 결정)
+
+- 지금은 **PC(macOS · Windows)로만 구동하는 프로그램**으로 먼저 만든다. 안드로이드 · iOS는 나중에(빌드 길 `build.py android|ios`와 폰 설정은 지우지 않고 그대로 둔다).
+- 그래서 이 계획의 확인은 macOS 빌드(자체 검사 자동) · Windows EXE 빌드로 한다. 폰 전용 일(Task 12의 뒤로 단추 · 세로 덮개 · 안전 영역, 폰 크기 화면)은 폰을 다시 시작할 때 한다.
+
 ## Global Constraints
 
 - Unity 에디터는 **6000.3.29f1**. 프로젝트 폴더는 `unity/`(이미 있는 `unity/Packages/com.etherion.core`를 그대로 둔다).
@@ -202,6 +207,10 @@ tools/unity/sync.py · build.py · README.md                    재료 옮기기
   - `static class Theme`: `docs/unity/WEB_BATTLE.md` 9절 색 변수 전부(이름 = CSS 변수에서 `--`를 뺀 PascalCase, 예 `GoldHi`) · `Color Grade(string grade)`(tables `GRADES`) · `Color Group(string group)`(tables `GROUPS.color`) · `Color Element(string el)`(`js/cards.js`:42-53을 옮긴 표) · 글꼴 `TMP_FontAsset Body`(함렛) · `CardName`(송명) · `Number`(Cinzel) · `Title`(Cinzel Decorative) — `Imported/Resources/Fonts/`의 ttf에서 런타임에 동적으로 만든다.
 - 결정: 고운바탕 · 본명조는 `fonts/`에 없다. 이 계획에서는 그 자리에 함렛을 쓴다(글꼴을 더하는 일은 7단계).
 
+- **만든 것과 계획이 다른 점 (2026-12-04):**
+  - 효과음 `audio/sfx/*.ogg`는 1314개 모두 **Opus**라 Unity가 가져오지 못한다(FSBTool "Failed decoding audio clip"). 같은 열쇠의 `.mp3`(128kbps)를 옮긴다. 음악 `.ogg`는 Vorbis라 그대로.
+  - `Resources.Load`는 이름 속 점 뒤를 확장자로 본다 — 옮길 때 이름 속 점은 `__`로(`A1-01.atk` → `A1-01__atk`), `AudioLib.Sfx`가 같은 규칙으로 찾는다. `index.json`은 `index.json.txt`(TextAsset).
+  - 더한 것: `ArtLib.BattleBg` · `CardArtOrEmblem` · `Theme.Faction` · `Theme.NameAlt`(구기) · 시험 `BattleRelics_Load` · `ThemeTests`(색 · 글꼴). `Ui.Font()`는 `Theme.Body`를 쓴다.
 - [ ] **Step 1: 실패하는 시험 쓰기**
   - `ArtLibTests.EveryActiveCard_HasArtOrEmblem`: `CARD_LIST`의 모든 카드에 `CardArt` 또는 그 깃발의 `Emblem`이 있다.
   - `ArtLibTests.EveryGroup_HasFrameAndEmblem`: `Manifest.groups` 9개.

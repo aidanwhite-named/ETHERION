@@ -10,17 +10,8 @@ namespace Etherion.Client
     // 코드로 화면 조각을 만드는 작은 도구(시험 화면용). 기준 해상도 1600×720 · 높이 맞춤(Global Constraints).
     public static class Ui
     {
-        static TMP_FontAsset _font;
-
-        // 앱에 든 Hahmlet(Imported/Resources/Fonts)을 동적 TMP 글꼴로 — 없으면 TMP 기본 글꼴
-        public static TMP_FontAsset Font()
-        {
-            if (_font != null) return _font;
-            var f = Resources.Load<Font>("Fonts/Hahmlet-Variable");
-            if (f != null) _font = TMP_FontAsset.CreateFontAsset(f);
-            if (_font == null) { Debug.LogWarning("Hahmlet 글꼴 없음 — python3 tools/unity/sync.py"); _font = TMP_Settings.defaultFontAsset; }
-            return _font;
-        }
+        // 본문 글꼴(함렛) — Theme.Body
+        public static TMP_FontAsset Font() { return Theme.Body; }
 
         public static Canvas Canvas(string name, float w, float h)
         {

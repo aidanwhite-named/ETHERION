@@ -15,7 +15,8 @@ Unity 이전 3단계(`docs/superpowers/plans/2026-12-03-unity-first-match.md`)�
 
 ## 재료 옮기기
 ```
-python3 tools/unity/sync.py          # Core Data → Imported/Resources/etherion-data.json, fonts/**/*.ttf|otf → Imported/Resources/Fonts/
+python3 tools/unity/sync.py          # Core Data → Imported/Resources/etherion-data.json, fonts/**/*.ttf|otf → Imported/Resources/Fonts/,
+                                     # img/cards · img/ui(png · jpg) → Art/, audio/sfx(mp3 + index.json) · audio/bgm(ogg) → Audio/
 python3 tools/unity/sync.py --check  # 쓰지 않고 다르면 종료 코드 1
 ```
 `unity/Assets/Etherion/Imported/`는 생성물이다 — git에 넣지 않고 손으로 고치지 않는다. 한글 글꼴 TTF는 `fonts/ttf/`(Hahmlet · 송명 · 구기, Google Fonts OFL — 웹판의 woff2 조각은 Unity가 읽지 못한다).
@@ -24,6 +25,10 @@ python3 tools/unity/sync.py --check  # 쓰지 않고 다르면 종료 코드 1
 기기가 .NET과 같은 판 결과를 내는지 본다(Core `Runtime/Flow/SelfCheck.cs`): 컴퓨터끼리 10판의 `Canon` 해시 + 숫자 글 26개.
 - 정답 파일 `unity/Assets/Etherion/Resources/selfcheck.json`(커밋): `dotnet run --project dotnet/Etherion.Tools -c Release -- selfcheck`. Core · 데이터가 바뀌면 다시 만든다(dotnet 시험 `SelfCheckFileTests`가 알린다).
 - 앱: 시험 화면 맨 위 줄, 또는 `<앱> -batchmode -nographics -etherion-selfcheck <결과 파일>` → `PASS n/n` · `FAIL …`(종료 코드 0 · 1).
+
+- 가져오기 설정은 `unity/Assets/Etherion/Editor/ImportRules.cs`(그림 Sprite · 밉맵 끔 · 카드 1024 / 그 밖 2048, 효과음 Vorbis 0.6 · 불러올 때 풀기, 음악 Vorbis 0.7 · 스트리밍). 처음 가져오기는 몇 분 걸린다.
+- 효과음 `.ogg`는 Opus라 Unity가 못 읽어 `.mp3`를 옮긴다. 이름 속 점은 `__`로(`A1-01.atk` → `A1-01__atk.mp3`, `AudioLib.Sfx`가 같은 규칙으로 찾음). `.webp`(연출 그림)는 옮기지 않는다.
+- 찾기: `ArtLib`(카드 그림 · 문장 · 틀 · UI 그림) · `AudioLib`(효과음 · 음악) · `Theme`(웹 색 변수 · 등급 · 깃발 · 원소 색 · 글꼴).
 
 ## 시험
 ```

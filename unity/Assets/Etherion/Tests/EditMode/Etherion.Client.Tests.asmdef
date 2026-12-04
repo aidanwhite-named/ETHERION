@@ -1,7 +1,7 @@
 {
   "name": "Etherion.Client.Tests",
   "rootNamespace": "Etherion.Client.Tests",
-  "references": ["Etherion.Core", "Etherion.Client", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["Etherion.Core", "Etherion.Client", "Unity.TextMeshPro", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
