@@ -92,8 +92,10 @@ namespace Etherion.Client
             speedBtn = new FlatButton(parts, "Speed", "×1", 15);
             exitBtn = new FlatButton(parts, "Exit", "나가기", 15);
             backLayer = Gfx.Fill(Gfx.Node(root, "OppHand"));
+            var ground = Gfx.Fill(Gfx.Node(root, "FxGround"));   // 4단계: 카드 밑 연출(바닥 고리 · 빛기둥 뿌리)
             cardLayer = Gfx.Fill(Gfx.Node(root, "Cards"));
             overLayer = Gfx.Fill(Gfx.Node(root, "Over"));
+            Fx = new FxKit(ground, overLayer);
             selMark = Gfx.Image(overLayer, "SelMark", Gfx.RoundedLine(), Theme.GoldHi);
             selMark.pixelsPerUnitMultiplier = .4f;   // 테두리 두께 ×2.5
             selMark.gameObject.SetActive(false);
@@ -101,6 +103,8 @@ namespace Etherion.Client
 
         // 위에 덮을 것(크게 보기 · 알림 · 확인 창)을 놓는 층
         public RectTransform OverLayer { get { return overLayer; } }
+        // 4단계: 판 위 연출 도구(입자는 TickFx가 흘린다)
+        public FxKit Fx { get; private set; }
 
         static Image Glow(RectTransform parent, string name)
         {
@@ -246,6 +250,7 @@ namespace Etherion.Client
 
         public void TickFx(float dt)
         {
+            if (Fx != null) Fx.Tick(dt);
             if (flies.Count == 0) return;
             var done = new List<int>();
             foreach (var kv in flies)

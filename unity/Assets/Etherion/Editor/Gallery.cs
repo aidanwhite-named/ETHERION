@@ -311,6 +311,33 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 4단계 Task 1: 연출 바탕 견본 — 빛 · 고리 · 룬 고리 · 육각 · 터짐 · 불꽃 줄기 · 파편 · 연기 · 베기
+        public static void CaptureFxLab()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-etherionOut");
+            string dir = i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds");
+            Random.InitState(4);
+            Shot(Path.Combine(dir, "fx_lab.png"), 1600, 720, root =>
+            {
+                var k = new FxKit(root) { Level = FxLevel.Rich };
+                var fire = Theme.Element("fire"); var gold = Theme.GoldHi; var water = Theme.Element("water"); var dark = Theme.Element("dark");
+                k.Glow(new Vector2(160, 180), fire, 60, 220, .6f); k.Glow(new Vector2(160, 180), Color.white, 30, 90, .4f, 0, FxShape.Core);
+                k.Ring(new Vector2(400, 180), gold, 30, 110, .7f); k.Ring(new Vector2(400, 180), Color.white, 20, 70, .5f);
+                k.Ring(new Vector2(640, 180), Theme.Element("lightning"), 120, 120, 1.2f, 0, FxShape.RuneRing, 40);
+                k.Ring(new Vector2(880, 180), Theme.FxShield, 90, 100, 1f, 0, FxShape.Hex);
+                k.Burst(new Vector2(1120, 180), fire, 60, 520, .8f, 14);
+                k.Sparks(new Vector2(1360, 180), gold, 40, 900, .5f, 70);
+                k.Debris(new Vector2(160, 500), new Color(.16f, .13f, .11f, 1), 30, 500, 1f, 16);
+                k.Smoke(new Vector2(400, 500), new Color(.3f, .3f, .35f, .8f), 14, 50, 1.4f, 90);
+                k.Streak(new Vector2(640, 500), gold, 360, 60, -14, .6f, 0, FxShape.Slash);
+                k.Suck(new Vector2(880, 500), dark, 30, 160, .8f, 16);
+                k.Burst(new Vector2(1120, 500), water, 40, 300, 1f, 20, 0, 600, -90, 90);
+                k.Glow(new Vector2(1360, 500), Theme.Element("light"), 40, 120, .8f, 0, FxShape.Star);
+                k.Tick(.18f);
+            });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
