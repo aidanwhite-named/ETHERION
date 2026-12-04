@@ -62,7 +62,7 @@ namespace Etherion.Server.Features
         }
 
         // replay(m, tryIdx)의 답: { over } · { bad, error } · r(판)
-        sealed class Rr { public bool Over, Bad; public string Error; public ServerMatch R; }
+        sealed class Rr { public bool Over, Bad; public string Error; public ServerMatch R; public JObject Out; }
 
         readonly EtherionServer _s;
         readonly OrderedMap<string, M> _matches = new OrderedMap<string, M>();   // id → 판
@@ -109,18 +109,21 @@ namespace Etherion.Server.Features
         }
 
         // 기록대로 다시 둔다. tryIdx = 방금 넣어 본 수(틀리면 뺀다). 판마다 차례로 (match.js 70–84)
-        Task<Rr> Replay(M m, int? tryIdx)
+        // then: 다시 둔 결과를 넣은 바로 그 큐 차례 안에서 부른다(소식 · 깨우기). Node는 replay가 풀린 뒤 같은 틱(마이크로태스크)에서
+        //   event · bump를 하므로 그사이 다른 요청이 끼지 못한다 — 큐 차례를 나누면 그사이 다른 요청이 "판은 새것 · ver · 소식은 옛것"을 본다.
+        //   (tools/bots/e2e.js 가끔 실패를 쫓다 맞춘 것 — 그 실패는 이것으로 없어지지 않았다: docs/SERVER_CS.md "알려진 문제")
+        Task<Rr> Replay(M m, int? tryIdx, Func<Rr, JObject> then = null)
         {
             var prev = m.Chain;
             var t = Detached(async () =>
             {
                 await prev.ConfigureAwait(false);
                 var job = await Q(() => m.Result != null ? null : new List<ServerMove>(m.Log)).ConfigureAwait(false);
-                if (job == null) return new Rr { Over = true };
+                if (job == null) return await Q(() => { var ov = new Rr { Over = true }; if (then != null) ov.Out = then(ov); return ov; }).ConfigureAwait(false);
                 ServerMatch r;
                 try { r = ServerMatch.Replay(_s.Data, m.Key, m.Sides[0], m.Sides[1], job, tryIdx); }
                 catch (Exception e) { r = null; job = null; _s.Log.Error(e); }
-                return await Q(() => Apply(m, r, tryIdx)).ConfigureAwait(false);
+                return await Q(() => { var rr = Apply(m, r, tryIdx); if (then != null) rr.Out = then(rr); return rr; }).ConfigureAwait(false);
             });
             m.Chain = t.ContinueWith(_ => { }, TaskScheduler.Default);
             return t;
@@ -392,16 +395,12 @@ namespace Etherion.Server.Features
                     e = new ServerMove { t = "act", p = i, fn = fn, a = args };
                 }
                 m.Log.Add(e);
-                var t = Replay(m, m.Log.Count - 1);
-                return Later(Detached(async () =>
+                var t = Replay(m, m.Log.Count - 1, r =>
                 {
-                    var r = await t.ConfigureAwait(false);
-                    return await Q(() =>
-                    {
-                        if (r.Bad) { var o = News(m, i, b); o["ok"] = false; o["bad"] = true; o["msg"] = "둘 수 없는 수입니다."; return o; }
-                        Bump(m); return News(m, i, b);
-                    }).ConfigureAwait(false);
-                }));
+                    if (r.Bad) { var o = News(m, i, b); o["ok"] = false; o["bad"] = true; o["msg"] = "둘 수 없는 수입니다."; return o; }
+                    Bump(m); return News(m, i, b);
+                });
+                return Later(Detached(async () => (await t.ConfigureAwait(false)).Out));
             }
             if (a == "coin")
             {
@@ -418,19 +417,15 @@ namespace Etherion.Server.Features
                 if (!IsInt(Prop(b, "n"), out _) || !IsInt(Prop(b, "uid"), out _)) return ApiResult.Ok(Fail("올바르지 않은 요청입니다."));
                 if (!IsInt(idxT, out _)) return ApiResult.Ok(Fail("올바르지 않은 요청입니다."));
                 m.Log.Add(new ServerMove { t = "coin", p = i, turn = m.Cturn, n = n, uid = cu, idx = idx });
-                var t = Replay(m, m.Log.Count - 1);
-                return Later(Detached(async () =>
+                var t = Replay(m, m.Log.Count - 1, r =>
                 {
-                    var r = await t.ConfigureAwait(false);
-                    return await Q(() =>
-                    {
-                        if (r.Bad) { var o = News(m, i, b); o["ok"] = false; o["bad"] = true; o["msg"] = "다시 던질 수 없는 코인입니다."; return o; }
-                        if (r.Over) return News(m, i, b);   // 그새 끝난 판(Node는 r.combat이 없어 오류)
-                        var cs = r.R.Combat.coins; bool heads = cs[cs.Count - 1].heads == true;
-                        Event(m, new JObject { ["t"] = "coin", ["turn"] = m.Cturn, ["p"] = i, ["k"] = k, ["cn"] = n, ["uid"] = cu, ["flip"] = idx, ["heads"] = heads });
-                        Bump(m); var nw = News(m, i, b); nw["heads"] = heads; return nw;
-                    }).ConfigureAwait(false);
-                }));
+                    if (r.Bad) { var o = News(m, i, b); o["ok"] = false; o["bad"] = true; o["msg"] = "다시 던질 수 없는 코인입니다."; return o; }
+                    if (r.Over) return News(m, i, b);   // 그새 끝난 판(Node는 r.combat이 없어 오류)
+                    var cs = r.R.Combat.coins; bool heads = cs[cs.Count - 1].heads == true;
+                    Event(m, new JObject { ["t"] = "coin", ["turn"] = m.Cturn, ["p"] = i, ["k"] = k, ["cn"] = n, ["uid"] = cu, ["flip"] = idx, ["heads"] = heads });
+                    Bump(m); var nw = News(m, i, b); nw["heads"] = heads; return nw;
+                });
+                return Later(Detached(async () => (await t.ConfigureAwait(false)).Out));
             }
             if (a == "cdone")
             {
@@ -453,22 +448,20 @@ namespace Etherion.Server.Features
             m.MullBusy = true;   // 두 번 바꾸지 않게(sweep · 수가 겹칠 때)
             m.Log.Add(new ServerMove { t = "mull", p = 0, u = m.Mull[0] ?? new List<int>() });
             m.Log.Add(new ServerMove { t = "mull", p = 1, u = m.Mull[1] ?? new List<int>() });
-            var first = Replay(m, null);
+            Func<Rr, JObject> wake = r => { Bump(m); return i == null ? null : News(m, i.Value, b); };   // 넣은 차례 안에서 깨움(Replay 주석)
+            var first = Replay(m, null, r => r.Bad ? null : wake(r));
             return Detached(async () =>
             {
                 var r = await first.ConfigureAwait(false);
-                if (r.Bad)
+                if (!r.Bad) return r.Out;
+                var again = await Q(() =>
                 {
-                    var again = await Q(() =>
-                    {
-                        m.Log.RemoveRange(m.Log.Count - 2, 2);
-                        m.Log.Add(new ServerMove { t = "mull", p = 0, u = new List<int>() });
-                        m.Log.Add(new ServerMove { t = "mull", p = 1, u = new List<int>() });
-                        return Replay(m, null);
-                    }).ConfigureAwait(false);
-                    await again.ConfigureAwait(false);
-                }
-                return await Q(() => { Bump(m); return i == null ? null : News(m, i.Value, b); }).ConfigureAwait(false);
+                    m.Log.RemoveRange(m.Log.Count - 2, 2);
+                    m.Log.Add(new ServerMove { t = "mull", p = 0, u = new List<int>() });
+                    m.Log.Add(new ServerMove { t = "mull", p = 1, u = new List<int>() });
+                    return Replay(m, null, wake);
+                }).ConfigureAwait(false);
+                return (await again.ConfigureAwait(false)).Out;
             });
         }
 
@@ -476,12 +469,8 @@ namespace Etherion.Server.Features
         Task<JObject> CombatGo(M m, int? i, JToken b)
         {
             m.Log.Add(new ServerMove { t = "cdone" });
-            var t = Replay(m, null);
-            return Detached(async () =>
-            {
-                await t.ConfigureAwait(false);
-                return await Q(() => { Bump(m); return i == null ? null : News(m, i.Value, b); }).ConfigureAwait(false);
-            });
+            var t = Replay(m, null, r => { Bump(m); return i == null ? null : News(m, i.Value, b); });   // 넣은 차례 안에서 깨움(Replay 주석)
+            return Detached(async () => (await t.ConfigureAwait(false)).Out);
         }
 
         void Background(Task t)
