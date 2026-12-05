@@ -153,7 +153,15 @@ namespace Etherion.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AppId);
             EditorUserBuildSettings.buildAppBundle = Environment.GetCommandLineArgs().Contains("-etherionAab");   // Play 스토어 올리기용 .aab
             AndroidSigning();
-            Run(BuildTarget.Android, BuildTargetGroup.Android, Out("Builds/Android/ETHERION-unitytest.apk"));
+            try { Run(BuildTarget.Android, BuildTargetGroup.Android, Out("Builds/Android/ETHERION-unitytest.apk")); }
+            finally
+            {
+                // 열쇠 파일 경로 · 암호를 프로젝트 설정에 남기지 않는다(git에 들어가는 ProjectSettings.asset)
+                PlayerSettings.Android.useCustomKeystore = false; PlayerSettings.Android.keystoreName = ""; PlayerSettings.Android.keyaliasName = "";
+                PlayerSettings.Android.keystorePass = ""; PlayerSettings.Android.keyaliasPass = "";
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.etherion.unitytest");
+                AssetDatabase.SaveAssets();
+            }
         }
 
         public static void BuildMac()
