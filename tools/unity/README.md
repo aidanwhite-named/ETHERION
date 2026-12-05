@@ -51,11 +51,11 @@ python3 tools/unity/build.py android|mac|ios|ios-sim|windows|all [--zip]
 | ios-sim | `unity/Builds/iOS-Sim/dd/Build/Products/Release-iphonesimulator/ETHERION.app` | 시뮬레이터에 깔아 화면으로 |
 | windows | `unity/Builds/Windows/ETHERION.exe` (Mono · x86_64) | 윈도우 기계에서 한 번 켜 본다 |
 
-지금은 PC(맥 · 윈도우)가 먼저다 — 안드로이드 · iOS는 나중에(만드는 길은 위 표 그대로 남겨 둔다).
+출시는 PC(윈도우 · 맥) + 안드로이드, 애플(iOS · App Store · 맥 공증)은 나중(2026-12-05). 출시 빌드는 `build.py release …` — `docs/unity/RELEASE.md`.
 - 맥: Unity Hub에 `mac-il2cpp` 모듈이 있어야 한다(위 "준비" 3). `python3 tools/unity/build.py mac` → 유니버설(Apple Silicon + Intel) `.app`을 짓고 바로 `-etherion-selfcheck`로 자체 검사, PASS가 아니면 실패. 서명 없이 지은 앱은 처음 켤 때 Finder에서 오른쪽 클릭 → 열기.
 - iOS: `ios` 모듈 + Xcode. `build.py ios`는 기기용 Xcode 프로젝트만 내보낸다(서명 · 스토어는 나중에), `build.py ios-sim`은 시뮬레이터 앱까지.
 
-앱 ID는 시험용 `com.etherion.unitytest`라 지금 앱(`com.etherion.game`) 옆에 따로 깔린다. 빌드 기록은 `unity/Builds/logs/`.
+위 시험 빌드의 앱 ID는 `com.etherion.unitytest`라 지금 앱(`com.etherion.game`) 옆에 따로 깔린다(출시 빌드는 `com.etherion.game` — 덮어 깔림). 버전은 시험 · 출시 모두 `unity/release.json`, 아이콘은 `Assets/Etherion/Icon/AppIcon.png`(desktop/icon.png). 빌드 기록은 `unity/Builds/logs/`.
 
 ## 메뉴 값 · 읽을거리 내보내기 (6단계)
 ```

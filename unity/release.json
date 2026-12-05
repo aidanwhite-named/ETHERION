@@ -1,0 +1,5 @@
+{
+  "version": "4.0.0",
+  "appId": "com.etherion.game",
+  "note": "출시 빌드 버전(tools/unity/build.py release). 앱 버전 = version, 안드로이드 versionCode = A*10000 + B*100 + C (웹 APK v3.x = 3xxxx 위로 덮어 깔림). 앱 ID는 지금 안드로이드 앱(com.etherion.game)과 같다. 시험 빌드도 같은 버전 · 앱 ID com.etherion.unitytest."
+}

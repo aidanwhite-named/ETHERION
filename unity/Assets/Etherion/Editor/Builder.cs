@@ -49,7 +49,10 @@ namespace Etherion.EditorTools
             EnsureScenes();
             PlayerSettings.companyName = "ETHERION";
             PlayerSettings.productName = "ETHERION";
-            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.bundleVersion = Release.version;   // 7단계 Task 3: unity/release.json(시험 · 출시 빌드가 같은 버전 — 최소 앱 버전 검사가 같게)
+            PlayerSettings.Android.bundleVersionCode = Release.Code;
+            PlayerSettings.macOS.buildNumber = Release.version;
+            Icons();
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
@@ -64,6 +67,56 @@ namespace Etherion.EditorTools
             PlayerSettings.allowFullscreenSwitch = true;
             foreach (var t in new[] { NamedBuildTarget.Android, NamedBuildTarget.iOS, NamedBuildTarget.Standalone })
                 PlayerSettings.SetManagedStrippingLevel(t, ManagedStrippingLevel.Minimal);
+        }
+
+        // ── 7단계 Task 3: 출시 포장 ──
+        //   -etherionRelease: 앱 ID = release.json appId(지금 안드로이드 앱 com.etherion.game과 같게), 안드로이드는 서명 열쇠(ETHERION_KEYSTORE · ETHERION_KEYSTORE_PASS) 필수.
+        //   없으면 시험 빌드(com.etherion.unitytest — 지금 앱 옆에 따로 깔림, Unity 기본 디버그 열쇠).
+        sealed class ReleaseInfo { public string version = "4.0.0", appId = "com.etherion.game"; public int Code { get { var p = (version + ".0.0").Split('.'); return int.Parse(p[0]) * 10000 + int.Parse(p[1]) * 100 + int.Parse(p[2]); } } }
+        static ReleaseInfo release;
+        static ReleaseInfo Release
+        {
+            get
+            {
+                if (release != null) return release;
+                var f = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "release.json"));
+                release = File.Exists(f) ? Newtonsoft.Json.JsonConvert.DeserializeObject<ReleaseInfo>(File.ReadAllText(f)) : new ReleaseInfo();
+                return release;
+            }
+        }
+        static bool IsRelease { get { return Environment.GetCommandLineArgs().Contains("-etherionRelease"); } }
+        static string AppId { get { return IsRelease ? Release.appId : "com.etherion.unitytest"; } }
+        const string IconAsset = "Assets/Etherion/Icon/AppIcon.png";   // desktop/icon.png(지금 PC 앱 · 웹 아이콘)와 같은 그림
+
+        static void Icons()
+        {
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(IconAsset);
+            if (tex == null) { Debug.LogWarning("아이콘 없음: " + IconAsset); return; }
+            foreach (var t in new[] { NamedBuildTarget.Unknown, NamedBuildTarget.Standalone })
+            {
+                var sizes = PlayerSettings.GetIconSizes(t, IconKind.Any);
+                PlayerSettings.SetIcons(t, Enumerable.Repeat(tex, Math.Max(1, sizes.Length)).ToArray(), IconKind.Any);
+            }
+            // 안드로이드: 옛 꼴(Legacy) · 둥근(Round) 아이콘 칸을 모두 같은 그림으로
+            foreach (var kind in new[] { UnityEditor.Android.AndroidPlatformIconKind.Legacy, UnityEditor.Android.AndroidPlatformIconKind.Round })
+            {
+                var icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+                foreach (var ic in icons) ic.SetTexture(tex);
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, icons);
+            }
+        }
+
+        static void AndroidSigning()
+        {
+            if (!IsRelease) { PlayerSettings.Android.useCustomKeystore = false; return; }
+            var root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+            var ks = Environment.GetEnvironmentVariable("ETHERION_KEYSTORE") ?? Path.Combine(root, "android", "signing", "etherion-release.keystore");
+            var pw = Environment.GetEnvironmentVariable("ETHERION_KEYSTORE_PASS");
+            if (!File.Exists(ks)) Fail("출시 서명 열쇠 파일이 없음: " + ks + " — python3 tools/unity/android_keystore.py");
+            if (string.IsNullOrEmpty(pw)) Fail("ETHERION_KEYSTORE_PASS가 없음(열쇠 파일 암호)");
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = ks; PlayerSettings.Android.keystorePass = pw;
+            PlayerSettings.Android.keyaliasName = "etherion"; PlayerSettings.Android.keyaliasPass = pw;
         }
 
         static string Out(string fallback)
@@ -97,8 +150,9 @@ namespace Etherion.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.etherion.unitytest");
-            EditorUserBuildSettings.buildAppBundle = false;
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AppId);
+            EditorUserBuildSettings.buildAppBundle = Environment.GetCommandLineArgs().Contains("-etherionAab");   // Play 스토어 올리기용 .aab
+            AndroidSigning();
             Run(BuildTarget.Android, BuildTargetGroup.Android, Out("Builds/Android/ETHERION-unitytest.apk"));
         }
 
@@ -106,7 +160,7 @@ namespace Etherion.EditorTools
         {
             Common();
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.IL2CPP);
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.etherion.unitytest");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, AppId);
             UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.x64ARM64;
             Run(BuildTarget.StandaloneOSX, BuildTargetGroup.Standalone, Out("Builds/Mac/ETHERION.app"));
         }
@@ -127,6 +181,7 @@ namespace Etherion.EditorTools
         {
             Common();
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, AppId);
             Run(BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, Out("Builds/Windows/ETHERION.exe"));
         }
     }
