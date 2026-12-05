@@ -8,7 +8,8 @@
    - 바깥 꾸러미 없이 Node 기본 기능만 쓴다(npm install 필요 없음). Node 18 이상.
 
    요청 (모두 JSON, 로그인 뒤에는 머리에 Authorization: Bearer <토큰>)
-     GET  /api/hello                    서버인지 확인
+     GET  /api/hello                    서버인지 확인 (+ data: { v 데이터 버전, minApp 최소 앱 버전, size } — server/databundle.js)
+     GET  /api/data?v=<버전>            Unity 앱의 데이터 묶음(카드 · 규칙 Core Data) — 로그인 없이
      POST /api/register {id,pw,groups}  새 모험가 → { ok, token, me, … }
      POST /api/login    {id,pw}         로그인
      POST /api/guest    {}              필멸자(기기마다 하나)
@@ -41,6 +42,7 @@ const { makeRooms, ROOM_LIMITS } = require("./rooms.js");
 const { makeRelay, RELAY_LIMITS } = require("./relay.js");
 const { makeMatches, MATCH_LIMITS } = require("./match.js");
 const { makeLobby, LOBBY_LIMITS } = require("./lobby.js");
+const { makeBundles } = require("./databundle.js");
 
 const VERSION = "3.27";
 const ROOT = path.join(__dirname, "..");
@@ -404,6 +406,7 @@ function runOp(me, op) {
   if (spec.adminOrGuest && !me.admin && !me.guest) return { ok: false, msg: "보상은 서버가 정합니다." };   // v3.39
   if (spec.noGuest && me.guest) return { ok: false, msg: "필멸자 계정은 상점에서 사고팔 수 없습니다. '새 모험가'로 등록해 주세요." };
   if (spec.check) { const e = spec.check(args); if (e) return { ok: false, msg: e }; }
+  if (fn === "matchStart") { const bad = BUNDLES.check(reqNow); if (bad) return bad; }   // 7단계 Task 2: 옛 앱 · 옛 데이터로는 검산하는 판을 시작하지 않는다(검산은 서버의 지금 규칙으로)
   if (spec.today) args = [args[0], args[1], R.pilOkDays(Date.now())];   // 기기가 보낸 오늘의 날짜는 서버의 오늘 · 어제여야 한다 (기기가 보낸 셋째 값은 버림)
   if (spec.noTarget) return Store[fn](...args);
   const T = op.target ? (Object.prototype.hasOwnProperty.call(db.users, op.target) ? db.users[op.target] : null) : me;
@@ -536,9 +539,13 @@ const MATCHES = makeMatches({ log, limited, hit, onEnd: (m, res) => {
   catch (e) { console.error(e); }
   markDirty();
 } });
-const ROOMS = makeRooms({ R, log, limited, hit, hashPw, checkPw, relay: RELAY, match: MATCHES });
+const ROOMS = makeRooms({ R, log, limited, hit, hashPw, checkPw, relay: RELAY, match: MATCHES, clientCheck: req => BUNDLES.check(req) });
 /* 2026-12-01 대기실 채팅(메모리에만) · 공지(db.notices, 관리자만 고침) — server/lobby.js */
 const LOBBY = makeLobby({ db, log, limited, hit, markDirty });
+/* 7단계 Task 2: Unity 앱의 데이터 묶음 · 최소 앱 버전 (server/databundle.js). 켤 때 한 번 읽는다 — Core Data를 바꾸면 서버를 다시 켠다 */
+const BUNDLES = makeBundles({ root: ROOT, dataDir: path.dirname(DB_PATH), log });
+BUNDLES.load();
+let reqNow = null;                                   // 지금 처리 중인 요청(앱 버전 머리글을 보려고 — ops는 차례로 돈다)
 /* 2026-12-01 서버 봇 (server/bots) — 방을 열고 들어온 사람과 둔다. config.json "bots": 0~5 (1분마다 다시 읽음) 또는 --bots N */
 const BOT_ARG = (() => { const i = process.argv.indexOf("--bots"); return i > 0 ? process.argv[i + 1] : null; })();
 const BOTS = require("./bots").makeBots({ R, db, ROOMS, MATCHES, log, markDirty, cfgPath: CONFIG_PATH, fixed: BOT_ARG });
@@ -589,6 +596,20 @@ function send(res, code, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
   res.end(body);
+}
+/* 데이터 묶음 내려주기: 버전이 없으면 지금 것, 있으면 그 버전(보관한 것). gzip을 받는 쪽엔 줄여서 */
+const BUNDLE_GZ = new Map();   // 버전 → 줄인 묶음 (몇 벌만)
+function bundleGz(v, text) {
+  if (!BUNDLE_GZ.has(v)) { if (BUNDLE_GZ.size >= 4) BUNDLE_GZ.delete(BUNDLE_GZ.keys().next().value); BUNDLE_GZ.set(v, zlib.gzipSync(Buffer.from(text, "utf8"))); }
+  return BUNDLE_GZ.get(v);
+}
+function sendBundle(req, res, url) {
+  const v = (/[?&]v=([0-9a-f]{16})\b/.exec(url) || [])[1] || "";
+  const text = BUNDLES.text(v);
+  if (text == null) return send(res, 404, { ok: false, msg: "그 버전의 데이터가 없습니다.", data: BUNDLES.info() });
+  const head = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": v ? "public, max-age=31536000, immutable" : "no-store", "X-Etherion-Data": v || BUNDLES.info().v };
+  if (/\bgzip\b/.test(String(req.headers["accept-encoding"] || ""))) { res.writeHead(200, Object.assign(head, { "Content-Encoding": "gzip" })); return res.end(bundleGz(v || BUNDLES.info().v, text)); }
+  res.writeHead(200, head); res.end(text);
 }
 function readBody(req) {
   return new Promise((ok, bad) => {
@@ -714,7 +735,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST") { try { body = await readBody(req); } catch (e) { return send(res, 400, { ok: false, msg: "요청을 읽지 못했습니다." }); } }
   current = null;
   try {
-    if (route === "/api/hello") return send(res, 200, { ok: true, etherion: true, version: VERSION, now: Date.now(), auth: { code: true, mail: MAILER.real, emailRequired: AUTH.emailRequired(), pwMin: AUTH.PW_MIN }, legal: LEGAL });
+    if (route === "/api/hello") return send(res, 200, { ok: true, etherion: true, version: VERSION, now: Date.now(), auth: { code: true, mail: MAILER.real, emailRequired: AUTH.emailRequired(), pwMin: AUTH.PW_MIN }, legal: LEGAL, data: Object.assign(BUNDLES.info(), CFG.updateUrl ? { update: String(CFG.updateUrl) } : {}) });
+    if (route === "/api/data" && req.method === "GET") return sendBundle(req, res, url);
     if (route === "/api/auth/code" && req.method === "POST") return send(res, 200, await AUTH.authCode(body, ipOf(req)));
     if (route === "/api/auth/verify" && req.method === "POST") return send(res, 200, authVerify(body, ipOf(req)));
     if (route === "/api/billing/catalog") return send(res, 200, BILL.catalog());
@@ -736,7 +758,7 @@ const server = http.createServer(async (req, res) => {
     if (route === "/api/me") return send(res, 200, Object.assign({ ok: true }, snapshot(sess.u)));
     if (route === "/api/account" || (route.startsWith("/api/account/") && req.method === "POST")) return send(res, 200, await account(sess, route, body, ipOf(req)));
     if (route === "/api/billing/order" && req.method === "POST") return send(res, 200, BILL.create(sess.u, body.sku));
-    if (route === "/api/ops" && req.method === "POST") return send(res, 200, ops(sess, body));
+    if (route === "/api/ops" && req.method === "POST") { reqNow = req; try { return send(res, 200, ops(sess, body)); } finally { reqNow = null; } }
     if (route === "/api/trade" && req.method === "POST") { const out = await tradeWait(sess, body); return send(res, 200, out); }
     return send(res, 404, { ok: false, msg: "없는 주소입니다." });
   } catch (e) {

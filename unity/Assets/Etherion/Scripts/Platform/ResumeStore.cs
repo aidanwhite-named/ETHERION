@@ -24,6 +24,7 @@ namespace Etherion.Client
         public string n0, n1;
         public bool exp;              // 6단계 Task 12: 원정 판(판 규칙 rules · 끝나면 원정 진행 · 다시 하기 없음)
         public Etherion.Core.State.MatchRules rules;
+        public string dv;             // 7단계 Task 2: 판을 시작할 때의 데이터 버전 — 데이터가 바뀌었으면 이어 두지 않는다(같은 시드 · 수라도 판이 달라짐)
         public string mid;            // 6단계 Task 9: 서버가 준 판 번호(matchStart — 끝나면 matchEnd로 검산 · 보상). 없으면 보상 없는 판
         public sealed class CardN { public string id; public int n; }
         public int turn;              // 저장할 때의 턴 · 기다리던 것(Mulligan · Prep · Combat) — 기록 끝의 전투가 이미 끝난 것인지 가린다
@@ -100,12 +101,18 @@ namespace Etherion.Client
 
         public static void Save(ResumeData d)
         {
+            if (d != null && d.dv == null) d.dv = DataBundle.Version;
             try { File.WriteAllText(FilePath, ToJson(d)); } catch (Exception e) { Debug.LogWarning("resume save: " + e.Message); }
         }
 
         public static ResumeData Load()
         {
-            try { return File.Exists(FilePath) ? FromJson(File.ReadAllText(FilePath), NowMs) : null; } catch (Exception) { return null; }
+            try
+            {
+                var d = File.Exists(FilePath) ? FromJson(File.ReadAllText(FilePath), NowMs) : null;
+                return d != null && d.dv != null && d.dv != DataBundle.Version ? null : d;   // 데이터가 바뀜 → 이어 두지 않음
+            }
+            catch (Exception) { return null; }
         }
 
         public static void Clear() { try { if (File.Exists(FilePath)) File.Delete(FilePath); } catch (Exception) { } }

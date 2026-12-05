@@ -64,3 +64,12 @@ node tools/unity/export_read.js      # 매뉴얼 · 룰북 · 연대기 · 카�
 node tools/unity/export_i18n.js      # 말 바꾸기 사전(js/i18n 용어집 · 화면 글 · Unity 보충 · 카드 번역) → Resources/i18n/<en|ja|zh>.json (7단계)
 ```
 셋 다 `--check`로 지금 파일과 견준다(EditMode `ShopTests` · `BookTests` · `LangTests`). `tools/unity/i18n_web.js <말>`은 웹 번역기(js/i18n.js)를 node로 돌려 Unity `Lang`과 견주는 시험 도우미. Unity에만 있는 화면 글의 번역은 `tools/unity/i18n_unity.js`(손으로 씀 — `{ "한국어": [en, ja, zh] }`, 웹 사전에 같은 열쇠가 있으면 웹 것)에 더하고 export_i18n을 다시 돌린다; 못 바꾼 글 찾기는 `Gallery.CaptureMiss -etherionOut <폴더>` → `<폴더>/left.json`. export_read는 룰북을 말마다 웹 번역기로 다시 그려 `Resources/i18n/rulebook_<말>.json`도 만든다. js 글 · 상수를 바꾸면 다시 돌려 커밋한다.
+
+## 데이터 묶음 · 최소 앱 버전 (7단계 Task 2)
+- 묶음 = `unity/Packages/com.etherion.core/Data` 전부(sync.py가 앱에 넣는 `etherion-data.json`과 같은 글). 데이터 버전 = 그 글의 SHA-256 앞 16자리.
+- 최소 앱 버전 = `Data/app.json`의 `minApp`. 새 능력 키 · 마법 op · 연출처럼 **코드가 필요한** 바뀜을 넣을 때 올리고, 앱 버전(PlayerSettings `bundleVersion`)도 그 이상으로 올려 새 앱을 낸다.
+- 서버(`server/databundle.js`)는 켤 때 묶음을 읽어 `/api/hello`의 `data { v, minApp, size, update? }`로 알리고 `/api/data?v=<버전>`으로 내려준다(최근 8벌은 `server/data/bundles/`). `config.json`의 `updateUrl`이 있으면 업데이트 안내의 "내려받기" 단추가 그리로 간다.
+- 앱은 모든 요청에 `X-Etherion-App` · `X-Etherion-Data` 머리글을 붙인다. 옛 앱 · 옛 데이터면 서버가 검산 판 시작(matchStart) · 방(만들기 · 입장 · 준비 · 시작)을 거절한다. 웹(머리글 없음)은 그대로.
+- 앱(`Net/DataSync.cs`)은 hello 뒤 버전이 다르면 묶음을 받아 확인(버전 · 최소 앱 · 읽힘)하고 기기(`persistentDataPath/data/current.json`)에 둔 뒤, 타이틀 뒤 · 대기실 · 판에서 돌아올 때 바꾸고 장면을 다시 읽는다. 이어 두던 판은 데이터 버전이 다르면 버린다.
+- Core Data를 고치면: `python3 tools/unity/sync.py`(앱에 든 묶음) → 서버 다시 켜기. 시험 `node tools/databundle/test.js` · EditMode `DataSyncTests`.
+

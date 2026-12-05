@@ -65,9 +65,13 @@ namespace Etherion.Client
             JObject j;
             try { j = JObject.Parse(text); }
             catch (Exception) { return NetResult.Fail("서버 응답을 읽지 못했습니다. (" + st + ")", true); }
+            if (j.Value<bool?>("stale") == true || j.Value<bool?>("update") == true) DataSync.Flag(this, j);   // 옛 데이터 · 옛 앱이라 거절(방) → 다시 확인
             if (st == 401 && j["auth"] != null && j["auth"].Type == JTokenType.Boolean && !(bool)j["auth"]) LoseLogin();
             return new NetResult { ok = j.Value<bool?>("ok") == true, msg = j.Value<string>("msg"), j = j };
         }
+
+        // 묶음 같은 큰 글을 그대로(JSON으로 읽지 않음) — 7단계 Task 2 데이터 묶음
+        public Task<(int status, string text)> Raw(string method, string path) { return tr.Send(method, Base + path, null, null); }
 
         // 서버인지 확인(켜질 때). 맞으면 On
         public async Task<bool> Hello()

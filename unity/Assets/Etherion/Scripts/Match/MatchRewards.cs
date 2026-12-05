@@ -25,7 +25,7 @@ namespace Etherion.Client
             var info = new JObject { ["mode"] = mode, ["group"] = group, ["stage"] = stage };
             if (trial) info["trial"] = true;   // v3.48 친구 초대 체험 덱 — 서버 검산이 저장한 덱 대신 체험 덱과 맞춰 봄
             var r = await net.Run("matchStart", info) as JObject;
-            if (r == null || r.Value<bool?>("ok") != true) return (null, null, r?.Value<string>("msg") ?? "서버가 판 번호를 주지 않았습니다.");
+            if (r == null || r.Value<bool?>("ok") != true) { DataSync.Flag(net, r); return (null, null, r?.Value<string>("msg") ?? "서버가 판 번호를 주지 않았습니다."); }
             long? seed = r.Value<bool?>("verify") == true && r["seed"] != null && r["seed"].Type != JTokenType.Null ? (long?)(long)r["seed"] : null;
             return ((string)r["id"], seed, null);
         }

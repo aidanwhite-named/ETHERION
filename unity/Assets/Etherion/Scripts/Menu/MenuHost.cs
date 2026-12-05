@@ -54,7 +54,7 @@ namespace Etherion.Client
 
         public MenuHost(RectTransform parent, GameData d, Func<Vector2> sizeOf, ToastView toastView)
         {
-            D = d; size = sizeOf; toast = toastView;
+            D = d; size = sizeOf; toast = toastView; live = this; parentRt = parent;
             Lobby = new LobbyScreen(parent, D);
             Editor = new DeckEditor(parent, D);
             Shop = new ShopScreen(parent, D);
@@ -159,6 +159,34 @@ namespace Etherion.Client
 
         // ── 타이틀 ── 서버 확인은 타이틀이 떠 있는 동안 미리 시작한다
         public static bool SkipTitle;   // 말을 바꿔 장면을 다시 읽음 → 타이틀 없이 바로 이어서(SettingsPanel.Reload)
+        // ── 7단계 Task 2: 데이터 묶음 · 앱 업데이트(Net/DataSync) ──
+        //   받아 둔 묶음은 안전한 때(타이틀 뒤 · 서버에 붙은 뒤 · 판에서 돌아올 때 · 대기실에서 받았을 때)에 바꾸고 장면을 다시 읽는다(화면이 GameData를 들고 있음)
+        static MenuHost live; readonly RectTransform parentRt;
+        static string sayAfterReload; static bool updateShown;
+        static MenuHost() { DataSync.Changed += () => MainThread.Post(() => { if (live != null && live.parentRt != null) live.OnData(); }); }
+        void OnData()
+        {
+            if (DataSync.UpdateNeeded != null) { if (Open && !Title.Open) ShowUpdate(); return; }
+            if (Open && !Title.Open && !Login.Open && !launching) ApplyData();
+        }
+        bool ApplyData()
+        {
+            if (!DataBundle.HasPending || !DataBundle.ApplyPending()) return false;
+            sayAfterReload = "새 카드 데이터를 받았습니다.";
+            SkipTitle = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            return true;
+        }
+        void ShowUpdate()
+        {
+            if (updateShown || DataSync.UpdateNeeded == null) return;
+            updateShown = true;
+            var url = DataSync.UpdateUrl;
+            Ask.Ask(size(), "새 버전의 앱이 필요합니다", "카드 데이터가 이 앱보다 새 앱(" + DataSync.UpdateNeeded + " 이상)을 요구합니다. 지금 앱 " + DataBundle.AppVersion + "에서는 온라인 대전 · 보상이 있는 판을 시작할 수 없습니다 — 앱을 업데이트해 주세요.",
+                "닫기", false, url != null ? "내려받기" : "확인", url != null, 1, false, go => { if (go && url != null) Application.OpenURL(url); });
+        }
+        void AfterReload() { if (sayAfterReload != null) { Say(sayAfterReload); sayAfterReload = null; } if (DataSync.UpdateNeeded != null) ShowUpdate(); }
+
         public void ShowTitle()
         {
             if (SkipTitle) { SkipTitle = false; HideAll(); if (HasServer && boot == null) boot = Online.Boot(); AfterTitle(); return; }
@@ -172,6 +200,7 @@ namespace Etherion.Client
 
         void AfterTitle()
         {
+            if (ApplyData()) return;
             if (!HasServer) { ShowPractice?.Invoke(); return; }
             if (Online.LoggedIn) { HookNet(); ShowLobby(); Say("다시 왔습니다, " + (string)Online.Net.Me["id"] + "."); return; }
             Connect();
@@ -186,6 +215,7 @@ namespace Etherion.Client
             bool reached;
             try { reached = await boot; } catch (Exception) { reached = false; }
             if (!Login.Open) return;   // 기다리는 동안 다른 데로 감
+            if (ApplyData()) return;
             if (Online.LoggedIn) { HookNet(); ShowLobby(); Say("다시 왔습니다, " + (string)Online.Net.Me["id"] + "."); }
             else if (reached) Login.Show(size(), Online.Net);
             else { boot = null; Login.ShowOffline(size(), Online.ServerAddress()); }
@@ -194,6 +224,7 @@ namespace Etherion.Client
         // 판이 끝나 돌아올 때: 로그인했으면 대기실, 아니면 연습 시작 화면
         public void Home()
         {
+            if (ApplyData()) return;
             if (needLogin && Online.Ready) { needLogin = false; HideAll(); Login.Show(size(), Online.Net, "로그인이 끝났습니다. 다시 로그인해 주세요."); return; }
             if (Online.LoggedIn) ShowLobby(); else ShowPractice?.Invoke();
         }
@@ -230,6 +261,7 @@ namespace Etherion.Client
             var me = Online.Net.Me;
             Lobby.Chat = Chat;
             Lobby.Show(size(), me);
+            AfterReload();
             Bar.Current = "lobby";
             Bar.Show(size(), me, "대기실", !SoundPrefs.AllOff);
             if (Chat != null) Chat.Start();

@@ -36,6 +36,7 @@ namespace Etherion.Client
             Net.FlushSoon = () => Later(.06f, () => { var _ = Net.Flush(); });
             Net.RetryLater = () => Later(3f, () => { var _ = Net.Flush(); });
             if (!await Net.Hello()) return false;
+            try { await DataSync.Check(Net); } catch (System.Exception e) { Debug.LogWarning("데이터 묶음 확인: " + e.Message); }   // 7단계 Task 2
             var tok = DeviceStore.Get(KeyToken);
             if (tok != null)
             {

@@ -21,6 +21,7 @@ namespace Etherion.Client
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
             Thread.CurrentThread.CurrentUICulture = CultureInfo.InvariantCulture;
             Application.targetFrameRate = 60;
+            ClientStamp.App = DataBundle.AppVersion;   // 7단계 Task 2: Application.version은 메인 스레드에서만 — 요청 머리글 · 데이터 묶음 확인이 작업 스레드에서도 읽는다
             Screen.orientation = ScreenOrientation.AutoRotation;
             Screen.autorotateToPortrait = false;
             Screen.autorotateToPortraitUpsideDown = false;

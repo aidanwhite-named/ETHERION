@@ -13,6 +13,17 @@ namespace Etherion.Client
         Task<(int status, string text)> Send(string method, string url, string body, string token);
     }
 
+    // 7단계 Task 2: 모든 요청에 앱 버전 · 데이터 버전 머리글(server/databundle.js — 옛 앱 · 옛 데이터는 판 시작 · 방을 거절). DataBundle이 채운다
+    public static class ClientStamp
+    {
+        public static string App, Data;
+        public static void Put(Action<string, string> set)
+        {
+            if (!string.IsNullOrEmpty(App)) set("X-Etherion-App", App);
+            if (!string.IsNullOrEmpty(Data)) set("X-Etherion-Data", Data);
+        }
+    }
+
     public sealed class UnityTransport : ITransport
     {
         public int TimeoutSec = 30;
@@ -23,6 +34,7 @@ namespace Etherion.Client
             if (body != null) req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
             req.SetRequestHeader("Content-Type", "application/json");
             if (token != null) req.SetRequestHeader("Authorization", "Bearer " + token);
+            ClientStamp.Put(req.SetRequestHeader);
             var op = req.SendWebRequest();
             op.completed += _ =>
             {
@@ -48,6 +60,7 @@ namespace Etherion.Client
                 var m = new HttpRequestMessage(new HttpMethod(method), url);
                 if (body != null) m.Content = new StringContent(body, Encoding.UTF8, "application/json");
                 if (token != null) m.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
+                ClientStamp.Put((k, v) => m.Headers.TryAddWithoutValidation(k, v));
                 using (var r = await http.SendAsync(m).ConfigureAwait(false))
                     return ((int)r.StatusCode, await r.Content.ReadAsStringAsync().ConfigureAwait(false));
             }

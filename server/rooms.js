@@ -42,7 +42,7 @@ const ROOM_LIMITS = {
   roomJoin: { n: 20, ms: 60e3 }       // 한 사람 1분에 입장 20번
 };
 
-function makeRooms({ R, log, limited, hit, hashPw, checkPw, relay, match }) {
+function makeRooms({ R, log, limited, hit, hashPw, checkPw, relay, match, clientCheck }) {
   const { Store, GROUPS, LEVEL } = R;
   const deckScore = R.ctx.deckScore, trialDeckOf = R.ctx.trialDeckOf;
   const rooms = new Map();      // id → room
@@ -301,6 +301,8 @@ function makeRooms({ R, log, limited, hit, hashPw, checkPw, relay, match }) {
       const all = [...rooms.values()].sort((x, y) => (x.status === y.status ? y.at - x.at : x.status === "wait" ? -1 : 1)).slice(0, 100).map(listRow);
       return { ok: true, rooms: all, mine: mine ? mine.id : null, total: rooms.size };
     }
+    /* 7단계 Task 2: 옛 앱 · 옛 데이터의 Unity 앱은 방을 열거나 들어가 준비 · 시작하지 못한다(서버 판은 서버의 지금 데이터로 둔다) */
+    if (clientCheck && ["create", "join", "quick", "ready", "start"].includes(a) && !(a === "ready" && !b.v)) { const bad = clientCheck(req); if (bad) return bad; }
     if (a === "create") return create(u, b);
     if (a === "join") return join(u, b);
     if (a === "quick") return quick(u, b);
