@@ -117,7 +117,7 @@ namespace Etherion.Client
         public void Go(string kind, string at = null)
         {
             if (kind != Kind) { find.Value = ""; lastFind = ""; }
-            Kind = kind ?? "manual";
+            Kind = kind ?? "manual"; NoLang = Kind == "chronicle";
             var L = Book;
             if (at == null && Kind == "chronicle") at = ReadState.Last();
             var c = L.FirstOrDefault(x => x.id == at) ?? L[0];

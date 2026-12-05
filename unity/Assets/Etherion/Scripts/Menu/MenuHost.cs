@@ -158,8 +158,11 @@ namespace Etherion.Client
         void Say(string msg) { if (!string.IsNullOrEmpty(msg)) toast.Show(msg, size()); }
 
         // ── 타이틀 ── 서버 확인은 타이틀이 떠 있는 동안 미리 시작한다
+        public static bool SkipTitle;   // 말을 바꿔 장면을 다시 읽음 → 타이틀 없이 바로 이어서(SettingsPanel.Reload)
         public void ShowTitle()
         {
+            if (SkipTitle) { SkipTitle = false; HideAll(); if (HasServer && boot == null) boot = Online.Boot(); AfterTitle(); return; }
+            SkipTitle = false;
             HideAll();
             Title.Foot = HasServer ? null : "오프라인 시험판 — 컴퓨터와 연습 대전";
             Title.Show(size());

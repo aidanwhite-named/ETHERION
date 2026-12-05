@@ -20,7 +20,7 @@ namespace Etherion.Client
             var area = Gfx.Node(bg.rectTransform, "Area"); Gfx.Fill(area, 12, 2, 12, 2);
             area.gameObject.AddComponent<RectMask2D>();
             var ph = Gfx.Text(area, "Ph", Theme.Body, 16, Theme.Muted, TextAlignmentOptions.MidlineLeft); Gfx.Fill(ph.rectTransform); ph.text = placeholder ?? "";
-            var tx = Gfx.Text(area, "Tx", Theme.Body, 17, Theme.Ink, TextAlignmentOptions.MidlineLeft); Gfx.Fill(tx.rectTransform);
+            var tx = Lang.Skip(Gfx.Text(area, "Tx", Theme.Body, 17, Theme.Ink, TextAlignmentOptions.MidlineLeft));   // 넣은 글은 바꾸지 않음 Gfx.Fill(tx.rectTransform);
             bg.gameObject.SetActive(false);   // 다 이은 뒤 켠다(TMP_InputField.OnEnable)
             field = bg.gameObject.AddComponent<TMP_InputField>();
             field.textViewport = area; field.textComponent = tx; field.placeholder = ph;
@@ -101,7 +101,7 @@ namespace Etherion.Client
             line = Gfx.Outline(bg.rectTransform, Theme.LineGold);
             label = Gfx.Text(bg.rectTransform, "T", Theme.Body, size, Theme.Ink, TextAlignmentOptions.Center); Gfx.Fill(label.rectTransform);
         }
-        public float Want(string text) { label.text = text; return label.GetPreferredValues(text).x + 22; }
+        public float Want(string text) { label.text = text; return label.Pref(text).x + 22; }
         public void Place(Rect a) { at = a; Gfx.Place(bg.rectTransform, a); bg.gameObject.SetActive(true); }
         public void Hide() { bg.gameObject.SetActive(false); }
         public void Style(bool on, Color accent)

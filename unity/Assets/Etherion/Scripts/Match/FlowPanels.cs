@@ -53,7 +53,7 @@ namespace Etherion.Client
             bg = Gfx.Image(parent, name, Gfx.Bevel(), Secondary);
             line = Gfx.Outline(bg.rectTransform, Theme.Gold);
             label = Gfx.Text(bg.rectTransform, "T", Theme.Body, size, Theme.GoldHi, TextAlignmentOptions.Center);
-            label.text = text; Gfx.Fill(label.rectTransform);
+            label.text = text; Gfx.Fill(label.rectTransform); Lang.Fit(label);
         }
         readonly Image line;
         // 6단계: 입체 단추(Gfx.Bevel) — 주 단추 = 밝은 금(위) → 짙은 금(아래) · 짙은 갈색 굵은 글, 보조 = 청동빛 밤색 · 금 테 · 밝은 금 글
@@ -119,7 +119,7 @@ namespace Etherion.Client
             root.pivot = new Vector2(.5f, .5f); root.anchoredPosition = new Vector2(canvas.x / 2, -canvas.y / 2);
             icon.sprite = b.icon == "atk" ? ArtLib.Ui("class/arms") : b.icon == "def" ? ArtLib.Ui("class/prayer") : null;
             icon.gameObject.SetActive(icon.sprite != null);
-            float tw = title.GetPreferredValues(b.title).x;
+            float tw = title.Pref(b.title).x;
             Gfx.Center(title.rectTransform, canvas.x / 2 + (icon.sprite != null ? 30 : 0), 50, tw + 40, 70);
             Gfx.Center(icon.rectTransform, canvas.x / 2 - tw / 2 - 20, 50, 56, 56);
             Gfx.Center(sub.rectTransform, canvas.x / 2, 98, canvas.x * .8f, 24);

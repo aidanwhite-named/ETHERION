@@ -70,7 +70,7 @@ namespace Etherion.Client
                 if (key == "journal") b.label.text = JournalReady > 0 ? "퀘스트 <size=80%><color=" + (on ? "#a3200f" : "#ff8a70") + "><b>" + (JournalReady > 99 ? "99+" : JournalReady.ToString()) + "</b></color></size>" : "퀘스트";
                 if (key == "trade") b.label.text = TradeUnread > 0 ? "교역소 <size=80%><color=" + (on ? "#a3200f" : "#ff8a70") + "><b>" + (TradeUnread > 99 ? "99+" : TradeUnread.ToString()) + "</b></color></size>" : "교역소";
                 if (key == "tutorial") b.label.text = TutNew ? "튜토리얼 <size=80%><color=" + (on ? "#a3200f" : "#ff8a70") + "><b>!</b></color></size>" : "튜토리얼";
-                float w = b.label.GetPreferredValues(b.label.text).x + 26;
+                float w = b.label.Pref(b.label.text).x + 26;
                 b.Place(new Rect(x, 12, w, 40)); b.Style(on);
                 x += w + 6;
             }
@@ -92,13 +92,13 @@ namespace Etherion.Client
             sealMark.text = id.Length > 0 ? char.ToUpperInvariant(id[0]).ToString() : "?";
             sealName.text = (admin ? "<color=#f0b44c><size=75%>ADMIN</size></color> " : "") + id;
             sealRec.text = w0 + "승 " + l0 + "패 · 승률 " + (w0 + l0 > 0 ? Mathf.RoundToInt(100f * w0 / (w0 + l0)) + "%" : "—");
-            float sw = Mathf.Clamp(Mathf.Max(sealName.GetPreferredValues(sealName.text).x, sealRec.GetPreferredValues(sealRec.text).x) + 64, 150, 260);
+            float sw = Mathf.Clamp(Mathf.Max(sealName.Pref(sealName.text).x, sealRec.Pref(sealRec.text).x) + 64, 150, 260);
             Gfx.Place(seal.rectTransform, new Rect(r - sw, 8, sw, 48)); r -= sw + 8;
             Gfx.Place(sealMark.rectTransform, new Rect(6, 6, 36, 36));
             Gfx.Place(sealName.rectTransform, new Rect(48, 4, sw - 52, 22)); Gfx.Place(sealRec.rectTransform, new Rect(48, 25, sw - 52, 18));
             long g = me != null ? me.Value<long?>("gold") ?? 0 : 0;
             gold.text = admin ? "무제한 <size=75%>조각</size>" : g.ToString("N0") + " <size=75%>조각</size>";
-            float gw = Mathf.Max(96, gold.GetPreferredValues(gold.text).x + 24);
+            float gw = Mathf.Max(96, gold.Pref(gold.text).x + 24);
             goldRect = new Rect(r - gw, 12, gw, 40); Gfx.Place(goldBox.rectTransform, goldRect); r -= gw + 8;
             sound.label.text = soundOn ? "소리 켬" : "소리 끔";
             sound.Place(new Rect(r - 84, 12, 84, 40)); sound.Style(false); r -= 92;

@@ -34,7 +34,7 @@ namespace Etherion.Client
     public sealed class Chip { public string text; public ChipKind kind; public Chip(string t, ChipKind k) { text = t; kind = k; } }
 
     // 마법 짧은 문구 한 줄: "{적 앞 1개} ♥−1" → target "적 앞 1개", text "♥−1"
-    public sealed class BriefLine { public string target, text; }
+    public sealed class BriefLine { public string target, text, tone; }   // tone = 대상 칩 색을 정할 한국어 대상(번역 문구일 때 — 웹 spellBriefHTML tones)
 
     public sealed class CardFace
     {
@@ -247,10 +247,16 @@ namespace Etherion.Client
             var o = new List<BriefLine>();
             string b;
             if (D.KW.SPELL_BRIEF == null || c.id == null || !D.KW.SPELL_BRIEF.TryGetValue(c.id, out b) || string.IsNullOrEmpty(b)) return o;
-            foreach (var line in b.Split('|'))
+            var ko = b.Split('|');
+            var loc = Lang.Brief(c.id);   // 7단계: 카드 ID 번역 문구(cards.<말>.js b) — 대상 칩 색은 한국어 문구의 같은 줄에서
+            var lines = loc != null ? loc.Split('|') : ko;
+            for (int i = 0; i < lines.Length; i++)
             {
+                var line = lines[i];
                 var mt = BriefTarget.Match(line);
-                o.Add(mt.Success ? new BriefLine { target = mt.Groups[1].Value, text = line.Substring(mt.Length) } : new BriefLine { target = null, text = line });
+                string tone = null;
+                if (loc != null && i < ko.Length) { var mk = BriefTarget.Match(ko[i]); if (mk.Success) tone = mk.Groups[1].Value; }
+                o.Add(mt.Success ? new BriefLine { target = mt.Groups[1].Value, text = line.Substring(mt.Length), tone = tone } : new BriefLine { target = null, text = line });
             }
             return o;
         }
@@ -284,7 +290,19 @@ namespace Etherion.Client
             if (d == null && D.KW.UNIQUE_ABIL != null) foreach (var kv in D.KW.UNIQUE_ABIL) if (kv.Value.n == k) { d = kv.Value.text; break; }
             if (d == null && c.gift != null && c.gift.evName == k) d = c.gift.evText;
             if (d == null && c.item != null && c.item.evName == k) d = c.item.evText;
-            return d == null ? "" : n != null ? d.Replace("{n}", n) : d;
+            if (d == null) return "";
+            d = d.Replace("{spread}", BurnSpread(n));
+            return n != null ? d.Replace("{n}", n) : d;
+        }
+
+        // [점화] · [화염 갑주]의 번짐 글 {spread}(js/cards.js burnSpreadText 긴 뜻) — 그 카드의 숫자로, 화상 1은 번지지 않으니 뺀다
+        public static string BurnSpread(string n)
+        {
+            int v;
+            if (string.IsNullOrEmpty(n) || !int.TryParse(n.Replace("−", "-"), out v)) return " 수치가 2 이상이면 꺼질 때 양옆 유닛에게 1 적은 화상으로 번짐.";
+            if (v < 2) return "";
+            int m = v - 1; var ms = m.ToString(); char last = ms[ms.Length - 1];
+            return " 꺼질 때 양옆 유닛에게 [화상 " + ms + "]" + (last == '0' || last == '3' || last == '6' ? "으로" : "로") + " 번짐.";
         }
     }
 }

@@ -148,6 +148,7 @@ namespace Etherion.Client
             var t = r.gameObject.AddComponent<TextMeshProUGUI>();
             t.font = font; t.fontSize = size; t.color = c; t.alignment = al; t.raycastTarget = false; t.richText = true;
             t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow;
+            Lang.Attach(t);
             return t;
         }
 

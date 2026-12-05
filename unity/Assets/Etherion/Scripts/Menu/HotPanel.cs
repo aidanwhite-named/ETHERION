@@ -30,11 +30,12 @@ namespace Etherion.Client
             if (line != null) Gfx.Outline(i.rectTransform, line.Value);
             return i;
         }
+        protected bool NoLang;   // 7단계: 이 판의 Txt 글은 말을 바꾸지 않음(연대기 · 카일란 — 웹 cr-overlay · kl-overlay data-i18n-skip)
         protected TMP_Text Txt(Transform p, Rect r, string text, float size, Color c, TextAlignmentOptions al = TextAlignmentOptions.MidlineLeft, bool wrap = false)
         {
             // 한 줄 글은 넘치면 … — 단, 칸 높이가 줄 높이보다 작으면 TMP가 줄을 통째로 숨기므로 높이를 줄 높이까지 늘린다(가운데 맞춤)
             float need = size * 1.6f; if (!wrap && r.height < need) r = new Rect(r.x, r.y - (need - r.height) / 2, r.width, need);
-            var t = Gfx.Text(p, "T", Theme.Body, size, c, al); Gfx.Place(t.rectTransform, r); t.text = text;
+            var t = Gfx.Text(p, "T", Theme.Body, size, c, al); Gfx.Place(t.rectTransform, r); if (NoLang) Lang.Skip(t); t.text = text;
             if (wrap) t.textWrappingMode = TextWrappingModes.Normal; else t.overflowMode = TextOverflowModes.Ellipsis;
             return t;
         }
@@ -54,7 +55,7 @@ namespace Etherion.Client
         protected TMP_Text Tag(Transform p, float x, float y, string text, Color c)
         {
             var t = Gfx.Text(p, "Tag", Theme.Body, 12, c, TextAlignmentOptions.Center); t.text = text;
-            float w = t.GetPreferredValues(text).x + 16;
+            float w = t.Pref(text).x + 16;
             var b = Box(p, new Rect(x, y, w, 22), new Color(c.r * .25f, c.g * .22f, c.b * .18f, .95f), new Color(c.r, c.g, c.b, .8f));
             t.transform.SetParent(b.transform, false); Gfx.Fill(t.rectTransform);
             return t;
@@ -80,12 +81,12 @@ namespace Etherion.Client
             if (minus != null) { var rr = new Rect(x - 6, y - 6, 26, 26); var b = Box(p, rr, new Color(.35f, .1f, .08f, .98f), Theme.Bad); Txt(b.transform, new Rect(0, 0, 26, 26), "−", 18, Color.white, TextAlignmentOptions.Center); HotAdd(minusKey, rr, minus, s); }
             return cv;
         }
-        protected static float Measure(Transform win, string s) { var t = Gfx.Text(win, "M", Theme.Body, 15, Color.white, TextAlignmentOptions.Center); float w = t.GetPreferredValues(s).x; if (Application.isPlaying) UnityEngine.Object.Destroy(t.gameObject); else UnityEngine.Object.DestroyImmediate(t.gameObject); return w; }
+        protected static float Measure(Transform win, string s) { var t = Gfx.Text(win, "M", Theme.Body, 15, Color.white, TextAlignmentOptions.Center); float w = t.Pref(s).x; if (Application.isPlaying) UnityEngine.Object.Destroy(t.gameObject); else UnityEngine.Object.DestroyImmediate(t.gameObject); return w; }
         protected static float Height(Transform holder, string s, float size, float w)
         {
             var t = Gfx.Text(holder, "M", Theme.Body, size, Color.white, TextAlignmentOptions.TopLeft);
             t.textWrappingMode = TextWrappingModes.Normal;
-            float h = t.GetPreferredValues(s, w, 0).y;
+            float h = t.Pref(s, w, 0).y;
             if (Application.isPlaying) UnityEngine.Object.Destroy(t.gameObject); else UnityEngine.Object.DestroyImmediate(t.gameObject);
             return Mathf.Ceil(h) + 2;
         }

@@ -269,7 +269,7 @@ namespace Etherion.Client
                 input.OnSpeed = () => { Pace.Speed = Pace.Next(Pace.Speed); if (!viewing) SettingsPanel.SaveSpeed(Pace.Speed); input.Refresh(); };
                 input.OnRules = () => { emote.Close(); rules.Show(Size); };
                 input.OnEmote = () => emote.Toggle(board.EmoteButton, board.Layout.canvas.x > 10 ? board.Layout.canvas : Size, now);
-                input.OnSettings = () => { emote.Close(); menus.Settings.Show(Size, Online.Net); };
+                input.OnSettings = () => { emote.Close(); menus.Settings.Show(Size, Online.Net, true); };
                 input.OnExit = AskExit;
             }
             else input.Rebind(session);

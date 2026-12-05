@@ -40,7 +40,7 @@ namespace Etherion.Client
 
         public MapScreen(RectTransform parent, GameData d) : base(d)
         {
-            root = Gfx.Fill(Gfx.Node(parent, "Map"));
+            root = Gfx.Fill(Gfx.Node(parent, "Map")); NoLang = true;   // 카일란 지도 글은 웹처럼 한국어 그대로
             var night = Gfx.Image(root, "Night", null, new Color(.02f, .025f, .04f, 1)); Gfx.Fill(night.rectTransform);
             frame = Gfx.Fill(Gfx.Node(root, "Frame"));
             page = Gfx.Fill(Gfx.Node(root, "Page"));

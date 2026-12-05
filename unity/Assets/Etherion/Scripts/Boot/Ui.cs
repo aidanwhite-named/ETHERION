@@ -56,6 +56,7 @@ namespace Etherion.Client
             var t = r.gameObject.AddComponent<TextMeshProUGUI>();
             t.font = font; t.fontSize = size; t.alignment = align; t.color = new Color(0.93f, 0.9f, 0.84f);
             t.richText = true; t.textWrappingMode = TextWrappingModes.Normal;
+            Lang.Attach(t);
             return t;
         }
 

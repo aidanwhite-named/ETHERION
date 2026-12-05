@@ -411,8 +411,10 @@ namespace Etherion.EditorTools
             });
         }
 
+        static string outOverride;   // CaptureLang: 말마다 하위 폴더
         static string OutDir()
         {
+            if (outOverride != null) return outOverride;
             var args = System.Environment.GetCommandLineArgs();
             int i = System.Array.IndexOf(args, "-etherionOut");
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds");
@@ -645,6 +647,25 @@ namespace Etherion.EditorTools
                 l.Tap(l.TileRect(b).center);
             });
             Shot(Path.Combine(dir, "login_offline.png"), 1600, 720, root => { var l = new LoginScreen(root, D); l.ShowOffline(size, "https://example.invalid"); });
+        }
+
+        // 7단계 Task 1: 말 바꾸기 — en · ja · zh 하위 폴더에 카드 견본 · 대기실 · 덱 조정실 · 상점 · 판 도구 · 설정 그림
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CaptureLang -etherionOut <폴더> -quit
+        public static void CaptureLang()
+        {
+            string baseDir = OutDir();
+            try
+            {
+                foreach (var l in new[] { "en", "ja", "zh" })
+                {
+                    Lang.Use(l); Theme.ResetFonts();
+                    outOverride = Path.Combine(baseDir, l); Directory.CreateDirectory(outOverride);
+                    Render(Path.Combine(outOverride, "cards.png"));
+                    CaptureLobby(); CaptureEditor(); CaptureShop(); CaptureTools(); CaptureTask12();
+                    Debug.Log("CaptureLang " + l + " 글꼴 " + Theme.LangFontName + " · 못 찾은 글 " + Lang.Miss.Count + "\n" + string.Join("\n", Lang.Miss.Take(80)));
+                }
+            }
+            finally { outOverride = null; Lang.Use("ko"); Theme.ResetFonts(); }
         }
 
         // 6단계 Task 3: 타이틀 · 대기실(덱 · 전적 탭 · 채팅 · 공지) · 컴퓨터와 대전 창

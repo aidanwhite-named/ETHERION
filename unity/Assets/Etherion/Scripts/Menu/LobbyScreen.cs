@@ -201,7 +201,7 @@ namespace Etherion.Client
                 var sb = new StringBuilder();
                 foreach (var n in ns) { if (sb.Length > 0) sb.Append('\n'); sb.Append("<color=#f0b44c>공지</color>  ").Append(LobbyChat.Plain(n.text)); }
                 noticeText.text = sb.ToString();
-                float nh = Mathf.Min(140, noticeText.GetPreferredValues(noticeText.text, colW - 28, 0).y + 20);
+                float nh = Mathf.Min(140, noticeText.Pref(noticeText.text, colW - 28, 0).y + 20);
                 Gfx.Place(noticeBox.rectTransform, new Rect(rx, by, colW, nh));
                 Gfx.Place(noticeText.rectTransform, new Rect(14, 10, colW - 28, nh - 20));
                 by += nh + 8;
@@ -338,7 +338,7 @@ namespace Etherion.Client
                 var m = Chat.Lines[i];
                 if (sb.Length > 0) sb.Append('\n');
                 string who = m.admin ? "#f0b44c" : m.guest ? "#8a8577" : "#d9b46a";
-                sb.Append("<color=").Append(who).Append("><b>").Append(LobbyChat.Plain(m.from)).Append("</b></color>  ").Append(LobbyChat.Plain(m.text));
+                sb.Append("<color=").Append(who).Append("><b>").Append(Lang.Raw(LobbyChat.Plain(m.from))).Append("</b></color>  ").Append(Lang.Raw(LobbyChat.Plain(m.text)));   // 사람 글은 바꾸지 않음
             }
             chatLog.text = sb.ToString();
         }

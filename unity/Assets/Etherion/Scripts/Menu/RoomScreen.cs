@@ -322,7 +322,7 @@ namespace Etherion.Client
             {
                 string from = l["from"] != null && l["from"].Type == JTokenType.String ? (string)l["from"] : null;
                 if (from == null) sb.Append("<color=#8a8577>").Append(Esc((string)l["text"])).Append("</color>\n");
-                else sb.Append(from == my ? "<color=#f6e2a8>" : "<color=#9fb4c8>").Append(Esc(from)).Append("</color>  ").Append(Esc((string)l["text"])).Append('\n');
+                else sb.Append(from == my ? "<color=#f6e2a8>" : "<color=#9fb4c8>").Append(Lang.Raw(Esc(from))).Append("</color>  ").Append(Lang.Raw(Esc((string)l["text"]))).Append('\n');   // 사람 글은 바꾸지 않음
             }
             var clip = new Rect(r.x + 12, r.y + 42, r.width - 24, r.height - 104);
             var t = Txt(page, clip, sb.ToString(), 14, Theme.Ink, TextAlignmentOptions.BottomLeft, true);

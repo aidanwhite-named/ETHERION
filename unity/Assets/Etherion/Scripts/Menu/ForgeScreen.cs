@@ -286,7 +286,7 @@ namespace Etherion.Client
             sb.Append("<size=88%><color=#8a8577>").Append(Orb ? "“" + b.name + "” " + F.Cost + "장 + " + fu.orbName + " 1개 → 아래 가운데 1장. 이 깃발 레어 가운데 센 쪽만 같은 확률로 나오고, " + Mathf.RoundToInt((float)(fu.orbUnique * 100)) + "%는 이 깃발 유니크입니다." : "“" + b.name + "” " + F.Cost + "장 → 아래 가운데 1장. 센 카드(카드 점수 = 등급 + 레벨이 높은 카드)일수록 드뭅니다.").Append(" 이미 다 가진 카드는 빠지고 나머지가 나눠 갖습니다. 뽑기는 서버가 합니다.</color></size>\n\n");
             oddsBody.text = sb.ToString();
             float iw = oddsR.width - 48;
-            float ih = oddsBody.GetPreferredValues(oddsBody.text, iw, 0).y;
+            float ih = oddsBody.Pref(oddsBody.text, iw, 0).y;
             Gfx.Place(oddsBody.rectTransform, new Rect(oddsR.x + 24, oddsR.y + 54, iw, ih));
             float ry = oddsR.y + 54 + ih + 6, rh = 26, bx0 = oddsR.x + 24 + iw * .58f, bw = iw * .26f;
             while (oddsRows.Count < odds.Count)

@@ -215,7 +215,7 @@ namespace Etherion.Client
             var block = TD.Block((long)Now);
             Btn(side, new Rect(x, y, w, 46), "↔  거래 올리기", true, block == null, "new", () => OpenCompose("new", null), null, 17);
             y += 56;
-            if (block != null) { var t = Txt(side, new Rect(x + 4, y, w - 8, 110), block, 13, new Color(.94f, .62f, .5f), TextAlignmentOptions.TopLeft, true); y += t.GetPreferredValues(block, w - 8, 0).y + 12; }
+            if (block != null) { var t = Txt(side, new Rect(x + 4, y, w - 8, 110), block, 13, new Color(.94f, .62f, .5f), TextAlignmentOptions.TopLeft, true); y += t.Pref(block, w - 8, 0).y + 12; }
             else
             {
                 var hb = Box(side, new Rect(x, y, w, 86), new Color(.05f, .055f, .085f, .92f), Theme.LineGold);
@@ -400,7 +400,7 @@ namespace Etherion.Client
             float w = clip.width - 8, y = 0;
             var rows = new List<(JObject n, float h)>();
             var probe = Gfx.Text(page, "Probe", Theme.Body, 15, Theme.Ink, TextAlignmentOptions.TopLeft); probe.textWrappingMode = TextWrappingModes.Normal;
-            foreach (var n in Notices.OfType<JObject>()) rows.Add((n, Mathf.Max(54, probe.GetPreferredValues(Esc((string)n["text"]), w - 170, 0).y + 22)));
+            foreach (var n in Notices.OfType<JObject>()) rows.Add((n, Mathf.Max(54, probe.Pref(Esc((string)n["text"]), w - 170, 0).y + 22)));
             probe.gameObject.SetActive(false);
             var s = Scroll(page, "page", clip, rows.Sum(r => r.h + 8) + 10);
             if (rows.Count == 0) Txt(s.content, new Rect(16, 20, w - 32, 50), "아직 소식이 없습니다. 거래가 성사되거나 누가 참여하면 여기 남습니다.", 15, Theme.Muted, TextAlignmentOptions.TopLeft, true);

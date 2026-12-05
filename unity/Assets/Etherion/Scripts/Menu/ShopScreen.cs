@@ -186,7 +186,7 @@ namespace Etherion.Client
             {
                 var de = new DeckEdit(D, S.Me, dg); int n = de.Count;
                 deckLink.label.text = "덱 조정실 · “" + LobbyChat.Plain(de.Name) + "” <color=" + (n == D.RULES.deckSize ? "#7fd49a" : "#ef6a5c") + "><b>" + n + "</b></color>/" + D.RULES.deckSize + (de.Draft() != null ? " · 초안" : "");
-                float w = Mathf.Min(420, deckLink.label.GetPreferredValues(deckLink.label.text).x + 30);
+                float w = Mathf.Min(420, deckLink.label.Pref(deckLink.label.text).x + 30);
                 deckLink.Place(new Rect(mainR.x + 16 + 280, mainR.y + 68, w, 34)); deckLink.Style(false);
             }
             // 거르기
@@ -573,7 +573,7 @@ namespace Etherion.Client
             int ids = list.Count(c => string.IsNullOrEmpty(c.@base));
             foreach (var (k, l) in new[] { ("open", "모두 공개 · 판매"), ("close", "모두 내리기"), ("edit", "설정 바꾸기…"), ("fill", "재고 채우기"), ("restockAll", "재고 모두 채우기") })
             {
-                var b = new FlatButton(admBar, "AB_" + k, l, 12); float w = b.label.GetPreferredValues(l).x + 22;
+                var b = new FlatButton(admBar, "AB_" + k, l, 12); float w = b.label.Pref(l).x + 22;
                 if (x + w > mainR.xMax - 12) break;
                 var r = new Rect(x, y + 1, w, 28); b.Place(r); b.Enabled = ids > 0 || k == "restockAll"; b.Style(false);
                 string kk = k; if (b.Enabled) admHits.Add(("bulk:" + k, r, () => Bulk(kk)));
@@ -692,7 +692,7 @@ namespace Etherion.Client
             clipR = new Rect(panelR.x + 28, panelR.y + 58, w - 56, h - 58 - 70);
             Gfx.Place(clip, clipR);
             body.text = Build(ShopMeta.Shared, focus);
-            bodyH = body.GetPreferredValues(body.text, clipR.width, 0).y + 20;
+            bodyH = body.Pref(body.text, clipR.width, 0).y + 20;
             scroll = 0; Place();
             close.Place(new Rect(panelR.xMax - 28 - 140, panelR.yMax - 58, 140, 44)); close.Style(true);
         }

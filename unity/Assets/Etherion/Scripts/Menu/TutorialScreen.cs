@@ -151,7 +151,7 @@ namespace Etherion.Client
             float x = w.x + 28, y = w.y + 80, cw = w.width - 56;
             string lead = (string)T["lead"];
             var lt = Txt(page, new Rect(x, y, cw, 24), lead.Replace("매뉴얼", "<color=#f6e2a8><u>매뉴얼</u></color>"), 15, Theme.Ink2);
-            float mx = x + lt.GetPreferredValues(lead.Substring(0, Math.Max(0, lead.IndexOf("매뉴얼")))).x;
+            float mx = x + lt.Pref(lead.Substring(0, Math.Max(0, lead.IndexOf("매뉴얼")))).x;
             HotAdd("manual", new Rect(mx - 4, y - 4, 64, 32), () => { Sfx.Play("ui_click", .5f); Act?.Invoke("manual"); });
             y += 40;
             var p = Prog();

@@ -95,7 +95,7 @@ namespace Etherion.Client
         public void Show(string s, Vector2 canvas)
         {
             text.text = s;
-            float w = Mathf.Min(canvas.x - 80, text.GetPreferredValues(s).x + 48);
+            float w = Mathf.Min(canvas.x - 80, text.Pref(s).x + 48);
             Gfx.Place(bg.rectTransform, new Rect((canvas.x - w) / 2, 222, w, 42));
             bg.gameObject.SetActive(true); bg.transform.SetAsLastSibling();
             left = Life; Alpha(1);

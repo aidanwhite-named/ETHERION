@@ -341,7 +341,7 @@ namespace Etherion.Client
             var t = Gfx.Text(root, "T", plate ? Theme.Body : Theme.Number, size, col, TextAlignmentOptions.Center);
             t.text = f.text; t.fontStyle = FontStyles.Bold;
             t.outlineWidth = plate ? 0 : pop ? .26f : .18f; t.outlineColor = pop ? new Color32(40, 0, 0, 230) : new Color32(0, 0, 0, 200);
-            var w = t.GetPreferredValues(f.text).x + 24;
+            var w = t.Pref(f.text).x + 24;
             float y0 = c.Value.y - 30 + (f.row ?? 0) * 24;
             Gfx.Place(root, new Rect(c.Value.x - w / 2, y0, w, size + 12));
             Gfx.Fill(t.rectTransform); if (bg != null) Gfx.Fill(bg.rectTransform);

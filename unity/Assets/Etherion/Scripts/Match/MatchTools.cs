@@ -47,7 +47,7 @@ namespace Etherion.Client
             Gfx.Place(title.rectTransform, new Rect(box.x + 32, box.y + 16, w - 64, 36));
             viewR = new Rect(box.x + 32, box.y + 60, w - 64, h - 60 - 70);
             Gfx.Place(view, viewR);
-            height = body.GetPreferredValues(body.text, viewR.width - 8, 0).y + 12;
+            height = body.Pref(body.text, viewR.width - 8, 0).y + 12;
             Gfx.Place(content, new Rect(0, 0, viewR.width, Mathf.Max(height, viewR.height)));
             Gfx.Place(body.rectTransform, new Rect(0, 0, viewR.width - 8, height));
             close.Place(new Rect(box.xMax - 32 - 120, box.yMax - 20 - 42, 120, 42)); close.Style(true);

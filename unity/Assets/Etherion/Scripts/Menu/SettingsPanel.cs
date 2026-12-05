@@ -31,6 +31,7 @@ namespace Etherion.Client
         public Action Changed;          // 소리 단계가 바뀜(위 띠)
         JObject acc; JArray orders; string msg; bool msgGood, busy;
         JObject bots; string botsMsg;
+        bool inMatch;   // 판 위에서 연 설정 — 말은 판이 끝난 뒤에(다시 읽으면 판이 끊김, 웹과 같음)
 
         public bool Open { get { return root.gameObject.activeSelf; } }
         public static bool TurnLimitOff { get { return PlayerPrefs.GetInt(PrefTurnLimitOff, 0) == 1; } }
@@ -51,9 +52,9 @@ namespace Etherion.Client
             root.gameObject.SetActive(false);
         }
 
-        public void Show(Vector2 size, Net net)
+        public void Show(Vector2 size, Net net, bool inMatch = false)
         {
-            canvas = size; Net = net; Mode = "settings"; msg = null;
+            canvas = size; Net = net; Mode = "settings"; msg = null; this.inMatch = inMatch;
             root.gameObject.SetActive(true); root.SetAsLastSibling();
             Draw();
             if (Admin && Net != null && Net.Token != null) _ = Bots(null);
@@ -84,11 +85,15 @@ namespace Etherion.Client
         void DrawSettings(float W, float H)
         {
             bool admin = Admin;
-            float w = 720, h = 360 + (AccountOk ? 66 : 0) + (admin ? 150 : 0);
+            float w = 720, h = 426 + (AccountOk ? 66 : 0) + (admin ? 150 : 0);
             box = new Rect((W - w) / 2, Mathf.Max(TopBar.Height + 8, (H - h) / 2), w, Mathf.Min(h, H - TopBar.Height - 16));
             Box(draw, box, Theme.PanelSolid, Theme.LineGold); HotAdd("box", box, () => { });
             float x = box.x + 28, y = box.y + 18, cw = w - 56;
             Txt(draw, new Rect(x, y, cw, 32), "설정", 24, Theme.GoldHi); y += 46;
+            // 7단계 Task 1: 언어(웹 showSettings set-lang) — 말 이름은 늘 그 말로(바꾸지 않음)
+            Txt(draw, new Rect(x, y, cw, 22), "언어  <size=78%><color=#8a8577>— " + Lang.Raw("Language · 言語 · 语言") + "</color></size>", 15, Theme.GoldHi);
+            y += 26; { float cx = x; foreach (var l in Lang.Langs) { var k = l.code; cx += Chip(draw, cx, y, Lang.Raw(l.name), Lang.Code == k, Theme.Gold, "lang:" + k, () => PickLang(k)) + 8; } }
+            y += 40;
             Row(x, ref y, cw, "연출 속도", "전투 장면 · 카드 이동 · 띠 모두 같이 (판에서도 바꿀 수 있음)", Pace.Speeds.Select(s => (s.ToString("0.#"), "×" + s.ToString("0.#"), Math.Abs(Pace.Speed - s) < .01f)),
                 k => { var s = float.Parse(k, System.Globalization.CultureInfo.InvariantCulture); Pace.Speed = s; SaveSpeed(s); });
             Row(x, ref y, cw, "연출", "끔: 공격 · 마법 연출 없이 숫자만 바로 바뀌고 전투가 빨라집니다 (F 키)", new[] { FxLevel.Off, FxLevel.Low, FxLevel.Mid, FxLevel.Rich }.Select(l => (FxTier.Key(l), FxTier.Name(l) + (l == FxTier.Default ? " (기본)" : ""), FxTier.Current == l)),
@@ -113,6 +118,19 @@ namespace Etherion.Client
                 Txt(draw, new Rect(x, y, cw, 36), Esc(botsMsg ?? "불러오는 중…"), 12, Theme.Muted, TextAlignmentOptions.TopLeft, true); y += 40;
             }
             Btn(draw, new Rect(box.xMax - 28 - 110, box.yMax - 54, 110, 38), "닫기", true, true, "close", Hide, null, 15);
+        }
+
+        // 말 바꾸기: 저장 → 글꼴 표를 비우고 장면을 다시 읽음(웹 location.reload — 저장 · 로그인은 그대로, 타이틀은 건너뜀)
+        public static Action<string> Reload = c =>
+        {
+            Lang.Save(c); Theme.ResetFonts(); MenuHost.SkipTitle = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+        };
+        void PickLang(string c)
+        {
+            if (c == Lang.Code) return;
+            if (inMatch) { Toast?.Invoke("대전이 끝난 뒤에 언어를 바꿀 수 있습니다."); return; }
+            Reload(c);
         }
 
         // 서버 봇 상태 · 바꾸기

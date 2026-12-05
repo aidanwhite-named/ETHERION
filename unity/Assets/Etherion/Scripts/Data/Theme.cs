@@ -60,14 +60,47 @@ namespace Etherion.Client
             var f = Resources.Load<Font>("Fonts/" + file);
             fa = f != null ? TMP_FontAsset.CreateFontAsset(f) : null;
             if (fa == null) { Debug.LogWarning("글꼴 없음 " + file + " — python3 tools/unity/sync.py"); fa = TMP_Settings.defaultFontAsset; }
-            else if (file != "Hahmlet-Variable" && Body != fa) fa.fallbackFontAssetTable = new List<TMP_FontAsset> { Body };   // 한글이 없는 글꼴(Cinzel)은 함렛으로 이어 그린다
+            else if (file != "Hahmlet-Variable") fa.fallbackFontAssetTable = new List<TMP_FontAsset> { Body };   // 한글이 없는 글꼴(Cinzel)은 본문 글꼴로 이어 그린다
             fonts[file] = fa;
             return fa;
         }
 
-        public static TMP_FontAsset Body { get { return Font("Hahmlet-Variable"); } }       // 본문(바탕 계열 자리)
-        public static TMP_FontAsset CardName { get { return Font("SongMyung-Regular"); } }  // 카드 이름
-        public static TMP_FontAsset NameAlt { get { return Font("Gugi-Regular"); } }        // 카드 이름 다른 글꼴(fonts-names.css)
+        public static TMP_FontAsset Body { get { return LangFont() ?? Font("Hahmlet-Variable"); } }       // 본문(바탕 계열 자리)
+        public static TMP_FontAsset CardName { get { return LangFont() ?? Font("SongMyung-Regular"); } }  // 카드 이름
+        public static TMP_FontAsset NameAlt { get { return LangFont() ?? Font("Gugi-Regular"); } }        // 카드 이름 다른 글꼴(fonts-names.css)
+
+        // 7단계 Task 1: 일본어 · 중국어는 그 말의 기기 글꼴을 먼저(웹 css/i18n.css — 한글 글꼴의 한자는 한국식 모양이고 가나 · 간체가 없다), 없는 글자는 함렛으로.
+        //   기기 글꼴만 쓴다(앱에 글꼴을 싣지 않음 — 웹 앱과 같음). 못 찾으면 함렛 그대로(가나 · 간체는 TMP 기본 대체 글꼴로).
+        static readonly Dictionary<string, string[]> LangFamilies = new Dictionary<string, string[]>
+        {
+            { "ja", new[] { "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif JP", "MS PMincho", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans CJK JP" } },
+            { "zh", new[] { "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC" } },
+        };
+        static readonly string[] Styles = { "Regular", "W3", "W4", "Medium", "Book", "Light" };
+        static TMP_FontAsset langFont; static string langFontOf;
+        public static string LangFontName { get; private set; }
+        static TMP_FontAsset LangFont()
+        {
+            string[] fams;
+            if (!LangFamilies.TryGetValue(Lang.Code, out fams)) return null;
+            if (langFontOf == Lang.Code) return langFont;
+            langFontOf = Lang.Code; langFont = null; LangFontName = null;
+            var have = new HashSet<string>(UnityEngine.Font.GetOSInstalledFontNames());
+            foreach (var fam in fams)
+                foreach (var st in Styles)
+                {
+                    if (!have.Contains(fam)) break;
+                    var fa = TMP_FontAsset.CreateFontAsset(fam, st);
+                    if (fa == null) continue;
+                    fa.fallbackFontAssetTable = new List<TMP_FontAsset> { Font("Hahmlet-Variable") };
+                    langFont = fa; LangFontName = fam + " " + st;
+                    return langFont;
+                }
+            Debug.LogWarning("기기에 " + Lang.Code + " 글꼴이 없음 — 함렛으로");
+            return null;
+        }
+        // 말을 바꾼 뒤(장면 다시 읽기 전): 이어 그리기 표가 새 본문 글꼴을 가리키게
+        public static void ResetFonts() { fonts.Clear(); langFont = null; langFontOf = null; LangFontName = null; }
         public static TMP_FontAsset Number { get { return Font("Cinzel-Variable"); } }      // 숫자 · 턴 시계
         public static TMP_FontAsset Title { get { return Font("CinzelDecorative-Bold"); } } // 제목
     }

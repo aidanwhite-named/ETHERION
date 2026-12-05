@@ -143,7 +143,7 @@ namespace Etherion.Client
             const float w = 380, m = 14;
             brow.text = (s.tip ? "처음 안내 · " : "첫 판 안내 · ") + s.title;
             text.text = s.text;
-            float th = text.GetPreferredValues(s.text, w - 36, 0).y;
+            float th = text.Pref(s.text, w - 36, 0).y;
             float h = 40 + th + 62;
             Rect At(string side)
             {
@@ -199,7 +199,7 @@ namespace Etherion.Client
         {
             if (n <= 0) return;
             lvBig.text = "Lv " + n; lvSmall.text = "에테르 " + n + " · Lv " + n + " 카드까지 낼 수 있어요";
-            float w = Mathf.Max(220, lvSmall.GetPreferredValues(lvSmall.text).x + 28);
+            float w = Mathf.Max(220, lvSmall.Pref(lvSmall.text).x + 28);
             Gfx.Place(lvBox, new Rect(orb.center.x - w / 2, orb.y - 78, w, 64));
             Gfx.Place(lvBig.rectTransform, new Rect(0, 4, w, 34)); Gfx.Place(lvSmall.rectTransform, new Rect(0, 38, w, 20));
             lvBox.gameObject.SetActive(true); lvBox.SetAsLastSibling(); lvT = 0;

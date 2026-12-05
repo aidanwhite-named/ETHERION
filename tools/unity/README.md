@@ -61,5 +61,6 @@ python3 tools/unity/build.py android|mac|ios|ios-sim|windows|all [--zip]
 ```
 node tools/unity/export_meta.js      # 상점 · 확률 · 수첩 · 교역 · 합성 값 → Resources/shopmeta.json
 node tools/unity/export_read.js      # 매뉴얼 · 룰북 · 연대기 · 카일란 지도 · 튜토리얼(장 목록 · 둘러보기 · 전투 배우기 · 1분 만에 알기) 글(웹이 그리는 HTML 그대로) → Resources/reading.json
+node tools/unity/export_i18n.js      # 말 바꾸기 사전(js/i18n 용어집 · 화면 글 · 카드 번역) → Resources/i18n/<en|ja|zh>.json (7단계)
 ```
-둘 다 `--check`로 지금 파일과 견준다(EditMode `ShopTests` · `BookTests`가 돌림). js 글 · 상수를 바꾸면 다시 돌려 커밋한다.
+셋 다 `--check`로 지금 파일과 견준다(EditMode `ShopTests` · `BookTests` · `LangTests`). `tools/unity/i18n_web.js <말>`은 웹 번역기(js/i18n.js)를 node로 돌려 Unity `Lang`과 견주는 시험 도우미. js 글 · 상수를 바꾸면 다시 돌려 커밋한다.

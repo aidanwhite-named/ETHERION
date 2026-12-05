@@ -87,6 +87,7 @@ namespace Etherion.Client
             t.font = font; t.alignment = al; t.raycastTarget = false; t.richText = true;
             t.textWrappingMode = TextWrappingModes.Normal; t.overflowMode = TextOverflowModes.Ellipsis;
             t.color = Theme.Ink;
+            Lang.Attach(t);
             return t;
         }
 
@@ -271,7 +272,7 @@ namespace Etherion.Client
             }
             foreach (var b in f.brief)
             {
-                if (b.target != null) sb.Append("<color=").Append(Hex(TargetColor(b.target))).Append(">").Append(b.target).Append("</color> ");
+                if (b.target != null) sb.Append("<color=").Append(Hex(TargetColor(b.tone ?? b.target))).Append(">").Append(b.target).Append("</color> ");
                 sb.Append(StatGlyphs(b.text)).Append('\n');
             }
             if (size == CardSize.Zoom)
