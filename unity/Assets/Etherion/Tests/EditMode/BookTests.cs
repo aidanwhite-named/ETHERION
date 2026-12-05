@@ -110,5 +110,62 @@ namespace Etherion.Client.Tests
             Assert.IsTrue(b.Press("lock")); StringAssert.Contains("봉인", toast);
             Assert.IsTrue(b.Press("back")); Assert.AreEqual(last.id, b.At);
         }
+
+        // 카일란 대륙 전도: 지점 누르기 · 설정 칸 · 확대(누른 자리 고정) · 그림 지도 · 진영 칩 · 이름이 새겨진 카드 · 여덟 번째 자리
+        [Test]
+        public void Map_Places_Zoom_Eighth()
+        {
+            host = new GameObject("Host", typeof(RectTransform)); ((RectTransform)host.transform).sizeDelta = Size;
+            var m = new MapScreen((RectTransform)host.transform, D); string toast = null, chron = "-"; m.Toast = t => toast = t; m.Chronicle = at => chron = at;
+            m.Show(Size);
+            Assert.AreEqual("world", m.Tab);
+            var places = Reading.Shared.Places;
+            Assert.Greater(places.Count, 50);
+            StringAssert.Contains("코그하번", m.MapText); StringAssert.Contains("거골 연합", m.MapText);
+            StringAssert.DoesNotContain("여덟 번째 자리", m.MapText, "빈 자리는 이름이 없다");
+            StringAssert.Contains("칠룡의 고리", m.PageText);
+            StringAssert.DoesNotContain("아직 답이 없는 물음", m.PageText);
+            // 지점 누르기
+            var cogh = places.First(p => (string)p["id"] == "cogh");
+            var at = m.ToScreen((float)cogh["x"], (float)cogh["y"]);
+            Assert.AreEqual("cogh", m.PlaceAt(at));
+            m.Tap(at);
+            Assert.AreEqual("cogh", m.Sel); Assert.AreEqual("place", m.Tab);
+            StringAssert.Contains((string)cogh["d"], m.PageText);
+            // 확대: 누른 자리가 그대로
+            float z0 = m.Zoom; m.ZoomBy(1.6f, at);
+            Assert.Greater(m.Zoom, z0);
+            var at2 = m.ToScreen((float)cogh["x"], (float)cogh["y"]);
+            Assert.Less((at2 - at).magnitude, 1f, "확대해도 누른 자리는 제자리");
+            for (int i = 0; i < 20; i++) m.ZoomBy(.5f);
+            Assert.AreEqual(1f, m.Zoom, 1e-3, "전체보다 작게는 줄지 않는다");
+            Assert.IsTrue(m.Press("zoom:in")); Assert.Greater(m.Zoom, 1f);
+            // 진영 칩 → 그 단체 근거지
+            m.Select("brass");
+            var chip = m.HotKeys.First(k => k.StartsWith("go:"));
+            Assert.IsTrue(m.Press(chip)); Assert.AreEqual(chip.Substring(3), m.Sel);
+            // 이름이 새겨진 카드(그 이름이 카드 이름에 든 것)
+            var withCards = places.FirstOrDefault(p => p["kw"] is Newtonsoft.Json.Linq.JArray kw && D.CARD_LIST.Any(c => kw.Any(k => c.name.Contains((string)k))));
+            Assert.IsNotNull(withCards, "카드에 새겨진 지명이 하나는 있다");
+            m.Select((string)withCards["id"]);
+            StringAssert.Contains("이 이름이 새겨진 카드", m.PageText);
+            // 그림 지도: 지점 · 이름 없음
+            m.SetView("pic");
+            Assert.IsNull(m.PlaceAt(at)); Assert.AreEqual("", m.MapText);
+            m.SetView("map");
+            // 여덟 번째 자리: 고리의 빈 자리를 누르면 찾음 → 세계 VI장 · 연대기 5장 문단
+            var e8 = places.First(p => (string)p["id"] == "eighth");
+            m.Fit();
+            var pe = m.ToScreen((float)e8["x"], (float)e8["y"]);
+            Assert.AreEqual("eighth", m.PlaceAt(pe));
+            Assert.IsFalse(ReadState.EighthFound);
+            m.Tap(pe);
+            Assert.IsTrue(ReadState.EighthFound); Assert.IsTrue(m.JustFound); StringAssert.Contains("지워진 장", toast);
+            StringAssert.Contains("여덟 번째 자리", m.MapText);
+            Assert.IsTrue(m.Press("read6")); Assert.AreEqual("world", m.Tab);
+            StringAssert.Contains("아직 답이 없는 물음", m.PageText);
+            StringAssert.DoesNotContain("이 장은 지워져 있다", m.PageText);
+            Assert.IsTrue(m.Press("chronicle")); Assert.IsNull(chron);
+        }
     }
 }

@@ -17,6 +17,8 @@ namespace Etherion.Client
     {
         public sealed class Chapter { public string id, t, en, n, sum, tease; public bool sealedPart; public List<JObject> blocks = new List<JObject>(); public string plain; }
         public readonly List<Chapter> manual = new List<Chapter>(), rulebook = new List<Chapter>(), chronicle = new List<Chapter>();
+        public JObject Kailan;                                   // 카일란 지도(js/kailan.js): EL · COL · KIND · RING · GROUP_CITY · places · world · legend
+        public List<JObject> Places = new List<JObject>();
         static Reading shared;
         public static Reading Shared { get { if (shared == null) { var t = Resources.Load<TextAsset>("reading"); if (t == null) throw new Exception("Resources/reading.json 없음 — node tools/unity/export_read.js"); shared = Parse(t.text); } return shared; } }
         static readonly Regex Tags = new Regex("<[^>]+>");
@@ -36,6 +38,8 @@ namespace Etherion.Client
             foreach (JObject o in (JArray)j["rulebook"]) r.rulebook.Add(Ch(o));
             foreach (JObject o in (JArray)j["chronicle"]["chapters"]) r.chronicle.Add(Ch(o));
             foreach (JObject o in (JArray)j["chronicle"]["sealed"]) { var c = Ch(o); c.sealedPart = true; r.chronicle.Add(c); }
+            r.Kailan = (JObject)j["kailan"];
+            r.Places = ((JArray)r.Kailan["places"]).OfType<JObject>().ToList();
             return r;
         }
         public List<Chapter> Book(string k) { return k == "rulebook" ? rulebook : k == "chronicle" ? chronicle : manual; }
@@ -219,112 +223,6 @@ namespace Etherion.Client
         }
         Scroller bodyScroller;
         readonly List<Hot> pendingHots = new List<Hot>();
-
-        static float Height(Transform holder, string s, float size, float w)
-        {
-            var t = Gfx.Text(holder, "M", Theme.Body, size, Color.white, TextAlignmentOptions.TopLeft);
-            t.textWrappingMode = TextWrappingModes.Normal;
-            float h = t.GetPreferredValues(s, w, 0).y;
-            if (Application.isPlaying) UnityEngine.Object.Destroy(t.gameObject); else UnityEngine.Object.DestroyImmediate(t.gameObject);
-            return Mathf.Ceil(h) + 2;
-        }
-        static Color Col(string hex, Color d) { Color c; return hex != null && ColorUtility.TryParseHtmlString(hex, out c) ? c : d; }
-
-        void Block(JObject b, Transform holder, float w, Action<float, Action<Transform, float>, float> add)
-        {
-            const float X = 32;
-            if (b["h"] != null)
-            {
-                int lv = b.Value<int?>("lv") ?? 3; string s = (string)b["h"]; float size = lv <= 3 ? 20 : 17;
-                var col = Col((string)b["color"], lv <= 3 ? Theme.GoldHi : Theme.Gold);
-                float h = Height(holder, s, size, w);
-                add(6, (p, yy) => { }, 0);
-                add(h, (p, yy) => { var t = Txt(p, new Rect(X, yy, w, h), s, size, col, TextAlignmentOptions.TopLeft, true); t.fontStyle = FontStyles.Bold; }, 8);
-                return;
-            }
-            if (b["p"] != null)
-            {
-                string s = (string)b["p"], k = (string)b["k"];
-                if (k == "tip" || k == "note")
-                {
-                    var accent = k == "tip" ? Theme.Ether : Theme.Warn; float h = Height(holder, s, 14, w - 36) + 18;
-                    add(h, (p, yy) => { Box(p, new Rect(X, yy, w, h), new Color(accent.r * .12f, accent.g * .12f, accent.b * .14f, .9f), new Color(accent.r, accent.g, accent.b, .45f)); Box(p, new Rect(X, yy, 4, h), accent); Txt(p, new Rect(X + 22, yy + 9, w - 36, h - 18), s, 14, Theme.Ink, TextAlignmentOptions.TopLeft, true); }, 12);
-                    return;
-                }
-                float size = k == "lead" ? 17 : k == "cap" || k == "muted" ? 13 : 15;
-                var c = k == "cap" || k == "muted" ? Theme.Ink2 : Theme.Ink;
-                float hh = Height(holder, s, size, w);
-                add(hh, (p, yy) => { var t = Txt(p, new Rect(X, yy, w, hh), s, size, c, TextAlignmentOptions.TopLeft, true); t.lineSpacing = 8; if (k == "cap") t.fontStyle = FontStyles.Italic; }, k == "lead" ? 14 : 10);
-                return;
-            }
-            if (b["li"] is JArray li)
-            {
-                bool ol = b.Value<bool?>("ol") == true; int n = 0;
-                foreach (var it in li)
-                {
-                    string s = (string)it; n++; string mark = ol ? n + "." : "•"; float h = Height(holder, s, 15, w - 30);
-                    add(h, (p, yy) => { Txt(p, new Rect(X, yy, 24, 22), mark, 15, Theme.Gold, TextAlignmentOptions.TopRight); var t = Txt(p, new Rect(X + 30, yy, w - 30, h), s, 15, Theme.Ink, TextAlignmentOptions.TopLeft, true); t.lineSpacing = 6; }, 6);
-                }
-                add(0, (p, yy) => { }, 6);
-                return;
-            }
-            if (b["rows"] is JArray rows)
-            {
-                var R = rows.OfType<JArray>().Select(a => a.Select(x => (string)x).ToList()).ToList();
-                bool colored = R.All(a => a.Count == 3 && a[2] != null && a[2].StartsWith("#"));
-                bool grid = !colored && R.Any(a => a.Count >= 3);
-                if (grid)
-                {
-                    int cols = R.Max(a => a.Count); float cw = w / cols;
-                    for (int ri = 0; ri < R.Count; ri++)
-                    {
-                        var a = R[ri]; bool head = ri == 0; float h = Mathf.Max(28, a.Select((s, ci) => Height(holder, s ?? "", 14, cw - 16)).Max() + 10);
-                        add(h, (p, yy) =>
-                        {
-                            Box(p, new Rect(X, yy, w, h), head ? new Color(.2f, .16f, .08f, .9f) : ri % 2 == 0 ? new Color(.08f, .09f, .12f, .8f) : new Color(.06f, .065f, .09f, .8f));
-                            for (int ci = 0; ci < a.Count; ci++) { var t = Txt(p, new Rect(X + ci * cw + 8, yy + 5, cw - 16, h - 10), a[ci] ?? "", 14, head ? Theme.GoldHi : Theme.Ink, TextAlignmentOptions.MidlineLeft, true); if (head) t.fontStyle = FontStyles.Bold; }
-                        }, 2);
-                    }
-                    add(0, (p, yy) => { }, 10);
-                    return;
-                }
-                float hw = Mathf.Min(220, w * .3f);
-                for (int ri = 0; ri < R.Count; ri++)
-                {
-                    var a = R[ri]; string hd = a.Count > 0 ? a[0] : "", bd = a.Count > 1 ? a[1] : ""; var col = colored ? Col(a[2], Theme.Gold) : Theme.Gold;
-                    float h = Mathf.Max(Height(holder, hd, 14, hw - 24), Height(holder, bd, 14, w - hw - 20)) + 14;
-                    add(h, (p, yy) =>
-                    {
-                        Box(p, new Rect(X, yy, w, h), ri % 2 == 0 ? new Color(.08f, .09f, .12f, .82f) : new Color(.06f, .065f, .09f, .82f));
-                        Box(p, new Rect(X, yy, 3, h), new Color(col.r, col.g, col.b, colored ? 1 : .55f));
-                        var t = Txt(p, new Rect(X + 14, yy + 7, hw - 24, h - 14), hd, 14, colored ? col : Theme.GoldHi, TextAlignmentOptions.TopLeft, true); if (!hd.Contains("<b>")) t.fontStyle = FontStyles.Bold;
-                        Txt(p, new Rect(X + hw, yy + 7, w - hw - 12, h - 14), bd, 14, Theme.Ink, TextAlignmentOptions.TopLeft, true).lineSpacing = 6;
-                    }, 2);
-                }
-                add(0, (p, yy) => { }, 10);
-                return;
-            }
-            if (b["quote"] != null)
-            {
-                string s = (string)b["quote"], who = (string)b["who"]; float h = Height(holder, s, 16, w - 120) + (who != null ? 28 : 6) + 16;
-                add(h, (p, yy) =>
-                {
-                    Box(p, new Rect(X + 40, yy, 2, h), new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, .6f));
-                    var t = Txt(p, new Rect(X + 60, yy + 8, w - 120, h - 36), s, 16, Theme.GoldHi, TextAlignmentOptions.TopLeft, true); t.fontStyle = FontStyles.Italic; t.lineSpacing = 8;
-                    if (who != null) Txt(p, new Rect(X + 60, yy + h - 26, w - 120, 20), "— " + who, 13, Theme.Ink2, TextAlignmentOptions.MidlineRight);
-                }, 14);
-                return;
-            }
-            if (b["fig"] is JArray fig)
-            {
-                var lines = fig.Select(x => (string)x).ToList(); float lh = lines.Sum(s => Height(holder, s, 14, w - 40) + 4) + 20;
-                add(lh, (p, yy) =>
-                {
-                    Box(p, new Rect(X, yy, w, lh), new Color(.04f, .05f, .08f, .95f), Theme.LineGold);
-                    float ly = yy + 10; foreach (var s in lines) { float h = Height(p, s, 14, w - 40); Txt(p, new Rect(X + 20, ly, w - 40, h), s, 14, Theme.Ink2, TextAlignmentOptions.TopLeft, true); ly += h + 4; }
-                }, 12);
-            }
-        }
 
         void Pager(Reading.Chapter c, List<Reading.Chapter> L, float w, Action<float, Action<Transform, float>, float> add)
         {

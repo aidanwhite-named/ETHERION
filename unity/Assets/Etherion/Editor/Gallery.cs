@@ -912,6 +912,35 @@ namespace Etherion.EditorTools
                 });
         }
 
+        // 6단계 Task 11: 카일란 대륙 전도 — 세계 · 장소(코그하번) · 확대 · 그림 지도 · 여덟 번째 자리
+        public static void CaptureMap()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var me = JObject.FromObject(new { id = "가람", gold = 12840, group = D.Manifest.groups[1], stats = new { w = 41, l = 23 } });
+            var size = new Vector2(1600, 720);
+            string ka = PlayerPrefs.GetString("etherion.kailan", null), cr = PlayerPrefs.GetString("etherion.chronicle", null);
+            PlayerPrefs.DeleteKey("etherion.kailan");
+            MapScreen Make(RectTransform root, string sel = null)
+            {
+                var m = new MapScreen(root, D); m.Show(size, sel);
+                var t = new TopBar(root); t.Current = "map"; t.Show(size, me, "카일란 대륙 전도", true);
+                return m;
+            }
+            try
+            {
+                Shot(Path.Combine(dir, "menu_map.png"), 1600, 720, root => Make(root));
+                Shot(Path.Combine(dir, "menu_map_place.png"), 1600, 720, root => Make(root, "cogh"));
+                Shot(Path.Combine(dir, "menu_map_dragon.png"), 1600, 720, root => Make(root, "ignal"));
+                Shot(Path.Combine(dir, "menu_map_pic.png"), 1600, 720, root => { var m = Make(root); m.SetView("pic"); });
+                Shot(Path.Combine(dir, "menu_map_eighth.png"), 1600, 720, root => Make(root, "eighth"));
+            }
+            finally
+            {
+                if (ka == null) PlayerPrefs.DeleteKey("etherion.kailan"); else PlayerPrefs.SetString("etherion.kailan", ka);
+                if (cr == null) PlayerPrefs.DeleteKey("etherion.chronicle"); else PlayerPrefs.SetString("etherion.chronicle", cr);
+            }
+        }
+
         // 6단계 Task 11: 읽을거리 — 매뉴얼(전투와 코인) · 찾기 · 룰북(카드와 등급) · 연대기(I장 · 봉인된 부)
         public static void CaptureBooks()
         {

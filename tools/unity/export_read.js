@@ -26,6 +26,10 @@ function load(f, patch) {
 load("js/rulebook.js");
 load("js/manual.js", [["  const CH = [", "  const CH = globalThis.__MN_CH = ["]]);
 load("js/chronicle.js", [["  const CH = [", "  const CH = globalThis.__CR_CH = ["], ["  const SEALED = [", "  const SEALED = globalThis.__CR_SEALED = ["]]);
+run("globalThis.__DOC0 = typeof document !== 'undefined' ? document : undefined; document = { documentElement: { classList: { contains: () => false } }, addEventListener: () => {}, readyState: 'complete', getElementById: () => null };");
+run("var localStorage = { getItem: () => null, setItem: () => {} }");
+load("js/kailan.js", [["  function worldHTML() {", "  globalThis.__KL = { st: () => st, world: () => worldHTML(), legend: () => legendHTML(), EL, COL, KIND, RING, GROUP_CITY, colorOf };\n  function worldHTML() {"]]);
+run("document = globalThis.__DOC0");
 run("if (typeof PILGRIM !== 'undefined') PILGRIM.open = false");
 
 /* ---------- 작은 HTML 읽개 ---------- */
@@ -55,7 +59,7 @@ const ent = s => s.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g
 const cls = n => " " + (n.attrs && n.attrs.class || "") + " ";
 const has = (n, c) => cls(n).includes(" " + c + " ");
 const styleVar = (n, v) => { const m = new RegExp(v + ":\\s*(#[0-9a-fA-F]{3,8})").exec(n.attrs && n.attrs.style || ""); return m ? m[1] : null; };
-const SKIP = new Set(["svg", "button", "input", "label", "script", "style", "nav", "img"]);
+const SKIP = new Set(["svg", "input", "label", "script", "style", "nav", "img"]);   // button 안의 글(지도의 장소 이름 등)은 글로 남긴다
 const tmpEsc = s => s.replace(/</g, "‹").replace(/>/g, "›");   // 글 속의 < >가 TMP 서식으로 읽히지 않게
 
 function inline(n) {
@@ -75,6 +79,8 @@ function inline(n) {
       if (gr) return "<color=" + gr + "><b>" + kids() + "</b></color>";
       if (has(n, "mn-cl")) return "<b>" + kids() + "</b>";
       if (has(n, "hx-num")) return "";
+      if (has(n, "kl-tag")) return "  <size=85%><color=#b9b2a0>[" + kids() + "]</color></size>";
+      if (has(n, "en")) return "  <size=85%><color=#b9b2a0>" + kids() + "</color></size>";
       if (has(n, "mu")) { const nm = find(n, x => x.tag === "em"), st = find(n, x => has(x, "mu-s")); return "<b>" + (nm ? clean(nm.kids.map(inline).join("")) : "") + "</b>" + (st ? " " + st.kids.filter(x => x.tag).map(inline).join("/") : ""); }
       if (has(n, "mn-dot")) return "";
       return kids();
@@ -96,12 +102,20 @@ function blocks(n, out = []) {
     if (SKIP.has(k.tag)) continue;
     const t = k.tag;
     if (/^h[1-6]$/.test(t)) { const s = text(k); if (s) out.push({ h: s, lv: +t[1] }); continue; }
+    if (has(k, "kl-chips")) { const s = k.kids.filter(c => c.tag).map(text).filter(Boolean).join(" · "); if (s) out.push({ p: s, k: "cap" }); continue; }
+    if (t === "p" && has(k, "num")) { out.push({ p: text(k), k: "num" }); continue; }
+    if (has(k, "kl-fac")) { const b = find(k, x => x.tag === "b"), en = find(k, x => has(x, "en")); out.push({ h: (b ? clean(b.kids.map(inline).join("")) : "") + (en ? "  " + clean(inline(en)) : ""), lv: 4, color: styleVar(k, "--fc") }); blocks({ kids: k.kids.filter(c => c !== b && c !== en) }, out); continue; }
     if (t === "p") {
       const s = text(k); if (!s) continue;
       const kind = ["lead", "note", "tip", "cap", "muted"].find(x => has(k, "mn-" + x) || has(k, "hx-" + x) || has(k, x));
       out.push(kind ? { p: s, k: kind } : { p: s }); continue;
     }
     if (t === "blockquote") { const c = find(k, x => x.tag === "cite"); const ps = all(k, x => x.tag === "p").map(text).join("\n"); out.push(c ? { quote: ps, who: text(c) } : { quote: ps }); continue; }
+    if (t === "dl") {
+      const rows = []; let dt = null;
+      for (const c of k.kids) { if (c.tag === "dt") dt = text(c); else if (c.tag === "dd") { rows.push([dt || "", text(c)]); dt = null; } }
+      if (rows.length) out.push({ rows }); continue;
+    }
     if (t === "table") {
       const rows = all(k, x => x.tag === "tr").map(tr => tr.kids.filter(c => c.tag === "th" || c.tag === "td").map(text));
       if (rows.length) out.push({ rows }); continue;
@@ -179,7 +193,28 @@ const chapters = crIds.map(id => {
   return c;
 });
 const sealed = run("__CR_SEALED");
-const data = { manual, rulebook, chronicle: { chapters, sealed } };
+// 카일란 지도(js/kailan.js): 장소 표 · 색 · 고리 · 세계 글(여섯째 장은 여덟 번째 자리를 찾은 뒤에만 — 두 번 그려 eighth 표시) · 단체 근거지
+const kailan = (() => {
+  const K = run("({ EL: __KL.EL, COL: __KL.COL, KIND: __KL.KIND, RING: __KL.RING, GROUP_CITY: __KL.GROUP_CITY })");
+  const places = run(`Kailan.places.map(o => Object.assign({}, o, { c: __KL.colorOf(o) }))`).map(o => {
+    const x = {}; for (const k of ["id", "t", "f", "el", "x", "y", "lab", "rot", "anchor", "sea", "cls", "n", "k", "d", "facts", "g", "fac", "kw", "c"]) if (o[k] != null) x[k] = o[k];
+    for (const k of ["n", "k", "d"]) if (x[k]) x[k] = clean(tmpEsc(String(x[k])));
+    if (x.facts) x.facts = x.facts.map(([a, b]) => [clean(tmpEsc(a)), clean(tmpEsc(b))]);
+    return x;
+  });
+  run("__KL.st().eighth = 0");
+  const base = toBlocks(run("__KL.world()"));
+  run("__KL.st().eighth = 1");
+  const found = toBlocks(run("__KL.world()"));
+  const key = b => JSON.stringify(b), seen = new Set(found.map(key)), seenB = new Set(base.map(key));
+  // 찾기 전에만 보이는 블록(지워진 장의 얼룩)은 eighth: false, 찾은 뒤에만 보이는 블록은 eighth: true
+  const world = [];
+  for (const b of found) world.push(seenB.has(key(b)) ? b : Object.assign({ eighth: true }, b));
+  base.forEach((b, i) => { if (!seen.has(key(b))) { const at = world.findIndex(w => w.eighth); world.splice(at < 0 ? world.length : at, 0, Object.assign({ eighth: false }, b)); } });
+  const legend = toBlocks(run("__KL.legend()"));
+  return Object.assign(K, { places, world, legend });
+})();
+const data = { manual, rulebook, chronicle: { chapters, sealed }, kailan };
 
 const empty = [];
 for (const c of manual) if (!c.blocks.length) empty.push("manual " + c.id);
