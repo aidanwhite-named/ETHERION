@@ -5,6 +5,7 @@ using Etherion.Core.Data;
 using Etherion.Core.Flow;
 using Etherion.Core.Js;
 using Etherion.Core.State;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -114,6 +115,7 @@ namespace Etherion.Client
             menus.PendingResume = ResumeStore.Load;
             menus.Resume = r => { start.Hide(); NewGame(r); };
             menus.PlayReplay = PlayReplay;
+            menus.RewardShown = id => id != null && id == noteMid && noteShown;
             replayBar = new ReplayBar(canvasRoot, D);
             replayBar.SpeedPicked = sp => { Pace.Speed = sp; if (input != null) input.Refresh(); };
             replayBar.Exit = GoHome;
@@ -167,6 +169,7 @@ namespace Etherion.Client
         {
             if (viewing && !view) Pace.Speed = speedBefore;
             viewing = view; viewNextAt = 0;
+            endLine = null; noteMid = null; noteShown = false;
             if (!view) replayBar.Hide();
             var resume = isResume ? given : null;
             var g = D.Manifest.groups;
@@ -356,6 +359,36 @@ namespace Etherion.Client
             if (viewing) return;
             ResumeStore.Clear();
             KeepReplay();
+            SendEnd();
+        }
+
+        // 6단계 Task 9: 서버 판이면 판 끝 보고(matchEnd) → 결과 창 줄. 확인 중이면 결과 창이 열린 동안 3초마다 소식(me.rewardLog)을 본다
+        string endLine, noteMid; bool noteShown; float notePollAt; int notePolls;
+        public string RewardLine { get { return result != null ? result.Note : null; } }
+        async void SendEnd()
+        {
+            endLine = null; noteMid = null; noteShown = false; notePolls = 0;
+            if (session == null || curMeta == null || string.IsNullOrEmpty(curMeta.mid) || !Online.LoggedIn) return;
+            var m = session.M; string mid = curMeta.mid; noteMid = mid;
+            endLine = "판 끝을 서버에 알리는 중…";
+            JObject r = null;
+            try { r = await MatchRewards.End(Online.Net, mid, m, Human, level); } catch (System.Exception e) { Debug.LogException(e); }
+            if (noteMid != mid) return;
+            endLine = MatchRewards.Line(r);
+            if (r != null && r.Value<bool?>("pending") != true) noteShown = true;
+            if (result.Open) result.Note = endLine;
+            notePollAt = now + 3;
+        }
+        async void PollNote()
+        {
+            if (noteMid == null || noteShown || !result.Open || endLine != MatchRewards.Checking || now < notePollAt || notePolls > 40 || !Online.LoggedIn) return;
+            notePollAt = float.MaxValue; notePolls++;
+            string mid = noteMid;
+            try { await Online.Net.Sync(); } catch (System.Exception e) { Debug.LogException(e); }
+            if (noteMid != mid) return;
+            var x = MatchRewards.Note(Online.Net.Me, mid);
+            if (x != null) { noteShown = true; endLine = MatchRewards.NoteLine(D, x); if (result.Open) result.Note = endLine; }
+            notePollAt = now + 3;
         }
 
         // 다시보기로 남긴다(컴퓨터와 대전 · 끝까지 둔 판만 — 나가기(항복)로 끝난 판은 기록이 중간에 끊긴다)
@@ -458,8 +491,7 @@ namespace Etherion.Client
         {
             if (lastLaunch != null && Online.LoggedIn)
             {
-                lastLaunch = menus.BuildAi(lastLaunch.g0, lastLaunch.g1, lastLaunch.level, (long)(uint)Random.Range(int.MinValue, int.MaxValue));
-                NewGame(lastLaunch, false);
+                menus.LaunchServerAi(lastLaunch.g0, lastLaunch.g1, lastLaunch.level);   // 새 판 번호 · 시드(matchStart)
                 return;
             }
             NewGame();
@@ -549,11 +581,12 @@ namespace Etherion.Client
             }
 
             // 끝 → 결과 창
+            PollNote();
             if (session != null && overAt >= 0 && now >= overAt && !quitting)
             {
                 overAt = -1;
                 if (viewing) result.Show(session.M, Human, Size, "처음부터 다시", "나가기");
-                else result.Show(session.M, Human, Size);
+                else { result.Show(session.M, Human, Size); if (endLine != null) result.Note = endLine; }
             }
         }
 

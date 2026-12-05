@@ -897,6 +897,21 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 6단계 Task 9: 결과 창의 서버 보상 줄(확인 중 · 확인 완료)
+        public static void CaptureReward()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            Match fin = null;
+            Headless.Play(D, Cfg(D, 5), new AiNormal(), new AiNormal(), (m, ev) => { if (m.phase == "over" && fin == null) fin = m.CloneLive(() => 0.5); });
+            var size = new Vector2(1600, 720);
+            foreach (var (name, line) in new[] { ("menu_result_checking.png", MatchRewards.Checking), ("menu_result_reward.png", "판 확인 완료 (" + (fin.winner == 0 ? "승리" : "패배") + ") · +1,240 조각 · 카드 “" + D.CARD_LIST.First(c => !c.retired).name + "”") })
+                Shot(Path.Combine(dir, name), 1600, 720, root =>
+                {
+                    var bv = BoardView.Create(root); bv.Render(fin, 0);
+                    var r = new ResultPanel(root); r.Show(fin, 0, size); r.Note = line;
+                });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

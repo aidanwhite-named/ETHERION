@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Etherion.Core.Ai;
 using Etherion.Core.Data;
@@ -158,7 +160,7 @@ namespace Etherion.Client
                 if (Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open) Home();
             });
         }
-        void OnChanged() { MainThread.Post(() => { if (Lobby.Open) ShowLobby(); else if (Editor.Open && Online.Net != null) Editor.Refresh(Online.Net.Me); else if (Forge.Open && Online.Net != null) Forge.Refresh(Online.Net.Me); if (Shop.Open && Online.Net != null) { Shop.Refresh(Online.Net.Me, Online.Net.Stock, Online.Net.Shop); RefreshBar(); } if (Trade.Open && Online.Net != null) { Trade.Refresh(Online.Net.Me); RefreshBar(); } if (Journal.Open && Online.Net != null) { Journal.Refresh(Online.Net.Me); RefreshBar(); } }); }
+        void OnChanged() { MainThread.Post(() => { CheckRewardLog(); if (Lobby.Open) ShowLobby(); else if (Editor.Open && Online.Net != null) Editor.Refresh(Online.Net.Me); else if (Forge.Open && Online.Net != null) Forge.Refresh(Online.Net.Me); if (Shop.Open && Online.Net != null) { Shop.Refresh(Online.Net.Me, Online.Net.Stock, Online.Net.Shop); RefreshBar(); } if (Trade.Open && Online.Net != null) { Trade.Refresh(Online.Net.Me); RefreshBar(); } if (Journal.Open && Online.Net != null) { Journal.Refresh(Online.Net.Me); RefreshBar(); } }); }
 
         // ── 대기실 ──
         public void ShowLobby()
@@ -341,6 +343,7 @@ namespace Etherion.Client
             string t = Shop.Open ? "린데어 상점" : Trade.Open ? "린데어 교역소" : Journal.Open ? "퀘스트 수첩" : Editor.Open ? "덱 조정실" : "대기실";
             Bar.TradeUnread = Trade.Open ? Trade.Unread : Online.Net != null ? Online.Net.Unread : 0;
             Bar.JournalReady = Online.Net != null ? new JournalData(D, Online.Net.Me).Ready : 0;
+            CheckRewardLog();
             Bar.Show(size(), Online.Net != null ? Online.Net.Me : null, t, Bgm.Level != "off");
         }
 
@@ -374,12 +377,46 @@ namespace Etherion.Client
             };
         }
 
-        void StartAi()
+        void StartAi() { LaunchServerAi(Lobby.Group, AiSetup.Opp, AiSetup.Diff); }
+
+        // 6단계 Task 9: 로그인한 모험가는 서버가 판 번호 · 시드를 준다(matchStart) — 그 시드로 맞춤 덱 · 판을 정한다. 거절되면 보상 없이 둔다
+        bool launching;
+        public async void LaunchServerAi(string g0, string opp, string diff)
         {
-            long seed = (long)(uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue);
-            var r = BuildAi(Lobby.Group, AiSetup.Opp, AiSetup.Diff, seed);
-            HideAll();
-            LaunchAi?.Invoke(r);
+            if (launching) return;
+            launching = true;
+            try
+            {
+                long seed = (long)(uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue);
+                string mid = null;
+                if (MatchRewards.Eligible)
+                {
+                    var (id, s, msg) = await MatchRewards.Start(Online.Net, g0);
+                    if (id != null) { mid = id; if (s.HasValue) seed = s.Value; }
+                    else Say("이번 판은 보상 없이 둡니다: " + msg);
+                }
+                if (!Online.LoggedIn) { Home(); return; }
+                var r = BuildAi(g0, opp, diff, seed); r.mid = mid;
+                HideAll();
+                LaunchAi?.Invoke(r);
+            }
+            finally { launching = false; }
+        }
+
+        // 판 확인 소식(me.rewardLog)이 새로 오면 알림(js/net.js v3.40)
+        HashSet<string> rewardSeen;
+        public Func<string, bool> RewardShown;   // 결과 창이 이미 보인 소식이면 참(판 화면)
+        void CheckRewardLog()
+        {
+            var me = Online.Net?.Me; var L = me?["rewardLog"] as Newtonsoft.Json.Linq.JArray; if (L == null) return;
+            var all = L.OfType<Newtonsoft.Json.Linq.JObject>().ToList();
+            if (rewardSeen == null) { rewardSeen = new HashSet<string>(all.Select(MatchRewards.Key)); return; }
+            foreach (var x in all)
+            {
+                var k = MatchRewards.Key(x); if (!rewardSeen.Add(k)) continue;
+                if (RewardShown != null && RewardShown((string)x["id"])) continue;
+                Say(MatchRewards.NoteLine(D, x));
+            }
         }
 
         // ── 매 프레임 · 누르기 · 키 ──

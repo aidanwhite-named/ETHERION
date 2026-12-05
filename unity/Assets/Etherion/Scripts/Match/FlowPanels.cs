@@ -272,7 +272,7 @@ namespace Etherion.Client
     // 결과 창(showResult): 승리 · 패배 · 까닭 · 다시 · 처음으로
     public sealed class ResultPanel
     {
-        readonly RectTransform root, panel; readonly TMP_Text head, why;
+        readonly RectTransform root, panel; readonly TMP_Text head, why, note;
         readonly FlatButton again, home; Rect pr;
         public ResultPanel(RectTransform parent)
         {
@@ -282,26 +282,37 @@ namespace Etherion.Client
             Gfx.Outline(panel, Theme.Gold);
             head = Gfx.Text(panel, "Head", Theme.Title, 60, Theme.GoldHi, TextAlignmentOptions.Center);
             why = Gfx.Text(panel, "Why", Theme.Body, 17, Theme.Ink, TextAlignmentOptions.Center); why.textWrappingMode = TextWrappingModes.Normal;
+            note = Gfx.Text(panel, "Note", Theme.Body, 15, Theme.GoldHi, TextAlignmentOptions.Center); note.textWrappingMode = TextWrappingModes.Normal;
             again = new FlatButton(panel, "Again", "다시"); home = new FlatButton(panel, "Home", "처음으로");
             root.gameObject.SetActive(false);
         }
         public bool Open { get { return root.gameObject.activeSelf; } }
         public string Head { get { return head.text; } }
+        // 6단계 Task 9: 서버 보상 줄(확인 중 → 판 확인 완료 · 보상 없음 까닭). null이면 숨김
+        public string Note { get { return note.gameObject.activeSelf ? note.text : null; } set { note.text = value ?? ""; note.gameObject.SetActive(!string.IsNullOrEmpty(value)); Layout(); } }
         public void Show(Match m, int me, Vector2 canvas, string againText = "다시", string homeText = "처음으로")
         {
             root.gameObject.SetActive(true); root.SetAsLastSibling();
             again.label.text = againText; home.label.text = homeText;
-            float w = 560, h = 300; pr = new Rect((canvas.x - w) / 2, (canvas.y - h) / 2, w, h);
-            Gfx.Place(panel, pr);
+            canvasSize = canvas; note.text = ""; note.gameObject.SetActive(false);
+            Layout();
             bool win = m.winner.HasValue && m.winner.Value == me, draw = !m.winner.HasValue;
             head.text = draw ? "무승부" : win ? "승리" : "패배";
             head.font = draw ? Theme.Body : Theme.Title;
             head.color = draw ? Theme.Ink : win ? Theme.GoldHi : new Color32(0xef, 0x8a, 0x7a, 0xff);
             why.text = m.reason ?? "";
+            again.Style(true); home.Style(false);
+        }
+        Vector2 canvasSize;
+        void Layout()
+        {
+            bool n = note.gameObject.activeSelf;
+            float w = 560, h = n ? 360 : 300; pr = new Rect((canvasSize.x - w) / 2, (canvasSize.y - h) / 2, w, h);
+            Gfx.Place(panel, pr);
             Gfx.Place(head.rectTransform, new Rect(0, 34, w, 80));
             Gfx.Place(why.rectTransform, new Rect(40, 124, w - 80, 70));
+            Gfx.Place(note.rectTransform, new Rect(30, 196, w - 60, 66));
             again.Place(new Rect(w / 2 - 210, h - 72, 200, 46)); home.Place(new Rect(w / 2 + 10, h - 72, 200, 46));
-            again.Style(true); home.Style(false);
         }
         // "again" · "home" · null
         public string Tap(Vector2 p)

@@ -22,6 +22,7 @@ namespace Etherion.Client
         // 6단계 Task 3: 대기실에서 연 판 — 내 저장 덱 · 컴퓨터 맞춤 덱(차례 그대로) · 이름. 없으면 두 깃발의 기본 덱(연습 대전)
         public List<CardN> c0, c1;
         public string n0, n1;
+        public string mid;            // 6단계 Task 9: 서버가 준 판 번호(matchStart — 끝나면 matchEnd로 검산 · 보상). 없으면 보상 없는 판
         public sealed class CardN { public string id; public int n; }
         public int turn;              // 저장할 때의 턴 · 기다리던 것(Mulligan · Prep · Combat) — 기록 끝의 전투가 이미 끝난 것인지 가린다
         public string need;
