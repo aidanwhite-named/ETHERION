@@ -91,8 +91,8 @@ function inline(n) {
   }
 }
 // Unity 글꼴(Hahmlet)에 없는 글자는 뜻이 같은 글로
-const GLYPH = { "🔒": "(고정)", "✦": "◇", "◎": "○", "✓": "◆" };
-const glyphs = s => s.replace(/[\u2460-\u2473]/g, c => (c.charCodeAt(0) - 0x245f) + ")").replace(/🔒|✦|◎|✓/gu, c => GLYPH[c]);
+const GLYPH = { "🔒": "(고정)", "✦": "◇", "◎": "○", "✓": "◆", "●": "○" };
+const glyphs = s => s.replace(/[\u2460-\u2473]/g, c => (c.charCodeAt(0) - 0x245f) + ")").replace(/🔒|✦|◎|✓|●/gu, c => GLYPH[c]);
 const clean = s => glyphs(s).replace(/[ \t\r\f\v]+/g, " ").replace(/ *\n */g, "\n").replace(/「/g, "“").replace(/」/g, "”").trim();
 const text = n => clean(inline(n));
 const find = (n, pred) => { if (n.kids) for (const k of n.kids) { if (k.tag && pred(k)) return k; const f = k.tag ? find(k, pred) : null; if (f) return f; } return null; };
@@ -226,7 +226,18 @@ const tutorial = (() => {
   const lesson = run("__MN_PAGES.map(p => ({ t: p.t, html: p.x() }))").map(p => ({ t: p.t, blocks: toBlocks(p.html) }));
   const intro = run("__IN_SC.map(s => ({ t: s.t, dur: s.dur, cap: s.cap, note: s.note, steps: s.steps.map(x => [x[0], x[1] || '', x.length > 2 ? 1 : 0]) }))")
     .map(s => Object.assign(s, { cap: s.cap.map(clean), note: clean(s.note || "") }));
-  return { lead: lead ? text(parse(lead[1])) : "", chapters, tour, lesson, intro };
+  // 판의 첫 판 안내 · 처음 안내(js/game.js Guide · GUIDE_TIPS · CRYS_GUIDE_TEXT) — game.js는 화면 없이 돌리지 않고 글 자리만 읽어 계산한다
+  const gsrc = fs.readFileSync(path.join(ROOT, "js/game.js"), "utf8");
+  const tipsM = /const GUIDE_TIPS = (\{[\s\S]*?\n\});/.exec(gsrc), crysM = /const CRYS_GUIDE_TEXT = ("(?:[^"\\]|\\.)*");/.exec(gsrc);
+  if (!tipsM || !crysM) throw new Error("game.js: GUIDE_TIPS · CRYS_GUIDE_TEXT를 찾지 못함");
+  const stepText = key => { const m = new RegExp('key: "' + key + '", sel: [^\\n]*?title: "[^"]+", text: (.*?) \\}\\);').exec(gsrc); if (!m) throw new Error("game.js: 안내 " + key + " 글을 찾지 못함"); return m[1]; };
+  const ev = (expr, canC, phone) => new Function("canC", "isPhone", "return " + expr)(canC, () => phone);
+  const tidy = h => text(parse(h));
+  const tipsObj = new Function("return " + tipsM[1])();
+  const guide = { tips: {}, crys: tidy(new Function("return " + crysM[1])()),
+    ether: [false, true].map(c => tidy(ev(stepText("ether"), c, false))), hand: [false, true].map(ph => tidy(ev(stepText("hand"), false, ph))), ready: [false, true].map(ph => tidy(ev(stepText("ready"), false, ph))) };
+  for (const k of Object.keys(tipsObj)) guide.tips[k] = { title: tipsObj[k].title, text: tidy(tipsObj[k].text) };
+  return { lead: lead ? text(parse(lead[1])) : "", chapters, tour, lesson, intro, guide };
 })();
 const data = { manual, rulebook, chronicle: { chapters, sealed }, kailan, tutorial };
 

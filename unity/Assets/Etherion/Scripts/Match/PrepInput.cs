@@ -32,6 +32,8 @@ namespace Etherion.Client
         public Action OnBack;   // Esc인데 닫거나 풀 것이 없을 때(Task 12 뒤로 차례)
         public Func<bool> HandLocked = () => false;
         public Action<BoardUi> Decorate;
+        public Action<CmdKind> Acted;                 // 6단계 Task 11: 판을 바꾼 행동이 받아들여짐(첫 판 안내 · 결정화 손짓)
+        public Func<PointerFrame, bool> Intercept;    // 6단계 Task 11: 판보다 먼저 받는 누르기(첫 판 안내 말풍선) — 참이면 판에 넘기지 않음
         public Action OnSpeed, OnExit, OnFxLevel;
         public Func<Match> View;      // 전투 재생 중이면 재생용 판(CombatPlayer.View)을 그린다
 
@@ -154,7 +156,7 @@ namespace Etherion.Client
                 var why = InputRules.WhyRefused(M, MeP, c);
                 string cardId = null; CardInst ci; if (c.uid >= 0 && M.reg.TryGetValue(c.uid, out ci) && ci != null) cardId = ci.id;
                 bool ok = session.Act((m, p) => c.Run(m, p));
-                if (ok) { Selected = Sel.None; InspectUid = -1; PeekId = null; Sound(c.kind, cardId); }
+                if (ok) { Selected = Sel.None; InspectUid = -1; PeekId = null; Sound(c.kind, cardId); Acted?.Invoke(c.kind); }
                 else { if (why != null) ShowToast(why); Sfx.Play("deny", .6f); }
                 Refresh();
                 return ok;
@@ -397,6 +399,7 @@ namespace Etherion.Client
             if (kb != null) foreach (var k in Keys) if (kb[k.key].wasPressedThisFrame) Key(k.name);
             var f = PointerFrame.Read((RectTransform)board.transform);
             if (!f.any) return;
+            if (Intercept != null && Intercept(f)) { if (f.down) { press = null; dragging = false; } return; }
             if (f.down) PointerDown(f.at, f.touch);
             else if (f.up) PointerUp(f.at);
             else if (f.held) PointerMove(f.at);

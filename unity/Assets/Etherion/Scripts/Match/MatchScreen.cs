@@ -52,6 +52,11 @@ namespace Etherion.Client
         readonly HashSet<int> known = new HashSet<int>();
         readonly Countdown turnClock = Clocks.Turn();
         string clockKey;
+        // 6단계 Task 11: 첫 판 안내 · 처음 안내 · 결정화 손짓(js/game.js Guide · CrysHint)
+        readonly FirstGuide guide = FirstGuide.Shared;
+        GuideView guideView; string guideKey; FirstGuide.Step guideShown;
+        public GuideView GuideUi { get { return guideView; } }
+        public string ClockText { get { return turnClock.Text; } }
         // Task 12: 화면 맞춤 · 세로 덮개 · 뒤로 · 이어하기
         ScreenFit fit;
         RotateOverlay rotate;
@@ -230,6 +235,8 @@ namespace Etherion.Client
                 input.OnBack = Back;
                 input.HandLocked = () => now < handHold;
                 input.Decorate = Decorate;
+                input.Acted = OnActed;
+                input.Intercept = f => { if (guideView == null || !guideView.Contains(f.at)) return false; if (f.up) guideView.Tap(f.at); return true; };
                 input.OnSpeed = () => { Pace.Speed = Pace.Next(Pace.Speed); input.Refresh(); };
                 input.OnFxLevel = CycleFx;
                 input.OnExit = AskExit;
@@ -488,6 +495,54 @@ namespace Etherion.Client
             }
         }
 
+        // ── 첫 판 안내 ── 내 준비 단계가 시작될 때 말풍선 차례를 정하고(웹 humanPrep → Guide.maybe), 띠 · 창이 없을 때 보인다
+        Rect GuideTarget(string t)
+        {
+            var L = board.Layout;
+            switch (t)
+            {
+                case "crys": return L.altarMe;
+                case "hand": return L.handMe;
+                case "slot0": return L.slotsBot[0];
+                case "slots": { var a = L.slotsBot; return Rect.MinMaxRect(a.Min(r => r.xMin), a.Min(r => r.yMin), a.Max(r => r.xMax), a.Max(r => r.yMax)); }
+                case "ready": return L.readyBox;
+                case "lifeFoe": return L.lifeOpp;
+            }
+            return L.midbar;
+        }
+        void TickGuide(float dt)
+        {
+            if (guideView == null) { guideView = new GuideView(board.OverLayer); guideView.OnNext = () => { guide.Next(session != null ? session.M : null); guideShown = null; }; guideView.OnOff = () => { guide.Off(); guideShown = null; guideView.Ghost(null, null); }; }
+            guideView.Tick(dt);
+            bool mine = session != null && input != null && !viewing && Human >= 0 && input.Ctrl && !quitting && !result.Open;
+            if (!mine)
+            {
+                if (guide.Cur != null) guide.Hide();
+                guideKey = null; guideShown = null; guideView.Show(null, default, board.Layout.canvas, false); guideView.Ghost(null, null);
+                return;
+            }
+            var m = session.M; var me = m.players[Human];
+            string k = m.turn + ":" + m.phase;
+            if (k != guideKey) { guideKey = k; guide.Maybe(m, me, Application.isMobilePlatform); guideShown = null; }
+            bool clear = !banner.Active && banners.Count == 0 && !mull.Open && !menus.Open && !input.Ask.Open && !coinPanel.Open && !spellPanel.Open;
+            var cur = clear ? guide.Cur : null;
+            if (cur != guideShown || (cur != null) != guideView.Visible) { guideView.Show(cur, cur != null ? GuideTarget(cur.target) : default, board.Layout.canvas, guide.Left > 0); guideShown = cur; }
+            // 결정화 손짓: 결정화할 수 있으면 핸드 맨 왼쪽 카드 자리 → 구슬
+            if (clear && FirstGuide.HintOn && MatchFlow.CrysOpen(m, me))
+            {
+                var h = board.Layout.handMe; float cw = h.height * .72f;
+                guideView.Ghost(new Rect(h.x + 6, h.y, cw, h.height), board.Layout.altarMe);
+            }
+            else guideView.Ghost(null, null);
+        }
+        void OnActed(CmdKind k)
+        {
+            if (k != CmdKind.Crystal || session == null || Human < 0) return;
+            guide.Crystallized(); if (guideView != null) guideView.NoPulse();
+            FirstGuide.Learn();
+            if (!FirstGuide.HintOff && guideView != null) guideView.LevelUp(MatchFlow.Ether(session.M, session.M.players[Human]), board.Layout.altarMe);
+        }
+
         void Decorate(BoardUi ui)
         {
             ui.clockText = input.Ctrl ? turnClock.Text : null;
@@ -620,11 +675,13 @@ namespace Etherion.Client
                 var m = session.M;
                 string ck = m.turn + ":" + m.phase;
                 if (ck != clockKey) { clockKey = ck; turnClock.Reset(); }
-                bool run = !viewing && input.Ctrl && !input.Ask.Open && !banner.Active && banners.Count == 0 && now >= clockHold && !mull.Open;
+                bool run = !viewing && input.Ctrl && !input.Ask.Open && !banner.Active && banners.Count == 0 && now >= clockHold && !mull.Open && !(online == null && guideView != null && guideView.Visible);
                 string before = turnClock.Text;
                 if (turnClock.Tick(dt, run)) { if (!viewing) input.TimeUp(); }
                 else if (input.Ctrl && turnClock.Text != before) input.Refresh();
             }
+
+            TickGuide(dt);
 
             // 끝 → 결과 창
             PollNote();

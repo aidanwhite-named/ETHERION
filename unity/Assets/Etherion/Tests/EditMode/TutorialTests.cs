@@ -1,5 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using Etherion.Core.Ai;
+using Etherion.Core.Flow;
+using Etherion.Core.Js;
+using Etherion.Core.State;
 using System.Linq;
 using Etherion.Core.Data;
 using Newtonsoft.Json.Linq;
@@ -13,7 +18,7 @@ namespace Etherion.Client.Tests
     {
         static GameData D { get { return DataBundle.Shared; } }
         static readonly Vector2 Size = new Vector2(1600, 720);
-        static readonly string[] Keys = { TutorialScreen.PrefTut, TutorialScreen.PrefSeen, TutorialScreen.PrefIntro, "etherion.pref.bgm", "etherion.pref.sfx", SoundPrefs.BgmVolKey, SoundPrefs.SfxVolKey, SoundPrefs.BgmKeepKey, SoundPrefs.SfxKeepKey };
+        static readonly string[] Keys = { FirstGuide.PrefDone, FirstGuide.PrefOff, FirstGuide.PrefTips, FirstGuide.PrefTeach, TutorialScreen.PrefTut, TutorialScreen.PrefSeen, TutorialScreen.PrefIntro, "etherion.pref.bgm", "etherion.pref.sfx", SoundPrefs.BgmVolKey, SoundPrefs.SfxVolKey, SoundPrefs.BgmKeepKey, SoundPrefs.SfxKeepKey };
         readonly Dictionary<string, (bool has, string s, int i)> saved = new Dictionary<string, (bool, string, int)>();
         GameObject host;
 
@@ -169,6 +174,61 @@ namespace Etherion.Client.Tests
             t.SpotOf = sel => sel == ".chat" ? lobby.Spot(sel) : null;
             Assert.IsTrue(t.StartTour(Size)); Assert.AreEqual(1, t.TourCount);
             Assert.IsTrue(t.Press("end")); Assert.IsFalse(t.Open);
+        }
+
+        // 판의 첫 판 안내 차례(js/game.js Guide.steps) — 첫 준비: 에테르 → (처음 안내) → 핸드 → … → 준비 완료, 다음 준비엔 본 것 빼고, 끝나면 처음 안내만
+        sealed class FakeMain
+        {
+            readonly BlockingCollection<Action> q = new BlockingCollection<Action>();
+            public void Post(Action a) { q.Add(a); }
+            public bool PumpOne(int ms = 30000) { Action a; if (!q.TryTake(out a, ms)) return false; a(); return true; }
+        }
+        [Test]
+        public void FirstGuide_Steps_Order()
+        {
+            FirstGuide.ResetForPractice();
+            var g = D.Manifest.groups;
+            SideCfg Sd(string name, string grp, bool ai) => new SideCfg { name = name, group = grp, cards = JsonCopy.IntMap(D.STARTER_DECKS[grp]), isAI = ai, ai = ai ? JsNullable<string>.Of("normal") : JsNullable<string>.Null };
+            var fm = new FakeMain();
+            var s = new MatchSession(D, new MatchCfg { mode = "ai", speed = 1, seed = 11, verify = true, p0 = Sd("나", g[0], false), p1 = Sd("상대", g[2], true) }, 0, who => new AiNormal(), fm.Post);
+            s.Start();
+            void ToMyPrep()
+            {
+                for (int i = 0; i < 4000; i++)
+                {
+                    var n = s.Need;
+                    if (n.kind == NeedKind.Prep && n.who == 0 && s.Combat == null && !s.AiThinking && s.PendingAiActs == null) return;
+                    if (n.kind == NeedKind.Mulligan && n.who == 0) { s.Mulligan(new List<int>()); continue; }
+                    if (s.Combat != null) { s.CombatDone(); continue; }
+                    if (s.PendingAiActs != null) { s.ApplyNextAiAct(); continue; }
+                    Assert.IsTrue(fm.PumpOne(), "판이 멈췄다 " + n.kind);
+                }
+                Assert.Fail("내 준비가 오지 않았다");
+            }
+            var gd = FirstGuide.Shared;
+            List<string> Run()
+            {
+                var m = s.M; var keys = new List<string>();
+                gd.Maybe(m, m.players[0], false);
+                while (gd.Cur != null) { keys.Add(gd.Cur.key); Assert.IsFalse(string.IsNullOrEmpty(gd.Cur.text)); gd.Next(m); }
+                return keys;
+            }
+            ToMyPrep();
+            var first = Run(); var phase1 = s.M.phase;
+            Assert.AreEqual("ether", first[0], string.Join(",", first));
+            Assert.IsTrue(first.Contains("hand")); Assert.AreEqual("ready", first.Last());
+            if (phase1 == "defPrep") Assert.IsTrue(first.Contains("tDef")); else Assert.IsTrue(first.Contains("tAtk"));
+            Assert.IsTrue(FirstGuide.TipSeen(phase1 == "defPrep" ? "tDef" : "tAtk"), "처음 안내는 본 것으로 남는다");
+            s.Ready();
+            ToMyPrep();
+            var second = Run();
+            Assert.IsFalse(second.Contains("ether") || second.Contains("hand") || second.Contains("ready"), string.Join(",", second));
+            Assert.IsFalse(second.Contains(phase1 == "defPrep" ? "tDef" : "tAtk"), "같은 처음 안내는 두 번 없음");
+            Assert.IsTrue(!FirstGuide.On || phase1 == s.M.phase, "방어 턴까지 보면 첫 판 안내 끝(guideDone)");
+            // 안내 끄기: 첫 판 안내 · 처음 안내 · 손짓 모두
+            gd.Off(); Assert.IsFalse(FirstGuide.On); Assert.IsFalse(FirstGuide.TipsOn); Assert.IsFalse(FirstGuide.HintOn);
+            s.Ready(); ToMyPrep(); Assert.AreEqual(0, Run().Count);
+            FirstGuide.ResetForPractice(); Assert.IsTrue(FirstGuide.On && FirstGuide.HintOn);
         }
 
         [Test]

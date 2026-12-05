@@ -185,6 +185,64 @@ namespace Etherion.EditorTools
                 });
         }
 
+        // 6단계 Task 11: 판의 첫 판 안내 — 에테르(빛나는 구슬 · 결정화 손짓) · 핸드 · 처음 안내 · 결정화 뒤 "Lv N"
+        public static void CaptureGuide()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var q = new System.Collections.Concurrent.BlockingCollection<System.Action>();
+            var cfg = Cfg(D, 4);
+            cfg.p0.isAI = false; cfg.p0.ai = JsNullable<string>.Null; cfg.p0.name = "나"; cfg.p1.name = "상대";
+            var s = new MatchSession(D, cfg, 0, w => new AiNormal(), q.Add);
+            s.Start();
+            while (!(s.Need.kind == NeedKind.Prep && s.Need.who == 0 && !s.AiThinking && s.PendingAiActs == null && s.Combat == null))
+            {
+                if (s.Need.kind == NeedKind.Mulligan && s.Need.who == 0) { s.Mulligan(new List<int>()); continue; }
+                if (s.Combat != null) { while (s.Combat.Pending != null && s.Combat.PendingPlayer == 0) s.AnswerCoin(false); s.CombatDone(); continue; }
+                if (s.PendingAiActs != null) { while (s.ApplyNextAiAct()) { } continue; }
+                System.Action a; if (q.TryTake(out a, 30000)) a(); else throw new System.Exception("no think result");
+            }
+            var keys = new[] { FirstGuide.PrefDone, FirstGuide.PrefOff, FirstGuide.PrefTips, FirstGuide.PrefTeach };
+            var keep = keys.ToDictionary(k => k, k => PlayerPrefs.HasKey(k) ? (PlayerPrefs.GetString(k, null) ?? "") + "|" + PlayerPrefs.GetInt(k, int.MinValue) : null);
+            Rect Target(BoardRects L, string t)
+            {
+                switch (t)
+                {
+                    case "crys": return L.altarMe; case "hand": return L.handMe; case "slot0": return L.slotsBot[0]; case "ready": return L.readyBox; case "lifeFoe": return L.lifeOpp;
+                    case "slots": return Rect.MinMaxRect(L.slotsBot.Min(r => r.xMin), L.slotsBot.Min(r => r.yMin), L.slotsBot.Max(r => r.xMax), L.slotsBot.Max(r => r.yMax));
+                }
+                return L.midbar;
+            }
+            void Balloon(RectTransform root, int skip, bool level)
+            {
+                FirstGuide.ResetForPractice();
+                var b = BoardView.Create(root); var pi = PrepInput.Attach(b, s); pi.Refresh();
+                var m = s.M; var me = m.players[0];
+                var g = FirstGuide.Shared; g.Maybe(m, me, false);
+                for (int i = 0; i < skip && g.Cur != null; i++) g.Next(m);
+                var v = new GuideView(b.OverLayer);
+                if (g.Cur != null) v.Show(g.Cur, Target(b.Layout, g.Cur.target), b.Layout.canvas, g.Left > 0);
+                if (skip == 0) { var h = b.Layout.handMe; v.Ghost(new Rect(h.x + 6, h.y, h.height * .72f, h.height), b.Layout.altarMe); v.Tick(.75f); }
+                if (level) { v.Show(null, default, b.Layout.canvas, false); v.LevelUp(3, b.Layout.altarMe); v.Tick(.2f); }
+                v.Tick(.05f);
+            }
+            try
+            {
+                Shot(Path.Combine(dir, "guide_ether.png"), 1600, 720, root => Balloon(root, 0, false));
+                Shot(Path.Combine(dir, "guide_tip.png"), 1600, 720, root => Balloon(root, 1, false));
+                Shot(Path.Combine(dir, "guide_hand.png"), 1600, 720, root => Balloon(root, 2, false));
+                Shot(Path.Combine(dir, "guide_level.png"), 1600, 720, root => Balloon(root, 99, true));
+            }
+            finally
+            {
+                foreach (var kv in keep)
+                {
+                    PlayerPrefs.DeleteKey(kv.Key); if (kv.Value == null) continue;
+                    var parts = kv.Value.Split('|'); int n = int.Parse(parts[1]);
+                    if (parts[0] == "" && n != int.MinValue) PlayerPrefs.SetInt(kv.Key, n); else PlayerPrefs.SetString(kv.Key, parts[0]);
+                }
+            }
+        }
+
         // 흐름 견본(Task 8): 시작 화면 · 멀리건 · 단계 띠 · 결과 창
         //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CaptureFlow -etherionOut <폴더> -quit
         public static void CaptureFlow()

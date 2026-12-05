@@ -502,6 +502,7 @@ namespace Etherion.Client
                 Lobby.Select(ok); g = ok;
             }
             string diff = PlayerPrefs.GetString(AiSetupPanel.PrefDiff, "normal") == "hard" ? "hard" : "normal";
+            FirstGuide.ResetForPractice();   // 전장의 첫 판 안내 · 처음 안내 · 결정화 손짓을 처음부터(웹 Tutorial.practice)
             if (TutorialScreen.NeedIntro) { Tut.ShowIntro(size(), () => LaunchServerAi(g, null, diff)); return; }
             LaunchServerAi(g, null, diff);
         }

@@ -26,6 +26,8 @@ namespace Etherion.Client.PlayTests
             PlayerPrefs.SetString("etherion.pref.sfx", "off");
             PlayerPrefs.SetString("etherion.pref.coinAuto", "on");
             PlayerPrefs.SetString("etherion.pref.coinNoFlip", "off");
+            PlayerPrefs.SetInt(TutorialScreen.PrefIntro, 1);                                       // 첫 컴퓨터 대전 앞 1분 만에 알기 · 첫 판 안내 말풍선 없이(GuideTests가 따로 봄)
+            PlayerPrefs.SetInt(FirstGuide.PrefDone, 1); PlayerPrefs.SetInt(FirstGuide.PrefOff, 1);
             ReplayStore.PathOverride = System.IO.Path.Combine(Application.temporaryCachePath, "replays-test.json");   // 시험 판이 이 기기의 다시보기를 덮지 않게
         }
 
