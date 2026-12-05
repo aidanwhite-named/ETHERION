@@ -12,6 +12,9 @@ ctx.CARDS = vm.runInContext("CARDS", R.ctx);
 const run = (file, tail) => vm.runInContext(fs.readFileSync(path.join(ROOT, file), "utf8") + (tail || ""), ctx, { filename: file });
 run("js/i18n/glossary.js", ";this.I18N_GLOSSARY = I18N_GLOSSARY;");
 run(`js/i18n/ui.${lang}.js`, ";this.I18N_UI = I18N_UI;");
+// Unity 보충 사전(i18n_extra.js)을 웹 화면 글 사전 뒤에 이어 붙임(웹에 없는 열쇠만) — Unity 사전과 같은 내용으로 견준다
+ctx.__extra = require("./i18n_extra.js").extra(lang, vm.runInContext("I18N_GLOSSARY", ctx), vm.runInContext("GROUPS", R.ctx));
+vm.runInContext("for (const k in __extra) if (!Object.prototype.hasOwnProperty.call(I18N_UI, k)) I18N_UI[k] = __extra[k];", ctx);
 run(`js/i18n/cards.${lang}.js`, ";this.I18N_CARDS = I18N_CARDS;");
 run("js/i18n.js", ";this.I18N = I18N;");
 const input = JSON.parse(fs.readFileSync(0, "utf8"));

@@ -668,6 +668,24 @@ namespace Etherion.EditorTools
             finally { outOverride = null; Lang.Use("ko"); Theme.ResetFonts(); }
         }
 
+        // 7단계 Task 1: 영어로 모든 메뉴 · 판 견본을 그려 번역이 덜 된 글을 모음 → <폴더>/left.json (보충 사전 만들 때)
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CaptureMiss -etherionOut <폴더> -quit
+        public static void CaptureMiss()
+        {
+            string baseDir = OutDir();
+            Lang.Use("en"); Theme.ResetFonts(); Lang.Left = new HashSet<string>();
+            outOverride = Path.Combine(baseDir, "shots"); Directory.CreateDirectory(outOverride);
+            try
+            {
+                System.Action[] all = { () => Render(Path.Combine(outOverride, "cards.png")), CapturePrep, CaptureGuide, CaptureFlow, CaptureCoin, CaptureLogin, CaptureLobby, CaptureEditor, CaptureShop, CaptureForge,
+                    CaptureTrade, CaptureJournal, CaptureArcade, CaptureTools, CaptureReward, CaptureMap, CaptureTutorial, CaptureTask12, CaptureVault, CaptureBooks, CaptureRooms, CaptureTrial };
+                foreach (var a in all) { try { a(); } catch (System.Exception e) { Debug.LogException(e); } }
+                File.WriteAllText(Path.Combine(baseDir, "left.json"), new JArray(Lang.Left.OrderBy(x => x, System.StringComparer.Ordinal)).ToString());
+                Debug.Log("CaptureMiss: 남은 글 " + Lang.Left.Count);
+            }
+            finally { outOverride = null; Lang.Left = null; Lang.Use("ko"); Theme.ResetFonts(); }
+        }
+
         // 6단계 Task 3: 타이틀 · 대기실(덱 · 전적 탭 · 채팅 · 공지) · 컴퓨터와 대전 창
         public static void CaptureLobby()
         {

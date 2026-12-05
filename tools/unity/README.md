@@ -61,6 +61,6 @@ python3 tools/unity/build.py android|mac|ios|ios-sim|windows|all [--zip]
 ```
 node tools/unity/export_meta.js      # 상점 · 확률 · 수첩 · 교역 · 합성 값 → Resources/shopmeta.json
 node tools/unity/export_read.js      # 매뉴얼 · 룰북 · 연대기 · 카일란 지도 · 튜토리얼(장 목록 · 둘러보기 · 전투 배우기 · 1분 만에 알기) 글(웹이 그리는 HTML 그대로) → Resources/reading.json
-node tools/unity/export_i18n.js      # 말 바꾸기 사전(js/i18n 용어집 · 화면 글 · 카드 번역) → Resources/i18n/<en|ja|zh>.json (7단계)
+node tools/unity/export_i18n.js      # 말 바꾸기 사전(js/i18n 용어집 · 화면 글 · Unity 보충 · 카드 번역) → Resources/i18n/<en|ja|zh>.json (7단계)
 ```
-셋 다 `--check`로 지금 파일과 견준다(EditMode `ShopTests` · `BookTests` · `LangTests`). `tools/unity/i18n_web.js <말>`은 웹 번역기(js/i18n.js)를 node로 돌려 Unity `Lang`과 견주는 시험 도우미. js 글 · 상수를 바꾸면 다시 돌려 커밋한다.
+셋 다 `--check`로 지금 파일과 견준다(EditMode `ShopTests` · `BookTests` · `LangTests`). `tools/unity/i18n_web.js <말>`은 웹 번역기(js/i18n.js)를 node로 돌려 Unity `Lang`과 견주는 시험 도우미. Unity에만 있는 화면 글의 번역은 `tools/unity/i18n_unity.js`(손으로 씀 — `{ "한국어": [en, ja, zh] }`, 웹 사전에 같은 열쇠가 있으면 웹 것)에 더하고 export_i18n을 다시 돌린다; 못 바꾼 글 찾기는 `Gallery.CaptureMiss -etherionOut <폴더>` → `<폴더>/left.json`. export_read는 룰북을 말마다 웹 번역기로 다시 그려 `Resources/i18n/rulebook_<말>.json`도 만든다. js 글 · 상수를 바꾸면 다시 돌려 커밋한다.

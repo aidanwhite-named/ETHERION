@@ -1,0 +1,513 @@
+[
+ {
+  "id": "world",
+  "blocks": [
+   {
+    "p": "The continent of Kailan has <b>3 Factions</b>, each with three banners (groups), <b>9 banners</b> in all. Adventurers build a deck from one banner's cards and fight."
+   },
+   {
+    "rows": [
+     [
+      "진영",
+      "깃발"
+     ],
+     [
+      "<b>거골 연합</b>",
+      "도르마크의 심장불 · 소르그림의 방패 · 케라운의 벼락"
+     ],
+     [
+      "<b>용맥 맹약</b>",
+      "고르바스의 발톱 · 베르단의 뿔 · 마렌시아의 노래"
+     ],
+     [
+      "<b>신탁 성회</b>",
+      "모르카스의 그믐 · 솔란테의 새벽 · 벨루미르의 별"
+     ]
+    ]
+   },
+   {
+    "p": "Matches use a <b>50-card</b> deck. Place units in <b>5 slots</b> on the Field and support them with spells · items; drain your opponent's <b>50</b> Life first to win."
+   },
+   {
+    "p": "The power to play cards is <b>Ether</b>. You start with 0; from the first turn, turning Hand cards into crystals (Crystallize, one per turn) adds that much Ether every turn (max 13)."
+   },
+   {
+    "p": "For how to actually play, see the Tutorial; for detailed rules, <color=#e6c47c>Manual: 'Flow of a Match'</color> · <color=#e6c47c>'Ether'</color> · <color=#e6c47c>'Combat and Coins'</color>. Banner intros: <color=#e6c47c>Manual: 'Three Factions, Nine Groups'</color>.",
+    "k": "tip"
+   }
+  ]
+ },
+ {
+  "id": "cards",
+  "blocks": [
+   {
+    "p": "There are three card types: <b>Unit · Spell · Item</b>. 689 kinds of cards are in the current game, across 7 grades."
+   },
+   {
+    "rows": [
+     [
+      "등급",
+      "카드",
+      "덱에"
+     ],
+     [
+      "<color=#f4f1ea><b>일반</b></color>",
+      "360종",
+      "4장까지"
+     ],
+     [
+      "<color=#f2cf3d><b>고급</b></color>",
+      "131종",
+      "4장까지"
+     ],
+     [
+      "<color=#4ea8ff><b>레어</b></color>",
+      "59종",
+      "4장까지"
+     ],
+     [
+      "<color=#3fe0c0><b>강화</b></color>",
+      "40종",
+      "1장까지"
+     ],
+     [
+      "<color=#b46cff><b>에픽</b></color>",
+      "63종",
+      "4장까지"
+     ],
+     [
+      "<color=#ff8a2a><b>유니크</b></color>",
+      "18종",
+      "1장까지"
+     ],
+     [
+      "<color=#ff4d73><b>스페셜</b></color>",
+      "18종",
+      "1장까지"
+     ]
+    ]
+   },
+   {
+    "li": [
+     "Rarer grades are stronger, cost more in the Shop, and have less stock.",
+     "The <b>Empowered</b> grade is obtained only through Fusion — <color=#e6c47c>Fusion Lab</color>.",
+     "Up to 2 kinds of <b>Unique</b> cards per deck."
+    ]
+   },
+   {
+    "p": "For how to read cards, see <color=#e6c47c>Manual: 'Cards'</color>.",
+    "k": "tip"
+   }
+  ]
+ },
+ {
+  "id": "deck",
+  "blocks": [
+   {
+    "rows": [
+     [
+      "Deck Size",
+      "Exactly <b>50 cards</b>."
+     ],
+     [
+      "Same Card",
+      "Up to <b>4 copies</b>. Grades limited to one copy: <color=#e6c47c>Grade Table</color>."
+     ],
+     [
+      "Banner",
+      "Cards from one banner only. You can only build decks for banners you own."
+     ],
+     [
+      "Save",
+      "덱 조정실에서 저장해야 대전에 나갑니다."
+     ],
+     [
+      "Deck Protection",
+      "Copies in saved decks · deck drafts cannot be sold, put up for trade or used as Fusion materials."
+     ]
+    ]
+   },
+   {
+    "p": "For deckbuilding tips, see <color=#e6c47c>Manual: 'Building a Deck'</color>.",
+    "k": "tip"
+   }
+  ]
+ },
+ {
+  "id": "shop",
+  "blocks": [
+   {
+    "p": "Buy and sell cards with Gleamstone Shards in the <b>Shop</b> on the top bar. Prices are set by grade."
+   },
+   {
+    "rows": [
+     [
+      "등급",
+      "사기",
+      "팔기",
+      "재고"
+     ],
+     [
+      "<color=#f4f1ea><b>일반</b></color>",
+      "100 조각",
+      "60 조각",
+      "100장"
+     ],
+     [
+      "<color=#f2cf3d><b>고급</b></color>",
+      "200 조각",
+      "120 조각",
+      "80장"
+     ],
+     [
+      "<color=#4ea8ff><b>레어</b></color>",
+      "500 조각",
+      "300 조각",
+      "50장"
+     ],
+     [
+      "<color=#3fe0c0><b>강화</b></color>",
+      "팔지 않음",
+      "—",
+      "—"
+     ],
+     [
+      "<color=#b46cff><b>에픽</b></color>",
+      "700 조각",
+      "420 조각",
+      "30장"
+     ],
+     [
+      "<color=#ff8a2a><b>유니크</b></color>",
+      "800 조각",
+      "480 조각",
+      "10장"
+     ],
+     [
+      "<color=#ff4d73><b>스페셜</b></color>",
+      "팔지 않음",
+      "—",
+      "—"
+     ]
+    ]
+   },
+   {
+    "li": [
+     "팔면 표의 값의 <b>60%</b>만 돌려받고, 카드는 상점 재고로 돌아갑니다.",
+     "Stock is shared by all adventurers. When sold out, wait until someone sells.",
+     "Empowered · Special cards cannot be bought or sold in the Shop.",
+     "New cards appear in the Shop only after an admin releases them. Some cards are sold for a limited time.",
+     "Cards bought in the Shop can go straight into that banner's deck draft."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "upgrade",
+  "blocks": [
+   {
+    "p": "Combine duplicate cards at the <b>Fusion Lab</b> in the Shop · Deck Workshop. A small marker at the card's right edge shows how many you've collected; click it to open the Fusion Lab."
+   },
+   {
+    "h": "Empower — 3 Common → Empowered card",
+    "lv": 3
+   },
+   {
+    "rows": [
+     [
+      "Materials",
+      "<b>3</b> copies of the same Common unit. Materials are consumed."
+     ],
+     [
+      "Pilgrim's Seal",
+      "Also uses <b>3 Seals</b>. Seals are earned in <color=#e6c47c>Pilgrimage</color>."
+     ],
+     [
+      "Result",
+      "One Empowered version of that card — its level rises by one and its stats rise greatly. Grade <b>Empowered</b>; can equip any item."
+     ],
+     [
+      "Target",
+      "Only cards with an Empowered version (40 kinds)."
+     ],
+     [
+      "Limits",
+      "Only one copy can be owned, and it cannot be bought or sold. Copies per deck: <color=#e6c47c>Grade Table</color>."
+     ]
+    ]
+   },
+   {
+    "h": "Sublimation — 3 Superior → Rare draw",
+    "lv": 3
+   },
+   {
+    "rows": [
+     [
+      "Materials",
+      "<b>3</b> copies of the same Superior card. Materials are consumed."
+     ],
+     [
+      "Result",
+      "One Rare card of the <b>same banner</b> as the materials (random draw)."
+     ],
+     [
+      "Removed Cards",
+      "Legacy cards and cards you already own at max copies do not appear; their share is split among the rest."
+     ]
+    ]
+   },
+   {
+    "p": "Stronger cards appear less often. Compared with the lowest level:"
+   },
+   {
+    "rows": [
+     [
+      "레어 카드 레벨",
+      "나오는 정도"
+     ],
+     [
+      "1레벨",
+      "×1.00"
+     ],
+     [
+      "2레벨",
+      "×0.44"
+     ],
+     [
+      "3레벨",
+      "×0.25"
+     ],
+     [
+      "4레벨",
+      "×0.16"
+     ]
+    ]
+   },
+   {
+    "rows": [
+     [
+      "Orb of Fate",
+      "승화에 하나를 함께 넣으면 그 깃발의 좋은 Rare만 나오고, <b>8%</b> 확률로 Unique가 나옵니다. <color=#e6c47c>문양 맞추기</color>에서 낮은 확률로 얻습니다."
+     ]
+    ]
+   },
+   {
+    "p": "Exact per-card odds are shown in the Fusion Lab's “View Odds”, tailored to the cards you own.",
+    "k": "tip"
+   }
+  ]
+ },
+ {
+  "id": "pachinko",
+  "blocks": [
+   {
+    "p": "문양 셋이 맞으면 상을 받습니다."
+   },
+   {
+    "rows": [
+     [
+      "Symbol Match",
+      "Three reels in the mini game box beside the field during a match. Once per round."
+     ]
+    ]
+   },
+   {
+    "rows": [
+     [
+      "문양",
+      "확률",
+      "받는 것"
+     ],
+     [
+      "깃발 문양 셋",
+      "5%",
+      "100 조각"
+     ],
+     [
+      "진영 문장 셋",
+      "0.1%",
+      "800 조각"
+     ],
+     [
+      "세 진영 문장이 모두 다름",
+      "0.01%",
+      "카드 1장"
+     ],
+     [
+      "그 밖",
+      "94.9%",
+      "꽝"
+     ]
+    ]
+   },
+   {
+    "rows": [
+     [
+      "Orb of Fate",
+      "Each spin separately has a <b>0.4%</b> chance — up to 1 a day. Used for <color=#e6c47c>Sublimation</color>."
+     ],
+     [
+      "Crystal Growing",
+      "A drawer that pops out from under the same box. Water it 5 rounds in a row for 300 Shards. Miss once and it starts over."
+     ],
+     [
+      "Daily Cap",
+      "Shards from mini games are limited to 3,000 a day."
+     ]
+    ]
+   },
+   {
+    "p": "If you draw a card you already own at max copies, you get Shards equal to its Shop price.",
+    "k": "tip"
+   }
+  ]
+ },
+ {
+  "id": "modes",
+  "blocks": [
+   {
+    "p": "The Gleamstone Shards awarded per match are set by the server. The base calculation is the same for every match; the multiplier differs by mode."
+   },
+   {
+    "rows": [
+     [
+      "On Destruction",
+      "Each time a card is destroyed in combat, 2% of its value."
+     ],
+     [
+      "At Match End",
+      "Sum of destroyed cards' (both sides) values × 2 (win) or × 0.5 (loss)."
+     ],
+     [
+      "Card Value",
+      "Level × 100 (units), items × 0.9, spells × 1.1."
+     ],
+     [
+      "Luck",
+      "At the end of each match, 0.1% for one card, 0.7% for 500 Shards."
+     ],
+     [
+      "Daily Cap",
+      "Up to 80 rewarded matches a day."
+     ]
+    ]
+   },
+   {
+    "p": "Each mode's multiplier is applied to the two rows above (On Destruction · At Match End)."
+   },
+   {
+    "rows": [
+     [
+      "대전",
+      "조각 배수",
+      "더 받는 것"
+     ],
+     [
+      "컴퓨터와 대전",
+      "0.5%",
+      "이기면 내 깃발 카드 1장(낮은 레벨이 잘 나옴)"
+     ],
+     [
+      "온라인 대전",
+      "1%",
+      "같은 상대와는 하루 5판까지 보상"
+     ]
+    ]
+   },
+   {
+    "p": "XP accrues at the base value with no multiplier. Online matches connect you with a friend via room code, each on your own device.",
+    "k": "tip"
+   }
+  ]
+ },
+ {
+  "id": "quests",
+  "blocks": [
+   {
+    "rows": [
+     [
+      "Daily Quests",
+      "3 a day. Completing one gives 100 ~ 250 Shards."
+     ],
+     [
+      "Weekly Quests",
+      "3 a week. Completing one gives 600 ~ 1,000 Shards."
+     ],
+     [
+      "Other",
+      "Achievement · title · banner codex rewards are also on the Quests screen."
+     ]
+    ]
+   },
+   {
+    "p": "Only server-verified matches count.",
+    "k": "tip"
+   }
+  ]
+ },
+ {
+  "id": "trade",
+  "blocks": [
+   {
+    "rows": [
+     [
+      "Trade Offer",
+      "Post what you offer and what you want, and set a duration (10 min – 3 days). Up to 6 cards per side."
+     ],
+     [
+      "Auction",
+      "The next bid is the top bid + 5% (minimum 10 Shards). Outbid bids are refunded immediately."
+     ],
+     [
+      "Live Trade",
+      "Connect with a friend via room code and swap instantly."
+     ],
+     [
+      "List",
+      "Up to 5 at a time per person."
+     ],
+     [
+      "New Adventurer",
+      "You can trade 24 hours after registering and after finishing 3 matches."
+     ]
+    ]
+   },
+   {
+    "p": "Shards exchanged in trades do not count as XP.",
+    "k": "tip"
+   }
+  ]
+ },
+ {
+  "id": "legacy",
+  "blocks": [
+   {
+    "p": "Cards removed from the game in a card cleanup are called <b>Legacy</b> (currently 218)."
+   },
+   {
+    "li": [
+     "Legacy cards cannot be put in any deck, and are not used as Fusion materials · results.",
+     "Legacy cards you owned are refunded as Shards at their Shop price.",
+     "Deck slots are refilled with owned cards of the same banner · same type."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "account",
+  "blocks": [
+   {
+    "rows": [
+     [
+      "Registered",
+      "Choose a name and password, then pick up to <b>3 banners</b> for free (one per Faction). You get a starter deck for each, and 1,000 Shards in your wallet."
+     ],
+     [
+      "Level",
+      "Shards earned are your XP (buying doesn't reduce it; Shards from selling · trading excluded). Max Lv 99."
+     ]
+    ]
+   }
+  ]
+ }
+]

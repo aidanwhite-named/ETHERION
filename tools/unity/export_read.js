@@ -9,6 +9,7 @@
      { li: [...], ol }  목록 · { quote, who }  인용 · { fig: [...] }  그림 대신 글 줄(전장 칸 그림 등)
    글은 TMP 서식(<b> · <i> · <color> · <size>)으로. 숫자는 게임 상수에서 읽은 그대로라, 상수 · 글을 바꾸면 이걸 다시 돌린다.
    js 파일은 고치지 않는다 — 장 목록이 닫힌 함수 안에 있어서 읽을 때 글자만 바꿔(const CH = → 밖으로 내놓기) 꺼낸다.
+   + Resources/i18n/rulebook_<en|ja|zh>.json: 룰북 섹션 [{ id, blocks }] — 웹 번역기를 켜고 그린 본문(웹 rbFill이 줄을 통째로 번역)
    --check: 쓰지 않고, 지금 파일과 다르면 종료 코드 1 */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -240,6 +241,20 @@ const tutorial = (() => {
   return { lead: lead ? text(parse(lead[1])) : "", chapters, tour, lesson, intro, guide };
 })();
 const data = { manual, rulebook, chronicle: { chapters, sealed }, kailan, tutorial };
+// 7단계 Task 1: 룰북은 웹이 값을 채우기 전의 줄을 통째로 번역한다(rulebook.js rbFill → I18N.tr) — 말마다 웹 번역기를 켜고 다시 그려
+//   Resources/i18n/rulebook_<말>.json 으로(Unity는 말이 켜져 있으면 룰북 본문을 이걸로 그림). 매뉴얼 · 연대기 · 튜토리얼은 웹도 글 마디마다라 Unity 전처리기가 맡는다.
+const rbLang = {};
+for (const lang of ["en", "ja", "zh"]) {
+  run(`var localStorage = { getItem: k => k === 'etherion.pref.lang' ? ${JSON.stringify(JSON.stringify(lang))} : null, setItem: () => {} }`);
+  const src = ["js/i18n/glossary.js", `js/i18n/ui.${lang}.js`, `js/i18n/cards.${lang}.js`, "js/i18n.js"].map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n;\n");
+  run(`globalThis.I18N = (function () { ${src}\n; return I18N; })();`);
+  if (!run("I18N.on")) throw new Error("웹 번역기가 켜지지 않음: " + lang);
+  rbLang[lang] = run("RULEBOOK").map(S => ({ id: S.id,
+    blocks: toBlocks(run(`(() => { const S = RULEBOOK.find(x => x.id === ${JSON.stringify(S.id)}); return rbSectionHTML(S, []); })()`)) }));
+  run("delete globalThis.I18N; var localStorage = { getItem: () => null, setItem: () => {} }");
+}
+const rbOut = lang => JSON.stringify(rbLang[lang], null, 1) + "\n";
+const rbPath = lang => path.join(ROOT, "unity/Assets/Etherion/Resources/i18n/rulebook_" + lang + ".json");
 
 const empty = [];
 for (const c of manual) if (!c.blocks.length) empty.push("manual " + c.id);
@@ -254,8 +269,10 @@ const textOut = JSON.stringify(data, null, 1) + "\n";
 if (process.argv.includes("--check")) {
   const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
   if (cur !== textOut) { console.error("reading.json이 js와 다릅니다 — node tools/unity/export_read.js"); process.exit(1); }
+  for (const l in rbLang) if (!fs.existsSync(rbPath(l)) || fs.readFileSync(rbPath(l), "utf8") !== rbOut(l)) { console.error("rulebook_" + l + ".json이 js와 다릅니다 — node tools/unity/export_read.js"); process.exit(1); }
   console.log("reading.json 같음");
 } else {
   fs.writeFileSync(OUT, textOut);
+  for (const l in rbLang) fs.writeFileSync(rbPath(l), rbOut(l));
   console.log("reading.json: 매뉴얼 " + manual.length + "장 · 룰북 " + rulebook.length + "섹션 · 연대기 " + chapters.length + "장 + 봉인 " + sealed.length + " · 튜토리얼 " + tutorial.lesson.length + "쪽 · " + (textOut.length / 1024).toFixed(0) + "KB");
 }

@@ -140,6 +140,26 @@ namespace Etherion.Client.Tests
             Assert.AreEqual(first.tone, k.brief[0].target);
         }
 
+        // Unity 보충 사전(tools/unity/i18n_extra.js) · 단체 기본 덱 이름 · 룰북은 웹 번역기로 그린 본문(rulebook_<말>.json)
+        [Test]
+        public void Supplement_DeckName_Rulebook()
+        {
+            Lang.Use("en");
+            Assert.AreEqual("Sound On", Lang.Tr("소리 켬"));
+            Assert.AreEqual("3 short", Lang.Tr("3장 부족"));
+            var g = D.T.GROUPS["B1"];
+            StringAssert.EndsWith(" Deck", Lang.Tr(g.name + " 덱"));
+            StringAssert.DoesNotMatch("[가-힣]", Lang.Tr(g.name + " 덱"));
+            int Hangul(List<Reading.Chapter> b) { return b.Sum(c => c.blocks.Sum(x => Regex.Matches(x.ToString(), "[가-힣]").Count)); }
+            var en = Reading.Shared.Book("rulebook");
+            Lang.Use("ko");
+            var ko = Reading.Shared.Book("rulebook");
+            Assert.AreSame(Reading.Shared.rulebook, ko);
+            Assert.AreEqual(ko.Count, en.Count);
+            Assert.AreEqual(ko.Select(c => c.id), en.Select(c => c.id));
+            Assert.Less(Hangul(en), Hangul(ko) / 5, "본문 줄은 웹 번역기로 이미 바뀜(표 칸은 전처리기가)");
+        }
+
         [Test]
         public void LangFont_FromDevice()
         {

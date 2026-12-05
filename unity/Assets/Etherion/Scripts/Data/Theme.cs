@@ -61,6 +61,7 @@ namespace Etherion.Client
             fa = f != null ? TMP_FontAsset.CreateFontAsset(f) : null;
             if (fa == null) { Debug.LogWarning("글꼴 없음 " + file + " — python3 tools/unity/sync.py"); fa = TMP_Settings.defaultFontAsset; }
             else if (file != "Hahmlet-Variable") fa.fallbackFontAssetTable = new List<TMP_FontAsset> { Body };   // 한글이 없는 글꼴(Cinzel)은 본문 글꼴로 이어 그린다
+            if (fa != TMP_Settings.defaultFontAsset) fa.hideFlags = HideFlags.DontUnloadUnusedAsset;   // 장면을 바꿔도 지우지 않음(아틀라스가 다시 차오르지 않게)
             fonts[file] = fa;
             return fa;
         }
@@ -83,7 +84,8 @@ namespace Etherion.Client
         {
             string[] fams;
             if (!LangFamilies.TryGetValue(Lang.Code, out fams)) return null;
-            if (langFontOf == Lang.Code) return langFont;
+            // 장면을 바꾸면(UnloadUnusedAssets) 런타임에 만든 글꼴 자산이 지워질 수 있다 — 지워졌으면(Unity null) 다시 만든다
+            if (langFontOf == Lang.Code && (LangFontName == null || langFont != null)) return LangFontName == null ? null : langFont;
             langFontOf = Lang.Code; langFont = null; LangFontName = null;
             var have = new HashSet<string>(UnityEngine.Font.GetOSInstalledFontNames());
             foreach (var fam in fams)
@@ -93,6 +95,7 @@ namespace Etherion.Client
                     var fa = TMP_FontAsset.CreateFontAsset(fam, st);
                     if (fa == null) continue;
                     fa.fallbackFontAssetTable = new List<TMP_FontAsset> { Font("Hahmlet-Variable") };
+                    fa.hideFlags = HideFlags.DontUnloadUnusedAsset;
                     langFont = fa; LangFontName = fam + " " + st;
                     return langFont;
                 }
@@ -100,7 +103,13 @@ namespace Etherion.Client
             return null;
         }
         // 말을 바꾼 뒤(장면 다시 읽기 전): 이어 그리기 표가 새 본문 글꼴을 가리키게
-        public static void ResetFonts() { fonts.Clear(); langFont = null; langFontOf = null; LangFontName = null; }
+        public static void ResetFonts()
+        {
+            // 옛 글꼴은 다음 장면 바꾸기 때 치우도록 지킴 표를 뗀다(지금 그리는 글이 아직 쓰고 있을 수 있어 바로 지우지 않음)
+            foreach (var fa in fonts.Values) if (fa != null) fa.hideFlags = HideFlags.None;
+            if (langFont != null) langFont.hideFlags = HideFlags.None;
+            fonts.Clear(); langFont = null; langFontOf = null; LangFontName = null;
+        }
         public static TMP_FontAsset Number { get { return Font("Cinzel-Variable"); } }      // 숫자 · 턴 시계
         public static TMP_FontAsset Title { get { return Font("CinzelDecorative-Bold"); } } // 제목
     }

@@ -44,7 +44,28 @@ namespace Etherion.Client
             r.Tutorial = (JObject)j["tutorial"];
             return r;
         }
-        public List<Chapter> Book(string k) { return k == "rulebook" ? rulebook : k == "chronicle" ? chronicle : manual; }
+        public List<Chapter> Book(string k) { return k == "rulebook" ? Rulebook : k == "chronicle" ? chronicle : manual; }
+        // 7단계 Task 1: 말이 켜져 있으면 룰북 본문은 웹 번역기로 그린 것(Resources/i18n/rulebook_<말>.json — 웹 rbFill이 값을 채우기 전 줄을 통째로 번역)
+        List<Chapter> rbLang; string rbLangCode;
+        List<Chapter> Rulebook
+        {
+            get
+            {
+                if (!Lang.On) return rulebook;
+                if (rbLangCode != Lang.Code)
+                {
+                    rbLangCode = Lang.Code; rbLang = rulebook;
+                    var t = Resources.Load<TextAsset>("i18n/rulebook_" + Lang.Code);
+                    if (t != null)
+                    {
+                        var by = JArray.Parse(t.text).OfType<JObject>().ToDictionary(o => (string)o["id"], o => ((JArray)o["blocks"]).OfType<JObject>().ToList());
+                        rbLang = rulebook.Select(c => !by.ContainsKey(c.id) ? c : new Chapter { id = c.id, t = c.t, en = c.en, n = c.n, sum = c.sum, tease = c.tease, blocks = by[c.id],
+                            plain = Plain(c.t + "\n" + string.Join("\n", by[c.id].Select(b => b.ToString()))) }).ToList();
+                    }
+                }
+                return rbLang;
+            }
+        }
     }
 
     // 기기에 남는 읽기 상태(웹 localStorage etherion.chronicle · etherion.kailan과 같은 뜻)
@@ -87,9 +108,10 @@ namespace Etherion.Client
         Reading R { get { return Reading.Shared; } }
         List<Reading.Chapter> Book { get { return R.Book(Kind); } }
 
+        readonly NoLangArea noLang;
         public BookScreen(RectTransform parent, GameData d) : base(d)
         {
-            root = Gfx.Fill(Gfx.Node(parent, "Book"));
+            root = Gfx.Fill(Gfx.Node(parent, "Book")); noLang = root.gameObject.AddComponent<NoLangArea>(); noLang.enabled = false;   // 연대기는 말을 바꾸지 않음(웹 cr-overlay)
             var night = Gfx.Image(root, "Night", null, Theme.Night); Gfx.Fill(night.rectTransform);
             bg = Gfx.Image(root, "Bg", ArtLib.Ui("menu/menu_bg"), Color.white);
             var shade = Gfx.Image(root, "Shade", null, new Color(.02f, .02f, .04f, .82f)); Gfx.Fill(shade.rectTransform);
@@ -117,7 +139,7 @@ namespace Etherion.Client
         public void Go(string kind, string at = null)
         {
             if (kind != Kind) { find.Value = ""; lastFind = ""; }
-            Kind = kind ?? "manual"; NoLang = Kind == "chronicle";
+            Kind = kind ?? "manual"; noLang.enabled = Kind == "chronicle";
             var L = Book;
             if (at == null && Kind == "chronicle") at = ReadState.Last();
             var c = L.FirstOrDefault(x => x.id == at) ?? L[0];

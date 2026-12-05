@@ -55,6 +55,7 @@ namespace Etherion.Client
         static readonly Dictionary<string, string> kwTo = new Dictionary<string, string>(), kwFrom = new Dictionary<string, string>(), brief = new Dictionary<string, string>();
         static readonly Dictionary<string, string> memo = new Dictionary<string, string>();
         public static readonly HashSet<string> Miss = new HashSet<string>();
+        public static HashSet<string> Left;   // 개발용(Gallery.CaptureMiss): 바꾼 뒤에도 한글이 남은 글을 모음 — null이면 모으지 않음
         static Regex kwRe;
         static bool ready;
 
@@ -108,6 +109,7 @@ namespace Etherion.Client
             string hit;
             if (memo.TryGetValue(s, out hit)) return hit;
             var r = TrCore(s);
+            if (Left != null && HasHangul(r)) Left.Add(s);
             if (memo.Count > 20000) memo.Clear();
             memo[s] = r;
             return r;
@@ -300,7 +302,13 @@ namespace Etherion.Client
         sealed class Pre : ITextPreprocessor { public string PreprocessText(string text) { return TrRich(text); } }
         static readonly Pre pre = new Pre();
         // 글 조각을 만들 때 부름(Ui.Text · Gfx.Text · CardView) — 한국어면 아무것도 붙이지 않음
-        public static void Attach(TMP_Text t) { if (t != null && On) t.textPreprocessor = pre; }
+        public static void Attach(TMP_Text t)
+        {
+            if (t == null || !On) return;
+            var no = t.GetComponentInParent<NoLangArea>(true);
+            if (no != null && no.enabled) return;   // 이 갈래 아래 글은 그대로(카일란 지도 — 웹 kl-overlay)
+            t.textPreprocessor = pre;
+        }
         // 단추 글: 번역이 길어 넘치면 60%까지 줄여 칸에 맞춤(웹 css/i18n.css의 단추 · 칩 손질 자리)
         public static void Fit(TMP_Text t)
         {
@@ -321,4 +329,10 @@ namespace Etherion.Client
         public static Vector2 Pref(this TMP_Text t, string s) { return t.GetPreferredValues(Pre(t, s)); }
         public static Vector2 Pref(this TMP_Text t, string s, float w, float h) { return t.GetPreferredValues(Pre(t, s), w, h); }
     }
+}
+
+namespace Etherion.Client
+{
+    // 이 물체 아래에 새로 만드는 글 조각은 말을 바꾸지 않음(웹 data-i18n-skip을 단 뿌리)
+    public sealed class NoLangArea : MonoBehaviour { }
 }

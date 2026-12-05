@@ -12,7 +12,7 @@
 | showLogin 로그인 · 메일 코드 · 새 모험가(동의 · 깃발 셋) | `LoginScreen` · `LoginFlow` · `FactionPicks` | ✅ | 필멸자(손님) 단추는 웹처럼 없음 · 서버 닿지 않음 → 연습 대전만 · `login-*.jpg` |
 | 친구 초대(가입 표의 초대 · 체험 덱) | `LoginScreen` 초대 칸 · `DeckEditor` 덱 코드 창 초대 코드 · `LobbyScreen` 체험 띠 · `TrialPanel` · `RoomScreen` 체험 깃발 | ✅ | 가입 결과 글에 체험 덱 안내 · 컴퓨터와 대전 / 온라인 대전(방 깃발 "체험") 모두. `menu_lobby_trial.jpg` · `menu_trial_cards.jpg` · `menu_editor_invite.jpg` · `menu_rooms_trial.jpg` |
 | showSettings(판 밖) 속도 · 연출 · 소리 · 관리자 턴 시간 · 서버 봇 · 계정 관리 | `SettingsPanel`(위 띠 "설정") | ✅ | `menu-settings*.jpg` · `menu-account.jpg` |
-| showSettings 말 바꾸기(i18n — English · 日本語 · 简体中文) | `Lang` · 설정 창 언어 | △ | 7단계 Task 1 — 웹 사전 그대로(웹과 다름 0). Unity에만 있는 글은 보충 사전 진행 중 |
+| showSettings 말 바꾸기(i18n — English · 日本語 · 简体中文) | `Lang` · 설정 창 언어 | ○ | 7단계 Task 1 — 웹 사전 그대로(웹과 다름 0) + Unity에만 있는 화면 글 보충 사전(`tools/unity/i18n_unity.js`) · 룰북은 웹 번역기로 그린 본문. 남은 한국어: 사람 글(이름 · 채팅 · 방 제목 · 공지) · 서버 알림 · 확률 창(웹도 한국어) |
 
 ## 대기실 · 위 띠
 
@@ -81,7 +81,7 @@
 
 ## 남은 것(✗)
 
-- 말 바꾸기(i18n) — 7단계 Task 1에서 진행 중(`docs/superpowers/plans/2026-12-05-unity-finish.md`).
+- 말 바꾸기(i18n) — 7단계 Task 1에서 마침(`docs/superpowers/plans/2026-12-05-unity-finish.md`). 확률 창(js/odds.js 글)은 웹 사전에도 없어 웹처럼 한국어.
 
 ## 확인한 것
 

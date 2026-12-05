@@ -271,7 +271,7 @@ namespace Etherion.Client
             foreach (var raw in CardFns.ItemAbilities(D, src))
             {
                 if (CardFns.IsPinAb(D, raw)) continue;
-                lines.Add(raw + " " + KwDesc(D, raw, c));
+                lines.Add(Lang.On ? Lang.Tr(raw) + " " + Lang.Tr(KwDesc(D, raw, c)) : raw + " " + KwDesc(D, raw, c));   // 말을 바꿀 때는 이름 · 뜻을 따로(웹은 칩 · 뜻이 다른 글 마디)
             }
             if (!string.IsNullOrEmpty(c.text)) lines.Add(c.text);
             return string.Join("\n", lines);

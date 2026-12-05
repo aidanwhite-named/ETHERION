@@ -6,14 +6,15 @@
    카드는 웹 initCards처럼 카드 데이터(server/rules.js 문맥의 CARDS)의 한국어 글을 열쇠로 바꿔 둔다.
    Unity 화면은 글꼴에 없는 「」를 “”로 그리므로(export_meta · export_read), 「」가 든 열쇠는 “” 꼴도 함께 넣는다.
    결과: unity/Assets/Etherion/Resources/i18n/<말>.json = { lang, kw: {ko: 번역}, exact: {ko: 번역}, pat: [[ko, 번역]…], brief: {id: b} }
-     exact = TERM → KW → 화면 글 → 카드 차례로 덮어 쓴 표(웹 init 다음 initCards와 같은 차례 — 같은 열쇠면 카드 글이 이긴다)
+     exact = TERM → KW → 화면 글 → Unity 보충(i18n_extra.js · 웹에 없는 열쇠만) → 카드 차례로 덮어 쓴 표(웹 init 다음 initCards와 같은 차례 — 같은 열쇠면 카드 글이 이긴다)
    --check: 쓰지 않고, 지금 파일과 다르면 종료 코드 1 */
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const ROOT = path.join(__dirname, "../..");
 const OUT = path.join(ROOT, "unity/Assets/Etherion/Resources/i18n");
 const R = require(path.join(ROOT, "server/rules.js")).load();
-const CARDS = vm.runInContext("CARDS", R.ctx);
+const CARDS = vm.runInContext("CARDS", R.ctx), GROUPS = vm.runInContext("GROUPS", R.ctx);
+const { extra } = require("./i18n_extra.js");
 const LANGS = { en: 0, ja: 1, zh: 2 };
 
 function load(file) {
@@ -34,6 +35,12 @@ function build(lang) {
   const U = load(`ui.${lang}.js`);
   for (const [k, v] of Object.entries(U)) {
     if (v == null) continue;
+    if (/\{\d+\}/.test(k)) { pat.push([k, v]); const q = quoteAlt(k); if (q !== k) pat.push([q, v]); }
+    else put(k, v);
+  }
+  // Unity에만 있는 화면 글(tools/unity/i18n_extra.js) — 웹 화면 글 사전 뒤에 이어 붙인 것과 같음(웹에 같은 열쇠가 있으면 웹 것)
+  for (const [k, v] of Object.entries(extra(lang, G, GROUPS))) {
+    if (Object.prototype.hasOwnProperty.call(U, k)) continue;
     if (/\{\d+\}/.test(k)) { pat.push([k, v]); const q = quoteAlt(k); if (q !== k) pat.push([q, v]); }
     else put(k, v);
   }

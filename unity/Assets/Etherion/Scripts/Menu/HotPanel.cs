@@ -30,12 +30,11 @@ namespace Etherion.Client
             if (line != null) Gfx.Outline(i.rectTransform, line.Value);
             return i;
         }
-        protected bool NoLang;   // 7단계: 이 판의 Txt 글은 말을 바꾸지 않음(연대기 · 카일란 — 웹 cr-overlay · kl-overlay data-i18n-skip)
         protected TMP_Text Txt(Transform p, Rect r, string text, float size, Color c, TextAlignmentOptions al = TextAlignmentOptions.MidlineLeft, bool wrap = false)
         {
             // 한 줄 글은 넘치면 … — 단, 칸 높이가 줄 높이보다 작으면 TMP가 줄을 통째로 숨기므로 높이를 줄 높이까지 늘린다(가운데 맞춤)
             float need = size * 1.6f; if (!wrap && r.height < need) r = new Rect(r.x, r.y - (need - r.height) / 2, r.width, need);
-            var t = Gfx.Text(p, "T", Theme.Body, size, c, al); Gfx.Place(t.rectTransform, r); if (NoLang) Lang.Skip(t); t.text = text;
+            var t = Gfx.Text(p, "T", Theme.Body, size, c, al); Gfx.Place(t.rectTransform, r); t.text = text;
             if (wrap) t.textWrappingMode = TextWrappingModes.Normal; else t.overflowMode = TextOverflowModes.Ellipsis;
             return t;
         }
