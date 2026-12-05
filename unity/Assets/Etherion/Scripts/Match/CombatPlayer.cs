@@ -35,6 +35,7 @@ namespace Etherion.Client
         public Step LastStep { get; private set; }
         public event Action<CombatRun, FxCoin> Clash;
         public event Action<FxSpellCoin> SpellCoin;
+        public Func<CoinAsk, bool> Script;   // 6단계 Task 8 다시보기: 남은 내 물음을 기록대로 답한다(없으면 "아니요")
         FxCoin waitClash;
         public event Action Finished;
 
@@ -106,7 +107,7 @@ namespace Etherion.Client
         void End()
         {
             // 남은 내 물음(창 없이 재생한 경우)은 "아니요" — 판은 묻지 않은 것과 같다
-            while (run.Pending != null && run.PendingPlayer == session.Me) session.AnswerCoin(false);
+            while (run.Pending != null && run.PendingPlayer == session.Me) session.AnswerCoin(Script != null && Script(run.Pending));
             Playing = false;
             tw.Clear(); mo.Clear();
             View = null;

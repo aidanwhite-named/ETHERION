@@ -54,7 +54,14 @@ namespace Etherion.Client
         ResumeRunner replay;
         string level = "normal";
         string savedKey;
-        bool Replaying { get { return replay != null && !replay.Live; } }
+        bool Replaying { get { return replay != null && !replay.Live && !viewing; } }
+        // 6단계 Task 8: 다시보기 — 기록대로 사람 수를 천천히 둔다(입력 · 멀리건 창 · 턴 시계 · 저장 없음, 나가도 항복 아님)
+        bool viewing; ReplayRec viewRec; float viewNextAt, speedBefore = 1; ReplayBar replayBar;
+        ResumeData curMeta;
+        public bool Viewing { get { return viewing; } }
+        public bool ViewDone { get { return viewing && replay != null && replay.Live; } }
+        public ReplayBar Bar { get { return replayBar; } }
+        public System.Action ReplayExit;   // 다시보기에서 나가면(없으면 처음으로)
 
         // ── Task 13: PlayMode 시험 손잡이 — 입력은 화면 길 그대로(PrepInput.Execute · 멀리건 창 닫기 · 확인 창 고르기) ──
         public static MatchScreen Live { get; private set; }
@@ -106,6 +113,10 @@ namespace Etherion.Client
             menus.LaunchAi = r => { lastLaunch = r; start.Hide(); NewGame(r, false); };
             menus.PendingResume = ResumeStore.Load;
             menus.Resume = r => { start.Hide(); NewGame(r); };
+            menus.PlayReplay = PlayReplay;
+            replayBar = new ReplayBar(canvasRoot, D);
+            replayBar.SpeedPicked = sp => { Pace.Speed = sp; if (input != null) input.Refresh(); };
+            replayBar.Exit = GoHome;
             start.Hide();   // 시작 화면은 타이틀 뒤(연습 대전)에서만
             menus.ShowTitle();
             start.RunSelfCheck(D);
@@ -140,8 +151,23 @@ namespace Etherion.Client
         void NewGame(ResumeData resume) { NewGame(resume, resume != null); }
 
         // resume이 있으면 그 판을 같은 시드로 열고 기록을 다시 둔 뒤 손을 넘긴다(ResumeRunner)
-        void NewGame(ResumeData given, bool isResume)
+        public void PlayReplay(ReplayRec r)
         {
+            if (r == null || r.data == null) return;
+            if (!viewing) speedBefore = Pace.Speed;
+            viewRec = r; Pace.Speed = 1;
+            menus.HideForMatch(); start.Hide();
+            NewGame(r.data, false, true);
+            ShowBar();
+        }
+
+        void ShowBar() { var L = board.Layout; replayBar.Show(Size, viewRec, Pace.Speed, L.toolBar, L.midbar, L.readyBox); }
+
+        void NewGame(ResumeData given, bool isResume, bool view = false)
+        {
+            if (viewing && !view) Pace.Speed = speedBefore;
+            viewing = view; viewNextAt = 0;
+            if (!view) replayBar.Hide();
             var resume = isResume ? given : null;
             var g = D.Manifest.groups;
             var meta = given ?? new ResumeData
@@ -150,19 +176,19 @@ namespace Etherion.Client
                 g0 = start.MyGroup, g1 = start.OppGroup ?? g[Random.Range(0, g.Count)], level = start.Level,
             };
             var cfg = ResumeStore.Cfg(D, meta);
-            level = meta.level ?? "normal";
+            level = meta.level ?? "normal"; curMeta = meta;
             string lv = level; int sims = hardSims;
             Detach();
-            if (!isResume) ResumeStore.Clear();
+            if (!isResume && !view) ResumeStore.Clear();
             savedKey = null;
             session = new MatchSession(D, cfg, Human, i => lv == "hard" ? (IMoveSource)new AiHard(sims) : new AiNormal(), MainThread.Post);
-            replay = resume != null ? new ResumeRunner(session, ResumeStore.Entries(resume), resume.turn, resume.need) : null;
+            replay = resume != null ? new ResumeRunner(session, ResumeStore.Entries(resume), resume.turn, resume.need) : view ? new ResumeRunner(session, ResumeStore.Entries(given)) : null;
             board.gameObject.SetActive(true);
             Bgm.Scene("play");
             if (input == null)
             {
                 input = PrepInput.Attach(board, session);
-                input.Blocked = () => start.Open || menus.Open || mull.Open || result.Open || banner.Active || quitting || coinPanel.Open || spellPanel.Open || Replaying || rotate.Visible;
+                input.Blocked = () => start.Open || menus.Open || mull.Open || result.Open || banner.Active || quitting || coinPanel.Open || spellPanel.Open || Replaying || viewing || rotate.Visible;
                 input.OnBack = Back;
                 input.HandLocked = () => now < handHold;
                 input.Decorate = Decorate;
@@ -177,6 +203,7 @@ namespace Etherion.Client
             busyUntil = now; mullOpenAt = -1; aiNextAt = -1; overAt = -1; clockHold = handHold = now;
             if (player != null) player.Stop();
             player = new CombatPlayer(session, board, input.Refresh);
+            if (view) { var rr = replay; player.Script = q => rr.CoinAnswer(q); }
             player.Finished += () => { busyUntil = Mathf.Max(busyUntil, now + Pace.T(Pace.AfterCombat)); };
             player.Clash += OnClash;
             player.SpellCoin += OnSpellCoin;
@@ -213,7 +240,7 @@ namespace Etherion.Client
         // 저장(이어하기): 사람 차례가 올 때마다 · 앱이 내려가거나 꺼질 때
         void SaveResume(bool force)
         {
-            if (session == null || Replaying || quitting) return;
+            if (session == null || Replaying || viewing || quitting) return;
             var m = session.M;
             if (m.phase == "over" || m.vlog == null) return;
             var n = session.Need;
@@ -235,7 +262,7 @@ namespace Etherion.Client
                     if (input != null && input.Ask.Open) input.Ask.Choose(0);
                     else if (coinPanel.Flow != null) coinPanel.Flow.Close();
                     break;
-                case BackAct.AskSurrender: if (!quitting && !Replaying) AskExit(); break;
+                case BackAct.AskSurrender: if (viewing) GoHome(); else if (!quitting && !Replaying) AskExit(); break;
                 case BackAct.QuitHint: homeToast.Show("한 번 더 누르면 게임을 끝냅니다.", Size); break;
                 case BackAct.Quit: Application.Quit(); break;
             }
@@ -278,7 +305,8 @@ namespace Etherion.Client
         // 코인 맞붙음 걸음: 창을 열고, 닫히면 남은 내 물음을 "아니요"로 답한 뒤 재생을 잇는다
         void OnClash(CombatRun run, Etherion.Core.Combat.FxCoin c)
         {
-            coinBridge = new CoinBridge(session, run, c);
+            var rr = replay;
+            coinBridge = new CoinBridge(session, run, c, viewing && rr != null ? (System.Func<CoinAsk, bool>)(q => rr.CoinAnswer(q)) : null);
             var flow = new CoinFlow(coinBridge.Sides[0], coinBridge.Sides[1], Human, coinBridge, 1 / Pace.Speed,
                 PlayerPrefs.GetString(PrefAuto, "off") == "on", PlayerPrefs.GetString(PrefNoFlip, "off") == "on");
             coinPanel.Show(flow, Size);
@@ -322,7 +350,24 @@ namespace Etherion.Client
             if (e.StartsWith("sfx:", System.StringComparison.Ordinal)) { Sfx.Play(e.Substring(4)); return; }
             if (e.StartsWith("ether:", System.StringComparison.Ordinal)) input.ShowToast(e.EndsWith(":" + Human, System.StringComparison.Ordinal) ? "에테르 1로 코인을 다시 던졌습니다." : "상대가 에테르 1로 코인을 다시 던졌습니다.");
         }
-        void OnOver() { overAt = now + Pace.T(Pace.BeforeResult); ResumeStore.Clear(); }
+        void OnOver()
+        {
+            overAt = now + Pace.T(Pace.BeforeResult);
+            if (viewing) return;
+            ResumeStore.Clear();
+            KeepReplay();
+        }
+
+        // 다시보기로 남긴다(컴퓨터와 대전 · 끝까지 둔 판만 — 나가기(항복)로 끝난 판은 기록이 중간에 끊긴다)
+        void KeepReplay()
+        {
+            if (session == null || quitting || curMeta == null) return;
+            var m = session.M;
+            if (m.vlog == null || !m.cfg.seed.HasValue) return;
+            var d = ResumeStore.From(m.cfg, level, m.vlog, ResumeStore.NowMs, m.turn);
+            d.c0 = curMeta.c0; d.c1 = curMeta.c1; d.n0 = curMeta.n0; d.n1 = curMeta.n1;
+            ReplayStore.Add(new ReplayRec { at = d.savedAt, who = Online.LoggedIn ? (string)Online.Net.Me["id"] : "", won = m.winner == Human, turn = m.turn, data = d });
+        }
         static void OnFailed(System.Exception e) { Debug.LogException(e); }
 
         // 지난 판의 알림을 끊는다(나가기 · 다시)
@@ -375,7 +420,7 @@ namespace Etherion.Client
             ui.thinking = session.AiThinking || session.PendingAiActs != null;
             ui.speedLabel = "×" + Pace.Speed.ToString("0.#");
             ui.fxLabel = FxTier.Name(FxTier.Current);
-            ui.tools = true;
+            ui.tools = !viewing;   // 다시보기는 띠(ReplayBar)가 속도 · 나가기
         }
 
         void AskExit()
@@ -392,6 +437,9 @@ namespace Etherion.Client
 
         void GoHome()
         {
+            bool wasView = viewing;
+            if (viewing) { viewing = false; Pace.Speed = speedBefore; }
+            replayBar.Hide();
             if (player != null) player.Stop();
             coinPanel.Hide(); spellPanel.Hide(); coinBridge = null;
             Detach();
@@ -399,7 +447,9 @@ namespace Etherion.Client
             mull.Close(false); result.Hide(); banner.Hide(); banners.Clear();
             board.gameObject.SetActive(false);
             replay = null;
-            if (menus.WantsHome) menus.Home(); else ShowStart();
+            if (wasView && ReplayExit != null) ReplayExit();
+            else if (wasView && menus.WantsHome) menus.ShowJournal("replay");
+            else if (menus.WantsHome) menus.Home(); else ShowStart();
             Bgm.Scene("title");
         }
 
@@ -447,6 +497,7 @@ namespace Etherion.Client
             TickReplay();
             SaveResume(false);
             if (Replaying) return;
+            TickView();
             var n = session.Need;
 
             // 띠: 앞 일이 끝난 뒤 차례로
@@ -459,7 +510,7 @@ namespace Etherion.Client
             }
 
             // 멀리건
-            if (n.kind == NeedKind.Mulligan && n.who == Human && !mull.Open && mullOpenAt >= 0 && now >= mullOpenAt)
+            if (n.kind == NeedKind.Mulligan && n.who == Human && !viewing && !mull.Open && mullOpenAt >= 0 && now >= mullOpenAt)
             {
                 mullOpenAt = float.MaxValue;
                 mull.Show(session.M, session.M.players[Human], Size);
@@ -491,9 +542,9 @@ namespace Etherion.Client
                 var m = session.M;
                 string ck = m.turn + ":" + m.phase;
                 if (ck != clockKey) { clockKey = ck; turnClock.Reset(); }
-                bool run = input.Ctrl && !input.Ask.Open && !banner.Active && banners.Count == 0 && now >= clockHold && !mull.Open;
+                bool run = !viewing && input.Ctrl && !input.Ask.Open && !banner.Active && banners.Count == 0 && now >= clockHold && !mull.Open;
                 string before = turnClock.Text;
-                if (turnClock.Tick(dt, run)) input.TimeUp();
+                if (turnClock.Tick(dt, run)) { if (!viewing) input.TimeUp(); }
                 else if (input.Ctrl && turnClock.Text != before) input.Refresh();
             }
 
@@ -501,8 +552,27 @@ namespace Etherion.Client
             if (session != null && overAt >= 0 && now >= overAt && !quitting)
             {
                 overAt = -1;
-                result.Show(session.M, Human, Size);
+                if (viewing) result.Show(session.M, Human, Size, "처음부터 다시", "나가기");
+                else result.Show(session.M, Human, Size);
             }
+        }
+
+        // 다시보기: 앞 일(띠 · 드로우 · 전투 · 컴퓨터 수 · 코인 창)이 다 끝난 뒤 박자마다 기록의 사람 수 하나
+        void TickView()
+        {
+            if (viewing && replayBar.Open && replayBar.Canvas != Size && !result.Open) ShowBar();   // 창 크기가 바뀌면 판 배치를 따라
+            if (!viewing || replay == null || replay.Live || session == null) return;
+            if (now < viewNextAt || now < busyUntil || banner.Active || banners.Count > 0 || coinPanel.Open || spellPanel.Open) return;
+            if (player != null && player.Playing) return;
+            if (session.PendingAiActs != null) return;
+            var n = session.Need;
+            if (replay.ViewStep())
+            {
+                var la = session.M.vlog != null && session.M.vlog.Count > 0 ? session.M.vlog[session.M.vlog.Count - 1] : null;
+                viewNextAt = now + Pace.T(n.kind == NeedKind.Prep && la != null && la.t == "act" ? Pace.AiBeat(la.fn) : Pace.AiEnd);
+                input.Refresh();
+            }
+            else if (replay.Live && session.M.phase != "over") input.ShowToast("기록이 여기서 끝납니다.");
         }
 
         void Mulligan(List<int> back)
@@ -523,6 +593,12 @@ namespace Etherion.Client
             }
             if (demo.Open) { var fd = PointerFrame.Read(canvasRoot); if (fd.any && fd.up && demo.Tap(fd.at)) ShowStart(); return; }
             if (menus.Open) { var fl = PointerFrame.Read(canvasRoot); menus.Pointer(fl); return; }
+            if (viewing && replayBar.Open && !result.Open)
+            {
+                var fv = PointerFrame.Read(canvasRoot);
+                if (fv.any && fv.up && replayBar.Tap(fv.at)) return;
+                if (!coinPanel.Open) return;
+            }
             if (!(start.Open || mull.Open || result.Open || coinPanel.Open)) return;
             var f = PointerFrame.Read(canvasRoot);
             if (coinPanel.Open) { if (f.any && f.up) coinPanel.Tap(f.at); return; }
@@ -548,7 +624,8 @@ namespace Etherion.Client
             if (result.Open)
             {
                 var r = result.Tap(f.at);
-                if (r == "again") Again(); else if (r == "home") GoHome();
+                if (r == "again") { if (viewing) PlayReplay(viewRec); else Again(); }
+                else if (r == "home") GoHome();
             }
         }
 

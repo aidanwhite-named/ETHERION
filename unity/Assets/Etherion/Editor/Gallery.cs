@@ -832,6 +832,71 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 6단계 Task 8: 퀘스트 수첩(일일 · 주간 / 업적 · 칭호 / 카드 도감 / 온라인 등급 / 다시보기) · 다시보기 띠
+        public static void CaptureJournal()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var g = D.Manifest.groups; string f = g[1], f2 = g[4 % g.Count];
+            var size = new Vector2(1600, 720);
+            long now = ShopData.NowMs;
+            var J = JournalData.J;
+            JObject Q(int k, string kind, int n, bool done, bool got, string flag = null)
+            {
+                var d = (JObject)J[kind][k]; int goal = (int)d["goal"];
+                var q = new JObject { ["id"] = d["id"], ["n"] = done ? goal : System.Math.Min(n, goal - 1), ["goal"] = goal, ["gold"] = d["gold"], ["done"] = done, ["got"] = got };
+                if (d.Value<bool?>("flag") == true) q["flag"] = flag ?? f;
+                return q;
+            }
+            JObject Me()
+            {
+                var col = new JObject(); var jd = new JournalData(D, null); int i = 0;
+                foreach (var id in jd.BookPool(f)) { col[id] = i % 5 == 0 ? 0 : i % 3 == 0 ? 1 : 3; i++; }
+                i = 0; foreach (var id in jd.BookPool(f2)) { if (i++ % 3 == 0) col[id] = 1; }
+                var me = JObject.FromObject(new { id = "가람", gold = 12840, group = f });
+                me["xp"] = 4200000; me["owned"] = new JObject { [f] = true, [f2] = true }; me["collection"] = col;
+                var daily = (J["daily"] as JArray).Count; var weekly = (J["weekly"] as JArray).Count;
+                me["quests"] = new JObject
+                {
+                    ["daily"] = new JArray(Q(0, "daily", 1, true, true), Q(1 % daily, "daily", 1, true, false), Q(2 % daily, "daily", 1, false, false)),
+                    ["weekly"] = new JArray(Q(0, "weekly", 3, false, false), Q(1 % weekly, "weekly", 1, false, false, f2), Q(2 % weekly, "weekly", 0, true, false)),
+                    ["stars"] = 9, ["starGot"] = new JArray(0), ["reroll"] = 0,
+                };
+                me["ach"] = new JObject { ["c"] = new JObject { ["matches"] = 48, ["wins"] = 27, ["quests"] = 14, ["streak"] = 3 }, ["flags"] = new JObject { [f] = true, [f2] = true }, ["got"] = new JObject { ["m1"] = now - 9e8, ["w1"] = now - 9e8, ["m25"] = now - 3e8 } };
+                me["titles"] = new JArray("flag:" + f, "starkeeper"); me["title"] = "flag:" + f;
+                me["rank"] = new JObject { ["season"] = "2026-12", ["pts"] = 260, ["w"] = 11, ["l"] = 6, ["bestTier"] = 2, ["prev"] = new JObject { ["season"] = "2026-11", ["best"] = 3, ["got"] = false } };
+                me["book"] = new JObject { ["got"] = new JArray(f + ":25") };
+                return me;
+            }
+            List<ReplayRec> Reps()
+            {
+                ReplayRec R(int i, string g0, string g1, bool won, int turn, string lv) { return new ReplayRec { at = now - i * 5400000L, who = "가람", won = won, turn = turn, data = new ResumeData { g0 = g0, g1 = g1, level = lv } }; }
+                return new List<ReplayRec> { R(0, f, g[2], true, 14, "normal"), R(1, f, g[5 % g.Count], false, 19, "hard"), R(3, f2, g[0], true, 11, "normal"), R(9, f, g[3], true, 16, "hard") };
+            }
+            JournalScreen Make(RectTransform root, string tab)
+            {
+                var me = Me();
+                var s = new JournalScreen(root, D); s.Replays = Reps; s.Show(size, me, null, tab);
+                var b = new TopBar(root); b.Current = "journal"; b.JournalReady = new JournalData(D, me).Ready; b.Show(size, me, "퀘스트 수첩", true);
+                return s;
+            }
+            Shot(Path.Combine(dir, "menu_journal.png"), 1600, 720, root => Make(root, "quest"));
+            Shot(Path.Combine(dir, "menu_journal_ach.png"), 1600, 720, root => Make(root, "ach"));
+            Shot(Path.Combine(dir, "menu_journal_book.png"), 1600, 720, root => Make(root, "book"));
+            Shot(Path.Combine(dir, "menu_journal_rank.png"), 1600, 720, root => Make(root, "rank"));
+            Shot(Path.Combine(dir, "menu_journal_replay.png"), 1600, 720, root => Make(root, "replay"));
+            Match snap = null;
+            Headless.Play(D, Cfg(D, 5), new AiNormal(), new AiNormal(), (m, ev) =>
+            {
+                if (ev.t != "ai" || snap != null || ev.who != 1 || m.turn < 5) return;
+                if (m.players.Sum(p => p.field.Count(u => u != null)) >= 4) snap = m.CloneLive(() => 0.5);
+            });
+            Shot(Path.Combine(dir, "menu_replay_bar.png"), 1600, 720, root =>
+            {
+                var bv = BoardView.Create(root); bv.Render(snap, 0); var L = bv.Layout;
+                var bar = new ReplayBar(root, D); bar.Show(size, Reps()[0], 2, L.toolBar, L.midbar, L.readyBox);
+            });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

@@ -18,23 +18,18 @@ namespace Etherion.Client
     //   [거래 올리기] · [참여하기]는 거래 꾸리기 창(방식 · 기한 · 한마디 · 내놓을 것 ⇄ 받고 싶은 것 · 카드 고르기 · 조각).
     //   모든 거래는 서버(/api/trade의 TradeLocal)가 맡고 정산한다 — 기기는 보여 주고 미리 검사할 뿐. 실시간 거래는 TradeLive(서버 중계).
     //   화면은 그릴 때마다 조각을 새로 만들고(거래는 많지 않다), 누를 자리(Hot)를 함께 적어 둔다. 글 칸(TextBox)만 오래 산다.
-    public sealed class TradeScreen
+    public sealed class TradeScreen : HotPanel
     {
         const float SideW = 300;
-        readonly GameData D;
         readonly RectTransform root, side, page, win, inputs;
         readonly Image bg;
         readonly TextBox boardQ, noteBox, shGive, shWant, qGive, qWant, liveCode, liveSh, liveQ;
         readonly Dictionary<TextBox, string> seen = new Dictionary<TextBox, string>();
         public readonly TradeLive Live;
 
-        sealed class Scroller { public string key; public Rect clip; public RectTransform content; public float scroll, height; public void Clamp() { scroll = Mathf.Clamp(scroll, 0, Mathf.Max(0, height - clip.height)); content.anchoredPosition = new Vector2(0, scroll); } }
-        sealed class Hot { public string key; public Rect r; public Scroller s; public Action a; }
         readonly List<Hot> sideHots = new List<Hot>(), pageHots = new List<Hot>(), winHots = new List<Hot>();
         readonly List<Scroller> pageScr = new List<Scroller>(), winScr = new List<Scroller>();
-        readonly Dictionary<string, float> keepScroll = new Dictionary<string, float>();
         readonly List<(TMP_Text t, double ends)> timers = new List<(TMP_Text, double)>();
-        List<Hot> cur; List<Scroller> curScr;
 
         public sealed class Pick { public string type = "all", grade = ""; public int lim = 60; }
         public sealed class Comp
@@ -73,9 +68,8 @@ namespace Etherion.Client
         ShopMeta.Trade T { get { return ShopMeta.Shared.trade; } }
         double Now { get { return ShopData.NowMs + ServerOff; } }
 
-        public TradeScreen(RectTransform parent, GameData d)
+        public TradeScreen(RectTransform parent, GameData d) : base(d)
         {
-            D = d;
             root = Gfx.Fill(Gfx.Node(parent, "Trade"));
             var night = Gfx.Image(root, "Night", null, Theme.Night); Gfx.Fill(night.rectTransform);
             bg = Gfx.Image(root, "Bg", ArtLib.Ui("shop/shop_lindear"), Color.white);
@@ -162,47 +156,8 @@ namespace Etherion.Client
         public void Draw() { if (!Open) return; DrawSide(); DrawPage(); DrawWin(); }
 
         // ── 그리는 조각 ──
-        static void Kill(RectTransform r) { for (int i = r.childCount - 1; i >= 0; i--) { var g = r.GetChild(i).gameObject; if (Application.isPlaying) { g.SetActive(false); UnityEngine.Object.Destroy(g); } else UnityEngine.Object.DestroyImmediate(g); } }
-        static string Esc(string s) { return LobbyChat.Plain(s ?? ""); }
-        static string Hex(Color c) { return "#" + ColorUtility.ToHtmlStringRGB(c); }
-        Color GradeColor(string g) { Color c; return g != null && D.T.GRADES.ContainsKey(g) && ColorUtility.TryParseHtmlString(D.T.GRADES[g].color ?? "", out c) ? c : Theme.Gold; }
         static Color KindColor(string k) { return k == "auction" ? Theme.Ether : k == "live" ? Theme.Good : Theme.Gold; }
 
-        Image Box(Transform p, Rect r, Color c, Color? line = null)
-        {
-            var i = Gfx.Image(p, "Box", Gfx.Rounded(), c); Gfx.Place(i.rectTransform, r);
-            if (line != null) Gfx.Outline(i.rectTransform, line.Value);
-            return i;
-        }
-        TMP_Text Txt(Transform p, Rect r, string text, float size, Color c, TextAlignmentOptions al = TextAlignmentOptions.MidlineLeft, bool wrap = false)
-        {
-            // 한 줄 글은 넘치면 … — 단, 칸 높이가 줄 높이보다 작으면 TMP가 줄을 통째로 숨기므로 높이를 줄 높이까지 늘린다(가운데 맞춤)
-            float need = size * 1.6f; if (!wrap && r.height < need) r = new Rect(r.x, r.y - (need - r.height) / 2, r.width, need);
-            var t = Gfx.Text(p, "T", Theme.Body, size, c, al); Gfx.Place(t.rectTransform, r); t.text = text;
-            if (wrap) t.textWrappingMode = TextWrappingModes.Normal; else t.overflowMode = TextOverflowModes.Ellipsis;
-            return t;
-        }
-        void HotAdd(string key, Rect r, Action a, Scroller s = null) { cur.Add(new Hot { key = key, r = r, s = s, a = a }); }
-        FlatButton Btn(Transform p, Rect r, string text, bool primary, bool enabled, string key, Action a, Scroller s = null, float size = 15)
-        {
-            var b = new FlatButton(p, "B_" + key, text, size); b.Place(r); b.Enabled = enabled; b.Style(primary);
-            if (enabled) HotAdd(key, r, a, s);
-            return b;
-        }
-        float Chip(Transform p, float x, float y, string text, bool on, Color accent, string key, Action a, Scroller s = null, float h = 28, bool enabled = true)
-        {
-            var c = new FilterChip(p, "C_" + key, 13); float w = c.Want(text); c.Enabled = enabled; c.Place(new Rect(x, y, w, h)); c.Style(on, accent);
-            if (enabled) HotAdd(key, new Rect(x, y, w, h), a, s);
-            return w;
-        }
-        TMP_Text Tag(Transform p, float x, float y, string text, Color c)
-        {
-            var t = Gfx.Text(p, "Tag", Theme.Body, 12, c, TextAlignmentOptions.Center); t.text = text;
-            float w = t.GetPreferredValues(text).x + 16;
-            var b = Box(p, new Rect(x, y, w, 22), new Color(c.r * .25f, c.g * .22f, c.b * .18f, .95f), new Color(c.r, c.g, c.b, .8f));
-            t.transform.SetParent(b.transform, false); Gfx.Fill(t.rectTransform);
-            return t;
-        }
         TMP_Text Timer(Transform p, Rect r, double ends, float size = 14)
         {
             var t = Txt(p, r, "", size, Theme.Ink, TextAlignmentOptions.MidlineRight);
@@ -210,28 +165,7 @@ namespace Etherion.Client
             return t;
         }
         void SetTimer(TMP_Text t, double ends) { double ms = ends - Now; t.text = ms <= 0 ? "<color=#ef6a5c><b>마감</b></color>" : "<color=" + (ms < 600000 ? "#ef6a5c" : "#f6e2a8") + "><b>" + TradeData.Left(ms) + "</b></color> <size=80%><color=#8a8577>남음</color></size>"; }
-        Scroller Scroll(Transform p, string key, Rect clip, float height)
-        {
-            var node = Gfx.Node(p, "Clip_" + key); Gfx.Place(node, clip); node.gameObject.AddComponent<RectMask2D>();
-            var hit = Gfx.Image(node, "Hit", null, new Color(0, 0, 0, 0)); Gfx.Fill(hit.rectTransform);
-            var content = Gfx.Node(node, "Content"); Gfx.Place(content, new Rect(0, 0, clip.width, Mathf.Max(height, clip.height)));
-            var s = new Scroller { key = key, clip = clip, content = content, height = height };
-            float k; if (keepScroll.TryGetValue(key, out k)) s.scroll = k;
-            s.Clamp(); curScr.Add(s);
-            return s;
-        }
         // 카드 한 장(장수 · 빼기 단추 · 꼬리표)
-        CardView Card(Transform p, float x, float y, float w, string id, int n = 1, string minusKey = null, Action minus = null, Scroller s = null, string tag = null, float alpha = 1)
-        {
-            var cv = CardView.Create(p, CardSize.Hand); cv.SetWidth(w);
-            var r = new Rect(x, y, w, w * CardView.Ratio); Gfx.Place((RectTransform)cv.transform, r);
-            if (D.CARDS.ContainsKey(id)) cv.Bind(CardFace.Of(D, D.CARDS[id]));
-            cv.GetComponent<CanvasGroup>().alpha = alpha;
-            if (n > 1) { var b = Box(p, new Rect(x + w - 34, y - 6, 38, 22), new Color(.1f, .08f, .04f, .96f), Theme.Gold); var t = Txt(b.transform, new Rect(0, 0, 38, 22), "×" + n, 13, Theme.GoldHi, TextAlignmentOptions.Center); t.fontStyle = FontStyles.Bold; }
-            if (tag != null) { var b = Box(p, new Rect(x + 4, y + r.height - 24, w - 8, 20), new Color(.05f, .1f, .14f, .94f), Theme.Ether); Txt(b.transform, new Rect(0, 0, w - 8, 20), tag, 11, Theme.Ink, TextAlignmentOptions.Center); }
-            if (minus != null) { var rr = new Rect(x - 6, y - 6, 26, 26); var b = Box(p, rr, new Color(.35f, .1f, .08f, .98f), Theme.Bad); Txt(b.transform, new Rect(0, 0, 26, 26), "−", 18, Color.white, TextAlignmentOptions.Center); HotAdd(minusKey, rr, minus, s); }
-            return cv;
-        }
         // 꾸러미: 카드들 + 조각 판. 돌려주는 값 = 쓴 폭
         float Assets(Transform p, float x, float y, JToken a, float w, float lead = 0, string none = "없음", float maxW = 9999)
         {
@@ -728,11 +662,10 @@ namespace Etherion.Client
             if (open && admin) btns.Add(("지금 마감 (시험)", false, "d:force", () => _ = Do("forceEnd", L)));
             btns.Insert(0, ("닫기", false, "d:close2", CloseWin));   // 왼쪽부터: 닫기 · 보조 · 주 단추(맨 오른쪽)
             var ordered = btns.OrderBy(b => b.primary ? 1 : 0).ToList();
-            float total = ordered.Sum(b => Mathf.Max(130, Measure(b.label) + 40) + 10);
+            float total = ordered.Sum(b => Mathf.Max(130, Measure(win, b.label) + 40) + 10);
             float bxx = bx - total;
-            foreach (var b in ordered) { float w = Mathf.Max(130, Measure(b.label) + 40); Btn(win, new Rect(bxx, by, w, 44), b.label, b.primary, true, b.key, b.a); bxx += w + 10; }
+            foreach (var b in ordered) { float w = Mathf.Max(130, Measure(win, b.label) + 40); Btn(win, new Rect(bxx, by, w, 44), b.label, b.primary, true, b.key, b.a); bxx += w + 10; }
         }
-        float Measure(string s) { var t = Gfx.Text(win, "M", Theme.Body, 15, Color.white, TextAlignmentOptions.Center); float w = t.GetPreferredValues(s).x; if (Application.isPlaying) UnityEngine.Object.Destroy(t.gameObject); else UnityEngine.Object.DestroyImmediate(t.gameObject); return w; }
 
         void AskAccept(JObject L, JObject o)
         {
@@ -1002,12 +935,6 @@ namespace Etherion.Client
             downIn = false;
             if (!moved) Tap(f.at);
             moved = false;
-        }
-        static bool In(Hot h, Vector2 p)
-        {
-            if (h.s == null) return h.r.Contains(p);
-            if (!h.s.clip.Contains(p)) return false;
-            return h.r.Contains(new Vector2(p.x - h.s.clip.x, p.y - h.s.clip.y + h.s.scroll));
         }
         public void Tap(Vector2 p)
         {

@@ -26,6 +26,7 @@ namespace Etherion.Client.PlayTests
             PlayerPrefs.SetString("etherion.pref.sfx", "off");
             PlayerPrefs.SetString("etherion.pref.coinAuto", "on");
             PlayerPrefs.SetString("etherion.pref.coinNoFlip", "off");
+            ReplayStore.PathOverride = System.IO.Path.Combine(Application.temporaryCachePath, "replays-test.json");   // 시험 판이 이 기기의 다시보기를 덮지 않게
         }
 
         // Match.unity를 열고 MatchScreen이 시작 화면을 띄울 때까지

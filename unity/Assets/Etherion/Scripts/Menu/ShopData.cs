@@ -24,6 +24,7 @@ namespace Etherion.Client
         // 교역소(js/trade.js TRADE)
         public sealed class Trade { public int maxCards = 6, maxShards = 1000000, maxOpen = 5, minStart = 10, stepMin = 10, noteMax = 60, defDur = 1440, newHours = 24, newMatches = 3, livePendMs = 120000; public double stepRate = .05; public List<(int min, string name)> durations = new List<(int, string)>(); }
         public Trade trade = new Trade();
+        public JObject journal;   // 수첩(js/quests.js · level.js) — JournalData가 읽음
         public sealed class Block { public string h, p; public bool muted; public List<string> cols; public List<List<string>> rows; }
         public sealed class Section { public string key, title; public bool open; public List<Block> blocks = new List<Block>(); }
         public List<Section> odds = new List<Section>();
@@ -40,6 +41,7 @@ namespace Etherion.Client
             foreach (var p in ((JObject)o["cards"]).Properties()) { var a = (JArray)p.Value; m.cards[p.Name] = ((int)a[0], (int)a[1], (int)a[2] == 1); }
             foreach (var x in (JArray)o["known"]) m.known.Add((string)x);
             m.lead = (string)o["lead"];
+            m.journal = o["journal"] as JObject;
             if (o["trade"] is JObject tr)
             {
                 var T = m.trade;

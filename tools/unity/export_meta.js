@@ -4,6 +4,7 @@
      sellRate   SHOP_SELL_RATE (판매 = 상점 값 × 이 비율, 내림)
      grades     SHOP_GRADE_PRICE · SHOP_STOCK (등급별 값 · 처음 재고)
      cards      { id: [기본 값(shopPriceBase), 재고 최대(stockMax), 사고팔 수 있나(shopTradable) 1/0] } — 관리자가 정한 값 · 최대는 서버 스냅샷(shop.c)이 덮는다
+     journal    수첩(js/quests.js · js/level.js): 퀘스트 · 별 자리 · 등급 · 도감 보상 · 칭호 · 업적(v 종류) · 레벨표
      trade      교역소(js/trade.js TRADE): 한쪽 카드 장수 · 조각 상한 · 올려 둘 수 · 경매 시작가 · 입찰 오름 · 한마디 길이 · 기한 · 새 모험가 제한
      fuse       합성소(js/fusion.js · economy.js): 재료 장수 · 인장 · 승화 등급 · 무게 · 운명의 구슬 · UPGRADE_OF(원래 → 강화)
      known      관리자 상점 설정이 처음 생길 때 있던 카드(Store.shopCfg().known — 서버 스냅샷에 known이 없을 때 쓰는 기본)
@@ -56,6 +57,24 @@ const meta = run(`(() => {
   return { trade, fuse, sellRate: SHOP_SELL_RATE, grades: { price: SHOP_GRADE_PRICE, stock: SHOP_STOCK }, cards, known: CARD_LIST.filter(c => !c.base).map(c => c.id) };
 })()`);
 const pilOpen = run("typeof PILGRIM !== 'undefined' && !!PILGRIM.open");
+/* 6단계 Task 8: 수첩(js/quests.js QUEST · 퀘스트 글 · 칭호 · 업적, js/level.js 레벨표). 업적의 v(u)는 함수라 quests.js 글에서 종류를 읽는다:
+   AC("키") → "c:키"(서버가 세는 카운터) · 깃발 수 "flags" · 진영 수 "fac" · 도감 % "book" · 레벨 "level" · 최고 등급 "tier" */
+{
+  const src = fs.readFileSync(path.join(ROOT, "js/quests.js"), "utf8"), kinds = {};
+  for (const m of src.matchAll(/\{ id: "(\w+)", cat:[\s\S]*?\bv: ([^\n]*?) \}/g)) {
+    const v = m[2], ac = /AC\("(\w+)"\)/.exec(v);
+    kinds[m[1]] = ac ? "c:" + ac[1] : /faction/.test(v) ? "fac" : /flags/.test(v) ? "flags" : /questBookPct/.test(v) ? "book" : /questLevel/.test(v) ? "level" : /questBestTier/.test(v) ? "tier" : null;
+    if (!kinds[m[1]]) throw new Error("업적 " + m[1] + ": v 종류를 모름 — " + v);
+  }
+  meta.journal = run(`(() => {
+    const q = d => ({ id: d.id, goal: d.goal, gold: d.gold, flag: !!d.flag, text: d.text({ flag: "@" }).replace("「" + "@" + "」", "{flag}").replace("@", "{flag}") });
+    return { quest: QUEST, daily: QUEST_DAILY.map(q), weekly: QUEST_WEEKLY.map(q), titles: TITLES, achTier: ACH_TIER, pairDaily: typeof REWARD !== "undefined" ? REWARD.pairDaily : 5,
+      ach: ACHIEVEMENTS.map(a => ({ id: a.id, cat: a.cat, tier: a.tier, name: a.name, text: a.text, goal: a.goal, gold: a.gold, title: a.title || null })),
+      level: { max: LEVEL.max, table: LEVEL.table }, resetDow: PILGRIM.resetDow };
+  })()`);
+  for (const a of meta.journal.ach) { a.v = kinds[a.id]; if (!a.v) throw new Error("업적 " + a.id + ": v를 quests.js에서 찾지 못함"); }
+  meta.journal.pilOpen = pilOpen;
+}
 run("if (typeof PILGRIM !== 'undefined') PILGRIM.open = true");   // 섹션 글은 모두 뽑아 두고, 보일지는 open으로
 meta.odds = run("Odds.ORDER").map(k => {
   const html = run(`Odds.SECTIONS.${k}.html(null)`);

@@ -175,6 +175,49 @@ namespace Etherion.Client
             Live = true; return false;
         }
 
+        // 6단계 Task 8 다시보기: 사람 수를 한 번에 하나만 둔다(멀리건 · 준비 행동 하나 · 준비 완료). 전투 · 컴퓨터 수 · 생각 · 띠는 화면이 평소대로 보인다.
+        //   참 = 하나 두었다(다음 수는 박자 뒤), 거짓 = 둘 것이 없다(기다리는 중이거나 끝 — Live를 보라).
+        public bool ViewStep()
+        {
+            if (Live) return false;
+            var n = s.Need;
+            if (n.kind == NeedKind.Over) { Live = true; return false; }
+            if (s.Combat != null || s.PendingAiActs != null || s.AiThinking || s.Paused) return false;
+            if (n.who != Me) return false;
+            DropCoins();
+            if (log.Count == 0) { Live = true; return false; }   // 기록이 끝났다(항복 · 나가기로 끝난 판)
+            if (n.kind == NeedKind.Mulligan)
+            {
+                var e = log[0];
+                if (e.t != "mull") { s.Mulligan(new List<int>()); return true; }
+                log.RemoveAt(0);
+                var hand = s.M.players[Me].hand.Select(h => h.uid).ToList();
+                s.Mulligan((e.u ?? new List<int>()).Where(hand.Contains).ToList());
+                return true;
+            }
+            if (n.kind == NeedKind.Prep)
+            {
+                while (log.Count > 0)
+                {
+                    var e = log[0]; log.RemoveAt(0);
+                    if (e.t == "ready") { s.Ready(); return true; }
+                    if (e.t != "act") continue;
+                    s.Act((m, p) => Apply(m, p, e));
+                    return true;
+                }
+                Live = true; return false;
+            }
+            return false;
+        }
+
+        // 다시보기의 코인 물음: 기록에 이 물음의 "다시 던짐"이 있으면 예(그 줄을 지운다)
+        public bool CoinAnswer(CoinAsk q)
+        {
+            int at = log.FindIndex(e => e.t == "coin" && e.turn == s.M.turn && e.n == q.n && e.uid == q.uid && e.idx == q.idx && (e.p == null || e.p == Me));
+            if (at >= 0) log.RemoveAt(at);
+            return at >= 0;
+        }
+
         // 컴퓨터 쪽 코인 줄 · 이미 지난 코인 줄은 버린다(컴퓨터는 같은 판단을 다시 한다)
         void DropCoins() { while (log.Count > 0 && log[0].t == "coin") log.RemoveAt(0); }
 

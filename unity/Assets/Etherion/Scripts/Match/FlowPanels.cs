@@ -287,9 +287,10 @@ namespace Etherion.Client
         }
         public bool Open { get { return root.gameObject.activeSelf; } }
         public string Head { get { return head.text; } }
-        public void Show(Match m, int me, Vector2 canvas)
+        public void Show(Match m, int me, Vector2 canvas, string againText = "다시", string homeText = "처음으로")
         {
             root.gameObject.SetActive(true); root.SetAsLastSibling();
+            again.label.text = againText; home.label.text = homeText;
             float w = 560, h = 300; pr = new Rect((canvas.x - w) / 2, (canvas.y - h) / 2, w, h);
             Gfx.Place(panel, pr);
             bool win = m.winner.HasValue && m.winner.Value == me, draw = !m.winner.HasValue;

@@ -18,9 +18,11 @@ namespace Etherion.Client
         readonly int[] uid = new int[2];
         public readonly CoinSideIn[] Sides = new CoinSideIn[2];
 
-        public CoinBridge(MatchSession s, CombatRun run, FxCoin c)
+        // script(6단계 Task 8 다시보기): 내 물음도 기록대로 먼저 답하고, 두 쪽 모두 컴퓨터처럼(창이 고른 것을 보여 주기만) 연다
+        public CoinBridge(MatchSession s, CombatRun run, FxCoin c, System.Func<CoinAsk, bool> script = null)
         {
             this.s = s; this.run = run; n = c.n;
+            if (script != null) while (MineHere) s.AnswerCoin(script(run.Pending));
             uid[0] = c.a; uid[1] = c.d;
             var m = s.M;
             for (int i = 0; i < 2; i++)
@@ -41,7 +43,7 @@ namespace Etherion.Client
                 var c0 = coins.Count > 0 ? coins[0] : null;
                 Sides[i] = new CoinSideIn
                 {
-                    who = who, p = p, human = p == s.Me, kept = i == 1 && c.keptD && coins.Count > 0,
+                    who = who, p = p, human = script == null && p == s.Me, kept = i == 1 && c.keptD && coins.Count > 0,
                     name = P != null ? P.name : "", unit = u != null && m.D.CARDS.ContainsKey(u.id) ? m.D.CARDS[u.id].name : "",
                     groups = groups, canReflip = MatchFlow.CanReflip(m, p), ether = P != null ? MatchFlow.Ether(m, P) : 0,
                     clean = c0 != null && c0.clean, fate = c0 != null && c0.fate, jam = c0 != null && c0.jam, coinP = m.D.RULES.coinP,
