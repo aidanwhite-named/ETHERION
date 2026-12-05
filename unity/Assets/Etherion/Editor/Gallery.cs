@@ -1291,6 +1291,49 @@ namespace Etherion.EditorTools
             Shot(Path.Combine(dir, "menu_room.png"), 1600, 720, root => { var t = Make(root); t.Press("create"); t.SetText("title", "유니티판 첫 방"); t.Press("w:ok"); });
         }
 
+        // 6단계 Task 13: 친구 초대 · 체험 덱 — 대기실 체험 띠 · 카드 보기 창 · 덱 코드 창의 초대 코드 · 방 목록의 체험 덱 깃발
+        public static void CaptureTrial()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var g = D.Manifest.groups; var size = new Vector2(1600, 720);
+            var deck = new JObject(); foreach (var kv in D.STARTER_DECKS[g[1]]) deck[kv.Key] = kv.Value;
+            var tdeck = new JObject(); foreach (var kv in D.STARTER_DECKS[g[3]]) tdeck[kv.Key] = kv.Value;
+            var me = JObject.FromObject(new { id = "가람", gold = 1200, group = g[1], stats = new { w = 3, l = 2 } });
+            me["owned"] = new JObject { [g[1]] = true };
+            me["decks"] = new JObject { [g[1]] = new JObject { ["name"] = "용숨 불꽃 덱", ["cards"] = deck } };
+            me["trial"] = new JObject { ["from"] = "하늘빛", ["group"] = g[3], ["name"] = "하늘빛의 바람 덱", ["cards"] = tdeck, ["until"] = ShopData.NowMs + 5 * 86400000L + 7 * 3600000L + 60000 };
+            var chat = new LobbyChat(new Net(new HelloOnly(), "http://gallery"));
+            Net N(JObject canned = null)
+            {
+                var n = new Net(new RoomCanned { List = new JObject { ["ok"] = true, ["total"] = 0, ["rooms"] = new JArray() }, Room = null }, "http://gallery");
+                n.Apply(new JObject { ["me"] = me.DeepClone() }, true);
+                typeof(Net).GetProperty("Token").SetValue(n, "gallery");
+                return n;
+            }
+            Shot(Path.Combine(dir, "menu_lobby_trial.png"), 1600, 720, root =>
+            {
+                var l = new LobbyScreen(root, D); l.Chat = chat; l.Show(size, me);
+                var b = new TopBar(root); b.Current = "lobby"; b.Show(size, me, "대기실", true);
+            });
+            Shot(Path.Combine(dir, "menu_trial_cards.png"), 1600, 720, root =>
+            {
+                var l = new LobbyScreen(root, D); l.Chat = chat; l.Show(size, me);
+                var b = new TopBar(root); b.Current = "lobby"; b.Show(size, me, "대기실", true);
+                new TrialPanel(root, D).Show(size, me);
+            });
+            Shot(Path.Combine(dir, "menu_editor_invite.png"), 1600, 720, root =>
+            {
+                var net = N(); var e = new DeckEditor(root, D); e.Show(size, net.Me, g[1], net);
+                var b = new TopBar(root); b.Show(size, net.Me, "덱 조정실", true);
+                e.ShowCode();
+            });
+            Shot(Path.Combine(dir, "menu_rooms_trial.png"), 1600, 720, root =>
+            {
+                var net = N(); var t = new RoomScreen(root, D); t.Show(size, net, g[3], true);
+                var b = new TopBar(root); b.Current = "lobby"; b.Show(size, net.Me, "온라인 대전", true);
+            });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

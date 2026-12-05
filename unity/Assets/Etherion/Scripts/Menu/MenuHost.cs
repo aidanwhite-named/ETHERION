@@ -35,6 +35,7 @@ namespace Etherion.Client
         public readonly AskModal Ask;
         public readonly TutorialScreen Tut;   // 6단계 Task 11: 튜토리얼 · 1분 만에 알기 · 대기실 둘러보기 · 전투 배우기
         public readonly SettingsPanel Settings;   // 6단계 Task 12: 설정 창 · 계정 관리
+        public readonly TrialPanel TrialWin;      // 6단계 Task 13: 친구 초대 체험 덱 카드 보기
         public readonly SoundPanel Sound;     // 6단계 Task 11: 위 띠 소리 창(음량 슬라이더)
         float soundClosedAt = -1;
         public LobbyChat Chat { get; private set; }
@@ -72,6 +73,7 @@ namespace Etherion.Client
             Tut = new TutorialScreen(parent, D);
             Sound = new SoundPanel(parent, D);
             Settings = new SettingsPanel(parent, D);
+            TrialWin = new TrialPanel(parent, D);
             Pace.Speed = SettingsPanel.SavedSpeed;
             Ask = new AskModal(parent);
             Tut.Act = a =>
@@ -150,7 +152,7 @@ namespace Etherion.Client
             };
         }
 
-        public bool Open { get { return Title.Open || Login.Open || Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Exp.Open || Vault.Open || Rooms.Open || Forge.Open || AiSetup.Open || Ask.Open || Tut.Open || Settings.Open; } }
+        public bool Open { get { return Title.Open || Login.Open || Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Exp.Open || Vault.Open || Rooms.Open || Forge.Open || AiSetup.Open || Ask.Open || Tut.Open || Settings.Open || TrialWin.Open; } }
         public bool HasServer { get { return Online.ServerAddress() != null; } }
 
         void Say(string msg) { if (!string.IsNullOrEmpty(msg)) toast.Show(msg, size()); }
@@ -251,7 +253,7 @@ namespace Etherion.Client
 
         void HideAll()
         {
-            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); Rooms.Hide(); Forge.Hide(); Bar.Hide(); AiSetup.Hide(); Ask.Close(); Tut.Hide(); Sound.Hide(); Settings.Hide();
+            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); Rooms.Hide(); Forge.Hide(); Bar.Hide(); AiSetup.Hide(); Ask.Close(); Tut.Hide(); Sound.Hide(); Settings.Hide(); TrialWin.Hide();
             if (Chat != null) Chat.Stop();
         }
 
@@ -309,6 +311,9 @@ namespace Etherion.Client
                     ShowRooms(Lobby.Group); return;
                 case "send": SendChat(); return;
                 case "exp": ShowExpedition(); return;
+                case "trial:view": if (LobbyData.Trial(D, Lobby.Me) != null) TrialWin.Show(size(), Lobby.Me); else TrialOver(); return;
+                case "trial:ai": StartTrial(false); return;
+                case "trial:online": StartTrial(true); return;
                 case "ai":
                     if (!LobbyData.Playable(D, Lobby.Me, Lobby.Group)) { OnLobby("unplayable"); return; }
                     AiSetup.Show(size(), ok => { if (ok) StartAi(); });
@@ -480,12 +485,12 @@ namespace Etherion.Client
         }
 
         // ── 온라인 대전(방) ──
-        public void ShowRooms(string flag = null)
+        public void ShowRooms(string flag = null, bool trial = false)
         {
             if (!Online.LoggedIn) { Home(); return; }
             var net = Online.Net;
             Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); if (Chat != null) Chat.Stop();
-            Rooms.Show(size(), net, flag ?? Lobby.Group);
+            Rooms.Show(size(), net, flag ?? Lobby.Group, trial);
             Bar.Current = "lobby";
             Bar.Show(size(), net.Me, "온라인 대전", !SoundPrefs.AllOff);
         }
@@ -545,9 +550,9 @@ namespace Etherion.Client
 
         // 내 저장 덱 · 상대 깃발(무작위면 내 깃발 빼고) · 맞춤 덱(aiDeckFor — 덱 점수 100%, 시드로 정해짐) → 판
         public ResumeData BuildAi(string g0, string opp, string diff, long seed) { return BuildAi(D, Online.Net.Me, g0, opp, diff, seed); }
-        public static ResumeData BuildAi(GameData D, Newtonsoft.Json.Linq.JObject me, string g0, string opp, string diff, long seed)
+        public static ResumeData BuildAi(GameData D, Newtonsoft.Json.Linq.JObject me, string g0, string opp, string diff, long seed, bool trial = false)
         {
-            var mine = LobbyData.Cards(D, me, g0);
+            var mine = trial ? LobbyData.TrialCards(D, me) : LobbyData.Cards(D, me, g0);   // v3.48 체험 덱이면 친구가 저장한 덱
             if (opp == null)
             {
                 var pool = D.Manifest.groups.FindAll(x => x != g0);
@@ -560,6 +565,18 @@ namespace Etherion.Client
                 c0 = ResumeStore.List(mine), c1 = ResumeStore.List(ai.cards),
                 n0 = (string)me["id"], n1 = D.T.GROUPS[opp].ai ?? D.T.GROUPS[opp].name,
             };
+        }
+
+        // v3.48 친구 초대 체험 덱(대기실 띠): 컴퓨터와 대전(난이도는 지난번 것 · 상대 무작위 — 웹 startVsAI(trial)) · 온라인 대전(방 화면에서 체험 덱을 고른 채로)
+        void TrialOver() { Say("체험 기간이 끝났습니다."); ShowLobby(); }
+        void StartTrial(bool online)
+        {
+            var T = LobbyData.Trial(D, Online.Net?.Me); if (T == null) { TrialOver(); return; }
+            string g = (string)T["group"];
+            if (online) { ShowRooms(g, true); return; }
+            string diff = PlayerPrefs.GetString(AiSetupPanel.PrefDiff, "normal") == "hard" ? "hard" : "normal";
+            if (TutorialScreen.NeedIntro) { Tut.ShowIntro(size(), () => LaunchServerAi(g, null, diff, true)); return; }
+            LaunchServerAi(g, null, diff, true);
         }
 
         // 첫 컴퓨터 대전 앞에는 "1분 만에 알기"를 한 번(js/intro.js — 닫으면 그대로 시작)
@@ -596,7 +613,7 @@ namespace Etherion.Client
 
         // 6단계 Task 9: 로그인한 모험가는 서버가 판 번호 · 시드를 준다(matchStart) — 그 시드로 맞춤 덱 · 판을 정한다. 거절되면 보상 없이 둔다
         bool launching;
-        public async void LaunchServerAi(string g0, string opp, string diff)
+        public async void LaunchServerAi(string g0, string opp, string diff, bool trial = false)
         {
             if (launching) return;
             launching = true;
@@ -606,12 +623,12 @@ namespace Etherion.Client
                 string mid = null;
                 if (MatchRewards.Eligible)
                 {
-                    var (id, s, msg) = await MatchRewards.Start(Online.Net, g0);
+                    var (id, s, msg) = await MatchRewards.Start(Online.Net, g0, "ai", 0, trial);
                     if (id != null) { mid = id; if (s.HasValue) seed = s.Value; }
                     else Say("이번 판은 보상 없이 둡니다: " + msg);
                 }
                 if (!Online.LoggedIn) { Home(); return; }
-                var r = BuildAi(g0, opp, diff, seed); r.mid = mid;
+                var r = BuildAi(D, Online.Net.Me, g0, opp, diff, seed, trial); r.mid = mid;
                 HideAll();
                 LaunchAi?.Invoke(r);
             }
@@ -647,6 +664,7 @@ namespace Etherion.Client
             if (Ask.Open) { Ask.TapAt(p); return; }
             if (Tut.Open) { Tut.Tap(p); return; }
             if (Settings.Open) { Settings.Tap(p); return; }
+            if (TrialWin.Open) { TrialWin.Tap(p); return; }
             if (Sound.Open)
             {
                 if (Sound.Contains(p)) { Sound.Tap(p); return; }
@@ -669,6 +687,7 @@ namespace Etherion.Client
             if (!f.any) return;
             if (Tut.Open && !Ask.Open) { Tut.Pointer(f); return; }
             if (Settings.Open && !Ask.Open) { if (f.up) Settings.Tap(f.at); return; }
+            if (TrialWin.Open && !Ask.Open) { TrialWin.Pointer(f); return; }
             if (Sound.Open && !Ask.Open && (Sound.Dragging || Sound.Contains(f.at))) { Sound.Pointer(f); return; }
             if (Forge.Open && !Ask.Open) { Forge.Pointer(f); return; }
             if (Editor.Open && !Ask.Open && !AiSetup.Open && !(f.at.y <= TopBar.Height && !Editor.Dragging && !Editor.ZoomOpen && !Editor.CodeOpen))
@@ -701,6 +720,7 @@ namespace Etherion.Client
             if (Tut.Open) return Tut.Keys(kbd);
             if (Sound.Open && esc) { Sound.Hide(); return true; }
             if (Settings.Open) return Settings.Keys(kbd) || true;
+            if (TrialWin.Open) return TrialWin.Keys(kbd) || true;
             if (Forge.Open) return Forge.Keys(kbd);
             if (AiSetup.Open) { if (esc) AiSetup.Choose(false); else if (enter) AiSetup.Choose(true); return true; }
             if (Title.Open) { if (enter) Title.Go(); return enter; }

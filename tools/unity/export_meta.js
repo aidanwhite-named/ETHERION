@@ -82,6 +82,7 @@ meta.exp = run(`(() => {
   const dragons = {}; for (const k of Object.keys(DRAGONS)) dragons[k] = one(DRAGONS[k], DRAGONS[k].group);
   return { len: EXP_LEN, bonus: EXP_BONUS_GOLD, dragons, void: one(VOID_SEAT, null) };
 })()`);
+meta.trial = run("({ days: TRIAL.days })");   // 6단계 Task 13: 친구 초대 체험 덱 기간(js/quests.js TRIAL)
 meta.arcade = run(`({ crystal: REWARD.crystal, crystalTurns: REWARD.crystalTurns, roundMs: REWARD.roundMs, maxTurns: REWARD.maxTurns })`);
 /* 6단계 Task 13: 판 도구 칸 — 전투 규칙 요약(js/game.js showRules의 글 · 숫자는 게임 상수로 계산) · 이모티콘(js/emote.js EMOTES · COOL · SHOW) */
 {

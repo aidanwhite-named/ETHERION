@@ -10,7 +10,7 @@
 |---|---|---|---|
 | showTitle · portal.js 입장 연출 | `TitleScreen` | △ | 그림이 로고를 담아 부제 · Begin만, 입장은 초점으로 다가가는 0.9초(불 붙는 고리 · 소용돌이 캔버스 연출은 없음) · `menu-title.jpg` |
 | showLogin 로그인 · 메일 코드 · 새 모험가(동의 · 깃발 셋) | `LoginScreen` · `LoginFlow` · `FactionPicks` | ✅ | 필멸자(손님) 단추는 웹처럼 없음 · 서버 닿지 않음 → 연습 대전만 · `login-*.jpg` |
-| 친구 초대(가입 표의 초대 · 체험 덱) | — | ✗ | 가입은 초대 칸 없이. 방의 체험 덱 고르기 없음(Task 10 노트) |
+| 친구 초대(가입 표의 초대 · 체험 덱) | `LoginScreen` 초대 칸 · `DeckEditor` 덱 코드 창 초대 코드 · `LobbyScreen` 체험 띠 · `TrialPanel` · `RoomScreen` 체험 깃발 | ✅ | 가입 결과 글에 체험 덱 안내 · 컴퓨터와 대전 / 온라인 대전(방 깃발 "체험") 모두. `menu_lobby_trial.jpg` · `menu_trial_cards.jpg` · `menu_editor_invite.jpg` · `menu_rooms_trial.jpg` |
 | showSettings(판 밖) 속도 · 연출 · 소리 · 관리자 턴 시간 · 서버 봇 · 계정 관리 | `SettingsPanel`(위 띠 "설정") | ✅ | `menu-settings*.jpg` · `menu-account.jpg` |
 | showSettings 말 바꾸기(i18n — English · 日本語 · 简体中文) | — | ✗ | 한국어만 |
 
@@ -81,7 +81,6 @@
 
 ## 남은 것(✗)
 
-- 친구 초대 · 체험 덱 — 가입 표의 초대 칸, 방의 체험 덱 고르기.
 - 말 바꾸기(i18n) — English · 日本語 · 简体中文.
 
 ## 확인한 것

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Etherion.Core.Ai;
@@ -46,6 +47,29 @@ namespace Etherion.Client
             var d = me == null ? null : me["decks"] is JObject ds ? ds[g] as JObject : null;
             var n = d == null ? null : d.Value<string>("name");
             return string.IsNullOrEmpty(n) ? D.T.GROUPS[g].name + " 덱" : n;
+        }
+
+        // v3.48 친구 초대 체험 덱(js/quests.js trialDeckOf): me.trial { from, group, name, cards, until } — 기한 안이고 카드 · 깃발이 맞을 때만
+        public static JObject Trial(GameData D, JObject me, long nowMs = 0)
+        {
+            var T = me?["trial"] as JObject; if (T == null || !(T["cards"] is JObject)) return null;
+            string g = (string)T["group"]; if (g == null || !D.T.GROUPS.ContainsKey(g)) return null;
+            long until = T["until"] != null && (T["until"].Type == JTokenType.Integer || T["until"].Type == JTokenType.Float) ? (long)(double)T["until"] : 0;
+            if (nowMs == 0) nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            return nowMs < until ? T : null;
+        }
+        public static OrderedMap<string, int> TrialCards(GameData D, JObject me)
+        {
+            var m = new OrderedMap<string, int>(); var T = Trial(D, me); if (T == null) return m;
+            foreach (var p in ((JObject)T["cards"]).Properties()) { int n = p.Value.Type == JTokenType.Integer ? (int)p.Value : 0; if (n > 0 && D.CARDS.ContainsKey(p.Name)) m[p.Name] = n; }
+            return m;
+        }
+        // 남은 시간 글("3일 5시간 남음" — js trialBannerHTML)
+        public static string TrialLeft(JObject T, long nowMs = 0)
+        {
+            if (nowMs == 0) nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            long left = Math.Max(0, (long)(double)T["until"] - nowMs), days = left / 86400000L, hours = left % 86400000L / 3600000L;
+            return (days > 0 ? days + "일 " : "") + hours + "시간 남음";
         }
 
         public static int Count(OrderedMap<string, int> m) { int n = 0; foreach (var kv in m) n += kv.Value; return n; }

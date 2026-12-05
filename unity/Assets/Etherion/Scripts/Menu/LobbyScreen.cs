@@ -30,6 +30,7 @@ namespace Etherion.Client
         readonly Image noticeBox, chatBox; readonly TMP_Text noticeText, chatHead, chatLog;
         readonly RectTransform chatClip;
         readonly TextBox chatIn; readonly FlatButton chatSend;
+        readonly Image trialBox, trialEmb; readonly TMP_Text trialHead, trialSub; readonly FlatButton trView, trAi, trPvp;   // 6단계 Task 13: 친구 초대 체험 덱 띠(js trialBannerHTML)
         static readonly string[] TabKeys = { "deck", "stats", "quest" };
         const string PrefTab = "etherion.pref.lobbyTab";
         Vector2 canvas;
@@ -40,7 +41,7 @@ namespace Etherion.Client
         public LobbyChat Chat;
         public string Group { get; private set; }
         public string Tab { get; private set; }
-        public Action<string> Act;   // "ai" · "pvp" · "exp" · "editor" · "locked" · "send"
+        public Action<string> Act;   // "ai" · "pvp" · "exp" · "editor" · "locked" · "send" · "trial:view" · "trial:ai" · "trial:online"
         public bool Open { get { return root.gameObject.activeSelf; } }
         public string ChatDraft { get { return chatIn.Value; } set { chatIn.Value = value; } }
         public bool ChatFocused { get { return chatIn.Focused; } }
@@ -100,6 +101,13 @@ namespace Etherion.Client
             chatLog.lineSpacing = 4;
             chatIn = new TextBox(root, "ChatIn", null, "메시지 입력…", false, 200);
             chatSend = new FlatButton(root, "ChatSend", "보내기", 15);
+            trialBox = Gfx.Image(root, "Trial", Gfx.Rounded(), new Color(.07f, .1f, .09f, .94f)); Gfx.Outline(trialBox.rectTransform, Theme.Good);
+            trialEmb = Gfx.Image(trialBox.rectTransform, "Emb", null, Color.white, true);
+            trialHead = Gfx.Text(trialBox.rectTransform, "Head", Theme.Body, 15, Theme.GoldHi, TextAlignmentOptions.MidlineLeft);
+            trialSub = Gfx.Text(trialBox.rectTransform, "Sub", Theme.Body, 12, Theme.Ink2, TextAlignmentOptions.TopLeft); trialSub.textWrappingMode = TextWrappingModes.Normal;
+            trView = new FlatButton(root, "TrialView", "카드 보기", 13);
+            trAi = new FlatButton(root, "TrialAi", "컴퓨터와 대전", 13);
+            trPvp = new FlatButton(root, "TrialPvp", "온라인 대전", 13);
             Tab = PlayerPrefs.GetString(PrefTab, "deck");
             if (Array.IndexOf(TabKeys, Tab) < 0) Tab = "deck";
             root.gameObject.SetActive(false);
@@ -169,6 +177,22 @@ namespace Etherion.Client
             goAi.Enabled = goPvp.Enabled = play;
             goAi.Style(true); goPvp.Style(false);
             by += 66;
+            var T = LobbyData.Trial(D, Me);
+            foreach (var o in new[] { trialBox.gameObject, trView.bg.gameObject, trAi.bg.gameObject, trPvp.bg.gameObject }) o.SetActive(T != null);
+            if (T != null)
+            {
+                string tg = (string)T["group"];
+                float th2 = 104; Gfx.Place(trialBox.rectTransform, new Rect(rx, by, colW, th2));
+                trialEmb.sprite = ArtLib.Emblem(tg); Gfx.Place(trialEmb.rectTransform, new Rect(10, 10, 46, 46));
+                Gfx.Place(trialHead.rectTransform, new Rect(64, 8, colW - 74, 24));
+                trialHead.text = "체험 덱 · " + LobbyChat.Plain((string)T["from"]) + "님의 “" + LobbyChat.Plain((string)T["name"]) + "”";
+                Gfx.Place(trialSub.rectTransform, new Rect(64, 32, colW - 74, 30));
+                trialSub.text = D.T.GROUPS[tg].name + " · " + LobbyData.Count(LobbyData.TrialCards(D, Me)) + "장 · <color=#7fd49a>" + LobbyData.TrialLeft(T) + "</color> — 카드를 사지 않아도 대전에 쓸 수 있습니다";
+                float bw = (colW - 20 - 16) / 3, bx = rx + 10, byy = by + th2 - 42;
+                trView.Place(new Rect(bx, byy, bw, 34)); trAi.Place(new Rect(bx + bw + 8, byy, bw, 34)); trPvp.Place(new Rect(bx + 2 * (bw + 8), byy, bw, 34));
+                trView.Style(false); trAi.Style(true); trPvp.Style(false);
+                by += th2 + 8;
+            }
             var ns = Chat != null ? Chat.Notices : null;
             bool hasNotice = ns != null && ns.Count > 0;
             noticeBox.gameObject.SetActive(hasNotice);
@@ -339,6 +363,9 @@ namespace Etherion.Client
             }
             for (int i = 0; i < 3; i++) if (tabs[i].Hit(p, Vector2.zero)) { Tab = TabKeys[i]; PlayerPrefs.SetString(PrefTab, Tab); Sfx.Play("ui_click", .6f); Layout(); return; }
             if (goEdit.Hit(p, Vector2.zero)) { Act?.Invoke("editor"); return; }
+            if (trView.Hit(p, Vector2.zero)) { Act?.Invoke("trial:view"); return; }
+            if (trAi.Hit(p, Vector2.zero)) { Act?.Invoke("trial:ai"); return; }
+            if (trPvp.Hit(p, Vector2.zero)) { Act?.Invoke("trial:online"); return; }
             if (goAi.Hit(p, Vector2.zero)) { Act?.Invoke("ai"); return; }
             if (goPvp.Hit(p, Vector2.zero)) { Act?.Invoke("pvp"); return; }
             if (goExp.bg.gameObject.activeSelf && goExp.Hit(p, Vector2.zero)) { Act?.Invoke("exp"); return; }
@@ -370,5 +397,8 @@ namespace Etherion.Client
             return null;
         }
         public string ChatText { get { return chatLog.text; } }
+        public bool TrialShown { get { return trialBox.gameObject.activeSelf; } }
+        public string TrialText { get { return trialHead.text + "\n" + trialSub.text; } }
+        public Rect TrialButton(string k) { var b = k == "view" ? trView : k == "ai" ? trAi : trPvp; return R(b.bg.rectTransform); }
     }
 }

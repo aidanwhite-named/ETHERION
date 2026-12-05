@@ -25,7 +25,8 @@ namespace Etherion.Client
         public sealed class Trade { public int maxCards = 6, maxShards = 1000000, maxOpen = 5, minStart = 10, stepMin = 10, noteMax = 60, defDur = 1440, newHours = 24, newMatches = 3, livePendMs = 120000; public double stepRate = .05; public List<(int min, string name)> durations = new List<(int, string)>(); }
         public Trade trade = new Trade();
         public JObject journal;   // 수첩(js/quests.js · level.js) — JournalData가 읽음
-        public JObject rules, emote;  // 6단계 Task 13: 판 도구 칸 — 전투 규칙 요약(game.js showRules) · 이모티콘(emote.js)
+        public JObject rules, emote;
+        public int trialDays = 7;     // 친구 초대 체험 덱 기간(js/quests.js TRIAL.days)  // 6단계 Task 13: 판 도구 칸 — 전투 규칙 요약(game.js showRules) · 이모티콘(emote.js)
         public JObject exp, arcade;   // 6단계 Task 12: 원정(js/expedition.js — ExpData) · 전장의 작은 게임(REWARD — ArcadeBox)
         public sealed class Block { public string h, p; public bool muted; public List<string> cols; public List<List<string>> rows; }
         public sealed class Section { public string key, title; public bool open; public List<Block> blocks = new List<Block>(); }
@@ -46,6 +47,7 @@ namespace Etherion.Client
             m.journal = o["journal"] as JObject;
             m.exp = o["exp"] as JObject; m.arcade = o["arcade"] as JObject;
             m.rules = o["rules"] as JObject; m.emote = o["emote"] as JObject;
+            if (o["trial"] is JObject tri && tri["days"] != null) m.trialDays = (int)tri["days"];
             if (o["trade"] is JObject tr)
             {
                 var T = m.trade;

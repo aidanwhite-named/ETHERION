@@ -21,6 +21,7 @@ namespace Etherion.Client
         public int Total { get; private set; }
         public string ListErr { get; private set; }
         public string Flag;
+        public bool Trial;   // v3.48 고른 깃발이 친구 초대 체험 덱(js Rooms.trial)
         public bool Busy { get; private set; }
         public bool Starting { get; private set; }
         int gen; string lastMatch;
@@ -46,17 +47,23 @@ namespace Etherion.Client
             var me = Net != null ? Net.Me : null;
             return D.Manifest.groups.Where(g => LobbyData.Playable(D, me, g)).ToList();
         }
-        public bool PickDefault(string want)
+        // 체험 덱 깃발(기한 안일 때만 — 고르는 줄의 맨 끝에 "체험 덱 · 이름")
+        public string TrialGroup { get { var T = LobbyData.Trial(D, Net != null ? Net.Me : null); return T != null ? (string)T["group"] : null; } }
+        public string TrialName { get { var T = LobbyData.Trial(D, Net != null ? Net.Me : null); return T != null ? (string)T["name"] : null; } }
+        public bool PickDefault(string want, bool trial = false)
         {
-            var ops = Options();
+            var ops = Options(); string tg = TrialGroup;
+            if (trial && tg != null && (want == null || want == tg)) { Flag = tg; Trial = true; return true; }
+            if (Trial && tg != null && tg == Flag && (want == null || want == Flag)) return true;
             var g = ops.Contains(want) ? want : ops.Contains(Flag) ? Flag : ops.FirstOrDefault();
-            if (g == null) return false;
-            Flag = g; return true;
+            if (g == null) { if (tg != null) { Flag = tg; Trial = true; return true; } return false; }
+            Flag = g; Trial = false; return true;
         }
+        public bool HasPick { get { return Options().Count > 0 || TrialGroup != null; } }
 
         // 덱 점수와 평가(S~D) — 그 깃발 기본 덱에 견준 세기(js Rooms.tier)
         static readonly (double r, string t)[] Tiers = { (1.25, "S"), (1.12, "A"), (0.95, "B"), (0.8, "C"), (0, "D") };
-        public int Score(string g) { return Grades.DeckScore(D, LobbyData.Cards(D, Net.Me, g)).total; }
+        public int Score(string g, bool trial = false) { return Grades.DeckScore(D, trial ? LobbyData.TrialCards(D, Net.Me) : LobbyData.Cards(D, Net.Me, g)).total; }
         public string Tier(string g, int? score)
         {
             if (g == null || score == null || !D.STARTER_DECKS.ContainsKey(g)) return "";
@@ -82,7 +89,7 @@ namespace Etherion.Client
             if (mine != null && Room == null && !Busy)
             {
                 // 다른 화면에 다녀온 뒤 · 다시 켠 뒤: 있던 방으로 돌아간다(대전 중이면 그 판에 다시 붙는다)
-                var j = await Api("join", new JObject { ["id"] = mine, ["flag"] = Flag });
+                var j = await Api("join", new JObject { ["id"] = mine, ["flag"] = Flag, ["trial"] = Trial });
                 if (j.ok && j.j["room"] is JObject room) { Enter(room); return; }
             }
             Fire();
@@ -92,7 +99,7 @@ namespace Etherion.Client
         {
             if (Busy) return null;
             Busy = true;
-            var r = await Api("create", new JObject { ["title"] = title, ["pw"] = pw ?? "", ["showFlag"] = showFlag, ["flag"] = Flag });
+            var r = await Api("create", new JObject { ["title"] = title, ["pw"] = pw ?? "", ["showFlag"] = showFlag, ["flag"] = Flag, ["trial"] = Trial });
             Busy = false;
             if (!r.ok || !(r.j["room"] is JObject room)) return r.msg ?? "방을 만들지 못했습니다.";
             Enter(room); return null;
@@ -106,7 +113,7 @@ namespace Etherion.Client
             if (row != null && (int)row["n"] >= (int)row["max"]) return ("방이 가득 찼습니다.", false);
             if (Busy) return ("", false);
             Busy = true;
-            var b = new JObject { ["id"] = id, ["flag"] = Flag }; if (pw != null) b["pw"] = pw;
+            var b = new JObject { ["id"] = id, ["flag"] = Flag, ["trial"] = Trial }; if (pw != null) b["pw"] = pw;
             var r = await Api("join", b);
             Busy = false;
             if (r.ok && r.j["room"] is JObject room) { Enter(room); return (null, false); }
@@ -120,7 +127,7 @@ namespace Etherion.Client
         {
             if (Busy) return "";
             Busy = true;
-            var r = await Api("quick", new JObject { ["flag"] = Flag });
+            var r = await Api("quick", new JObject { ["flag"] = Flag, ["trial"] = Trial });
             Busy = false;
             if (r.ok && r.j["room"] is JObject room) { Enter(room); return null; }
             if (r.ok && r.j.Value<bool?>("none") == true) return "none";
@@ -130,7 +137,7 @@ namespace Etherion.Client
         void Enter(JObject room)
         {
             Room = room; Starting = false; lastMatch = null;
-            var me = MeM; if (me != null && me["flag"] != null && me["flag"].Type == JTokenType.String) Flag = (string)me["flag"];
+            var me = MeM; if (me != null && me["flag"] != null && me["flag"].Type == JTokenType.String) { Flag = (string)me["flag"]; Trial = me.Value<bool?>("trial") == true; }
             Loop();
             Check();
             Fire();
@@ -157,7 +164,7 @@ namespace Etherion.Client
         {
             if (room == null || Room == null || (string)room["id"] != (string)Room["id"] || ((int?)room["ver"] ?? 0) < ((int?)Room["ver"] ?? 0)) return;
             Room = room;
-            var me = MeM; if (me != null && me["flag"] != null && me["flag"].Type == JTokenType.String) Flag = (string)me["flag"];
+            var me = MeM; if (me != null && me["flag"] != null && me["flag"].Type == JTokenType.String) { Flag = (string)me["flag"]; Trial = me.Value<bool?>("trial") == true; }
             Check();
             Fire();
         }
@@ -191,7 +198,7 @@ namespace Etherion.Client
             else if (!r.ok && !string.IsNullOrEmpty(r.msg)) Toast?.Invoke(r.msg);
         }
 
-        public Task SetFlag(string g) { Flag = g; Fire(); return Act("flag", new JObject { ["flag"] = g }); }
+        public Task SetFlag(string g, bool trial = false) { Flag = g; Trial = trial; Fire(); return Act("flag", new JObject { ["flag"] = g, ["trial"] = trial }); }
         public Task Ready(bool v) { return Act("ready", new JObject { ["v"] = v }); }
         public Task Chat(string text) { return string.IsNullOrWhiteSpace(text) ? Task.CompletedTask : Act("chat", new JObject { ["text"] = text }); }
         public Task Kick() { return Act("kick"); }

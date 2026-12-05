@@ -45,7 +45,7 @@ namespace Etherion.Client
         readonly TMP_Text poolEmpty, help;
         // 크게 보기 · 덱 코드 창
         readonly RectTransform zoomRoot; readonly CardView zoomCard; readonly TMP_Text zoomInfo; readonly FlatButton zRm, zAdd, zFill, zForge, zClose; string zoomId;
-        readonly RectTransform codeRoot; readonly Image codePanel; readonly TMP_Text codeTitle, codeNote; readonly TextBox codeOut, codeIn; readonly FlatButton cClose, cCopy, cLoad;
+        readonly RectTransform codeRoot; readonly Image codePanel; readonly TMP_Text codeTitle, codeNote; readonly TextBox codeOut, codeIn, codeInv; readonly FlatButton cClose, cCopy, cLoad, cInvite; readonly TMP_Text invNote;
         readonly CardView ghost;
 
         Vector2 canvas;
@@ -66,9 +66,10 @@ namespace Etherion.Client
         public Action<string, string, Action> Confirm;   // (제목, 글, 예) — 비우기
         public bool Open { get { return root.gameObject.activeSelf; } }
         public bool Dragging { get { return downIn && moved; } }
-        public bool Typing { get { return nameBox.Focused || search.Focused || (codeRoot.gameObject.activeSelf && (codeIn.Focused || codeOut.Focused)); } }
+        public bool Typing { get { return nameBox.Focused || search.Focused || (codeRoot.gameObject.activeSelf && (codeIn.Focused || codeOut.Focused || codeInv.Focused)); } }
         public bool ZoomOpen { get { return zoomRoot.gameObject.activeSelf; } }
         public bool CodeOpen { get { return codeRoot.gameObject.activeSelf; } }
+        public bool InviteShown { get { return CodeOpen && cInvite.bg.gameObject.activeSelf && codeInv.Value == InviteCode; } }
         public string Alarm { get { return alarmBox.gameObject.activeSelf ? alarmText.text : null; } }
         public string F { get { return E == null ? null : E.F; } }
 
@@ -171,6 +172,10 @@ namespace Etherion.Client
             codeOut = new TextBox(codeRoot, "CodeOut", "지금 덱", "", false, 0); codeOut.field.readOnly = true;
             codeIn = new TextBox(codeRoot, "CodeIn", "받은 코드 넣기", "E1:…", false, 0);
             cClose = new FlatButton(codeRoot, "CClose", "닫기", 16); cCopy = new FlatButton(codeRoot, "CCopy", "복사", 16); cLoad = new FlatButton(codeRoot, "CLoad", "넣기", 16);
+            // 친구 초대(웹 v3.48 DeckCode.inviteLink — 앱에는 주소가 없어 js inviteText 모양의 코드 "INV:이름:깃발"을 준다. 받은 친구는 등록 화면의 초대 코드 칸에)
+            invNote = Gfx.Text(codeRoot, "InvNote", Theme.Body, 13, Theme.Muted, TextAlignmentOptions.TopLeft); invNote.textWrappingMode = TextWrappingModes.Normal;
+            codeInv = new TextBox(codeRoot, "CodeInv", "친구 초대 코드", "", false, 0); codeInv.field.readOnly = true;
+            cInvite = new FlatButton(codeRoot, "CInvite", "초대 코드 복사", 15);
             codeRoot.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
         }
@@ -690,7 +695,8 @@ namespace Etherion.Client
         public void ShowCode()
         {
             codeRoot.gameObject.SetActive(true); codeRoot.SetAsLastSibling();
-            float w = 680, h = 340, x = (canvas.x - w) / 2, y = (canvas.y - h) / 2;
+            var inv = InviteCode;
+            float w = 680, h = inv != null ? 470 : 340, x = (canvas.x - w) / 2, y = (canvas.y - h) / 2;
             Gfx.Place(codePanel.rectTransform, new Rect(x, y, w, h));
             Gfx.Place(codeTitle.rectTransform, new Rect(x + 24, y + 16, w - 48, 32));
             Gfx.Place(codeNote.rectTransform, new Rect(x + 24, y + 52, w - 48, 40));
@@ -699,11 +705,38 @@ namespace Etherion.Client
             codeOut.bg.transform.parent.Find("CodeOutCap").GetComponent<TMP_Text>().text = "지금 덱 (" + E.Count + "장)";
             codeIn.Value = "";
             codeIn.Place(new Rect(x + 24, y + 200, w - 48, 40));
+            foreach (var t in new[] { invNote.gameObject }) t.SetActive(inv != null);
+            codeInv.Show(inv != null); cInvite.bg.gameObject.SetActive(inv != null);
+            if (inv != null)
+            {
+                int days = ShopMeta.Shared.trialDays;
+                invNote.text = "친구 초대 — 아직 가입하지 않은 친구가 이 코드를 등록 화면의 초대 코드 칸에 넣고 등록하면, 내가 <b>저장한</b> " + D.T.GROUPS[E.F].name + " 덱을 " + days + "일 동안 써 볼 수 있습니다(카드를 사지 않아도).";
+                Gfx.Place(invNote.rectTransform, new Rect(x + 24, y + 262, w - 48, 40));
+                codeInv.Value = inv; codeInv.Place(new Rect(x + 24, y + 330, w - 48 - 170, 40));
+                cInvite.Place(new Rect(x + w - 24 - 160, y + 330 - 2, 160, 44)); cInvite.Style(false);
+            }
             cClose.Place(new Rect(x + w - 24 - 3 * 120 - 16, y + h - 64, 120, 44)); cClose.Style(false);
             cCopy.Place(new Rect(x + w - 24 - 2 * 120 - 8, y + h - 64, 120, 44)); cCopy.Style(false);
             cLoad.Place(new Rect(x + w - 24 - 120, y + h - 64, 120, 44)); cLoad.Style(true);
         }
         public void CloseCode() { codeRoot.gameObject.SetActive(false); }
+        // 서버에 붙은 등록 모험가(손님 · 관리자 아님)가 그 깃발 덱을 저장했을 때만(웹 inviteLink 조건)
+        public string InviteCode
+        {
+            get
+            {
+                var me = E.Me;
+                if (Net == null || Net.Token == null || me == null || me.Value<bool?>("guest") == true || me.Value<bool?>("admin") == true) return null;
+                if (!LobbyData.Playable(D, me, E.F)) return null;
+                return "INV:" + (string)me["id"] + ":" + E.F;
+            }
+        }
+        public void CopyInvite()
+        {
+            var inv = InviteCode; if (inv == null) return;
+            GUIUtility.systemCopyBuffer = inv;
+            Toast?.Invoke("초대 코드를 복사했습니다. 친구에게 보내 주세요."); CloseCode();
+        }
         public void CopyCode()
         {
             GUIUtility.systemCopyBuffer = DeckEdit.Encode(D, E.F, E.Cards);
@@ -891,6 +924,7 @@ namespace Etherion.Client
             if (cClose.Hit(p, Vector2.zero)) { CloseCode(); return; }
             if (cCopy.Hit(p, Vector2.zero)) { CopyCode(); return; }
             if (cLoad.Hit(p, Vector2.zero)) { LoadCode(codeIn.Value); return; }
+            if (cInvite.Visible && cInvite.Hit(p, Vector2.zero)) { CopyInvite(); return; }
         }
 
         static bool Inside(FlatButton b, Vector2 p) { var a = b.bg.rectTransform; return b.Visible && new Rect(a.anchoredPosition.x, -a.anchoredPosition.y, a.sizeDelta.x, a.sizeDelta.y).Contains(p); }

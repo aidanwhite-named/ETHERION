@@ -20,9 +20,11 @@ namespace Etherion.Client
         public static bool Eligible { get { return Online.LoggedIn && Online.Net.Me.Value<bool?>("guest") != true; } }
 
         // 판 시작: (판 번호, 서버 시드 — 검산하지 않는 판이면 null, 거절 글)
-        public static async Task<(string mid, long? seed, string msg)> Start(Net net, string group, string mode = "ai", int stage = 0)
+        public static async Task<(string mid, long? seed, string msg)> Start(Net net, string group, string mode = "ai", int stage = 0, bool trial = false)
         {
-            var r = await net.Run("matchStart", new JObject { ["mode"] = mode, ["group"] = group, ["stage"] = stage }) as JObject;
+            var info = new JObject { ["mode"] = mode, ["group"] = group, ["stage"] = stage };
+            if (trial) info["trial"] = true;   // v3.48 친구 초대 체험 덱 — 서버 검산이 저장한 덱 대신 체험 덱과 맞춰 봄
+            var r = await net.Run("matchStart", info) as JObject;
             if (r == null || r.Value<bool?>("ok") != true) return (null, null, r?.Value<string>("msg") ?? "서버가 판 번호를 주지 않았습니다.");
             long? seed = r.Value<bool?>("verify") == true && r["seed"] != null && r["seed"].Type != JTokenType.Null ? (long?)(long)r["seed"] : null;
             return ((string)r["id"], seed, null);

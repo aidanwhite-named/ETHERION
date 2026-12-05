@@ -58,13 +58,13 @@ namespace Etherion.Client
             root.gameObject.SetActive(false);
         }
 
-        public void Show(Vector2 size, Net net, string flag)
+        public void Show(Vector2 size, Net net, string flag, bool trial = false)
         {
             canvas = size; C.Net = net;
             root.gameObject.SetActive(true); root.SetAsLastSibling();
             float W = size.x, H = size.y; var s = bg.sprite;
             if (s != null) { float ar = s.rect.width / s.rect.height, w = W, h = w / ar; if (h < H) { h = H; w = h * ar; } Gfx.Place(bg.rectTransform, new Rect((W - w) / 2, (H - h) / 2, w, h)); }
-            C.PickDefault(flag);
+            C.PickDefault(flag, trial);
             WinKind = null;
             Draw();
             if (!C.InRoom) { listAt = Time.realtimeSinceStartup; _ = C.Refresh(); }
@@ -160,21 +160,34 @@ namespace Etherion.Client
             Txt(page, new Rect(r.x + 16, r.y + 94, r.width, 24), "출전 깃발", 17, Theme.GoldHi);
             float y = r.y + 124;
             var ops = C.Options();
-            if (ops.Count == 0) { Txt(page, new Rect(r.x + 16, y, r.width - 32, 60), "저장된 " + D.RULES.deckSize + "장 덱이 있어야 대전할 수 있습니다.", 13, Theme.Bad, TextAlignmentOptions.TopLeft, true); y += 64; }
+            if (!C.HasPick) { Txt(page, new Rect(r.x + 16, y, r.width - 32, 60), "저장된 " + D.RULES.deckSize + "장 덱이 있어야 대전할 수 있습니다.", 13, Theme.Bad, TextAlignmentOptions.TopLeft, true); y += 64; }
             foreach (var g in ops)
             {
-                bool on = g == C.Flag; var rr = new Rect(r.x + 12, y, r.width - 24, 48);
+                bool on = g == C.Flag && !C.Trial; var rr = new Rect(r.x + 12, y, r.width - 24, 48);
                 var c = GroupColor(g);
                 Box(page, rr, on ? new Color(c.r * .35f, c.g * .32f, c.b * .26f, .96f) : new Color(.06f, .065f, .1f, .94f), on ? c : Theme.LineGold);
                 Emblem(page, new Rect(rr.x + 6, y + 6, 36, 36), g);
                 int sc = C.Score(g);
                 Txt(page, new Rect(rr.x + 50, y + 4, rr.width - 60, 22), "<b>" + GroupName(g) + "</b>", 15, on ? Theme.GoldHi : Theme.Ink);
                 Txt(page, new Rect(rr.x + 50, y + 25, rr.width - 60, 18), "덱 점수 " + sc + " · " + C.Tier(g, sc), 12, Theme.Muted);
-                string gg = g; HotAdd("flag:" + g, rr, () => { if (C.Flag != gg) { Sfx.Play("ui_click", .5f); C.Flag = gg; Draw(); } });
+                string gg = g; HotAdd("flag:" + g, rr, () => { if (C.Flag != gg || C.Trial) { Sfx.Play("ui_click", .5f); C.Flag = gg; C.Trial = false; Draw(); } });
                 y += 54;
                 if (y > r.yMax - 190) break;
             }
-            float by = r.yMax - 176; bool can = ops.Count > 0 && !C.Busy;
+            // v3.48 친구 초대 체험 덱(기한 안일 때만 — js Rooms.options 끝의 "체험 덱 · 이름")
+            string tg = C.TrialGroup;
+            if (tg != null && y <= r.yMax - 190)
+            {
+                bool on = C.Trial && C.Flag == tg; var rr = new Rect(r.x + 12, y, r.width - 24, 48); var c = GroupColor(tg);
+                Box(page, rr, on ? new Color(c.r * .35f, c.g * .32f, c.b * .26f, .96f) : new Color(.06f, .065f, .1f, .94f), on ? c : Theme.LineGold);
+                Emblem(page, new Rect(rr.x + 6, y + 6, 36, 36), tg);
+                int sc = C.Score(tg, true);
+                Txt(page, new Rect(rr.x + 50, y + 4, rr.width - 60, 22), "<b>" + GroupName(tg) + "</b> <color=#7fd1ff>체험</color>", 15, on ? Theme.GoldHi : Theme.Ink);
+                Txt(page, new Rect(rr.x + 50, y + 25, rr.width - 60, 18), "덱 점수 " + sc + " · " + C.Tier(tg, sc), 12, Theme.Muted);
+                HotAdd("flag:trial", rr, () => { if (!C.Trial || C.Flag != tg) { Sfx.Play("ui_click", .5f); C.Flag = tg; C.Trial = true; Draw(); } });
+                y += 54;
+            }
+            float by = r.yMax - 176; bool can = C.HasPick && !C.Busy;
             Btn(page, new Rect(r.x + 12, by, r.width - 24, 50), "빠른 입장  <size=70%>기다리는 상대와 바로 붙기</size>", true, can, "quick", () => _ = QuickUi(), null, 16);
             Btn(page, new Rect(r.x + 12, by + 58, r.width - 24, 50), "방 만들기  <size=70%>내 방을 열고 기다리기</size>", false, can, "create", OpenCreate, null, 16);
             Btn(page, new Rect(r.x + 12, by + 116, r.width - 24, 44), "대기실로", false, true, "back", () => Lobby?.Invoke(), null, 15);
@@ -239,8 +252,14 @@ namespace Etherion.Client
             foreach (var g in C.Options())
             {
                 string gg = g; int sc = C.Score(g);
-                float w = Chip(page, x, fr.y + 34, GroupName(g) + " · " + sc + " " + C.Tier(g, sc), g == C.Flag, GroupColor(g), "rflag:" + g, () => { if (C.Flag != gg) { Sfx.Play("ui_click", .5f); _ = C.SetFlag(gg); } }, null, 30, wait);
+                float w = Chip(page, x, fr.y + 34, GroupName(g) + " · " + sc + " " + C.Tier(g, sc), g == C.Flag && !C.Trial, GroupColor(g), "rflag:" + g, () => { if (C.Flag != gg || C.Trial) { Sfx.Play("ui_click", .5f); _ = C.SetFlag(gg); } }, null, 30, wait);
                 x += w + 8; if (x > fr.xMax - 120) break;
+            }
+            string tgr = C.TrialGroup;
+            if (tgr != null && x <= fr.xMax - 120)
+            {
+                int sc = C.Score(tgr, true);
+                Chip(page, x, fr.y + 34, GroupName(tgr) + " 체험 · " + sc + " " + C.Tier(tgr, sc), C.Trial && C.Flag == tgr, GroupColor(tgr), "rflag:trial", () => { if (!C.Trial || C.Flag != tgr) { Sfx.Play("ui_click", .5f); _ = C.SetFlag(tgr, true); } }, null, 30, wait);
             }
             // 할 일
             var me = C.MeM; var foe = C.FoeM;
@@ -283,7 +302,7 @@ namespace Etherion.Client
             Txt(page, new Rect(r.xMax - 76, r.y + 18, 62, 58), "<size=55%>LV</size>\n<b>" + (m.Value<int?>("lv") ?? 1) + "</b>", 22, Theme.GoldHi, TextAlignmentOptions.Center, true);
             float y = r.y + 104;
             Txt(page, new Rect(r.x + 18, y, r.width - 36, 22), Rec(m), 14, Theme.Ink2); y += 28;
-            Txt(page, new Rect(r.x + 18, y, r.width - 36, 24), g != null ? "<b>" + GroupName(g) + "</b>  <size=80%><color=#8a8577>" + (D.T.GROUPS[g].role ?? "") + "</color></size>" : "<b>깃발 비공개</b>  <size=80%><color=#8a8577>대전이 시작되면 드러납니다</color></size>", 16, Theme.Ink); y += 28;
+            Txt(page, new Rect(r.x + 18, y, r.width - 36, 24), g != null ? "<b>" + GroupName(g) + "</b>  <size=80%><color=#8a8577>" + (D.T.GROUPS[g].role ?? "") + (m.Value<bool?>("trial") == true ? " · 체험 덱" : "") + "</color></size>" : "<b>깃발 비공개</b>  <size=80%><color=#8a8577>대전이 시작되면 드러납니다</color></size>", 16, Theme.Ink); y += 28;
             int? score = m["score"] != null && m["score"].Type == JTokenType.Integer ? (int)m["score"] : (int?)null;
             string tier = g != null ? C.Tier(g, score) : "";
             Txt(page, new Rect(r.x + 18, y, r.width - 36, 24), "덱 점수 <b>" + (g != null && score != null ? score.ToString() : "?") + "</b>" + (tier != "" ? "  <color=#f6e2a8>" + tier + "</color>" : ""), 15, Theme.Ink); y += 30;
@@ -339,14 +358,14 @@ namespace Etherion.Client
                 Txt(win, new Rect(x + 32, y, iw - 32, 30), "<b>깃발 공개</b>  <size=80%><color=#8a8577>끄면 대전이 시작될 때까지 서로의 깃발 · 덱 점수가 가려집니다</color></size>", 14, Theme.Ink);
                 HotAdd("w:flag", cr, () => { showFlag = !showFlag; DrawWin(); });
                 y += 36;
-                Txt(win, new Rect(x, y, iw, 22), "덱은 지금 고른 <color=#f6e2a8>" + GroupName(C.Flag) + "</color>입니다. 방 안에서 바꿀 수 있습니다.", 13, Theme.Muted);
+                Txt(win, new Rect(x, y, iw, 22), "덱은 지금 고른 <color=#f6e2a8>" + GroupName(C.Flag) + (C.Trial ? " 체험 덱" : "") + "</color>입니다. 방 안에서 바꿀 수 있습니다.", 13, Theme.Muted);
                 Btn(win, new Rect(winR.xMax - 24 - 140, winR.yMax - 60, 140, 42), "방 만들기", true, !C.Busy, "w:ok", () => _ = CreateOk());
             }
             else if (WinKind == "pw")
             {
                 var row = C.List.FirstOrDefault(r => (string)r["id"] == joinId);
                 Txt(win, new Rect(x, y, iw, 30), "<b>비밀번호 방</b>", 22, Theme.GoldHi); y += 34;
-                Txt(win, new Rect(x, y, iw, 22), row != null ? "「" + Esc((string)row["title"]) + "」 — 방장 " + Esc((string)row["host"]?["id"]) : "", 14, Theme.Ink2); y += 52;
+                Txt(win, new Rect(x, y, iw, 22), row != null ? "“" + Esc((string)row["title"]) + "” — 방장 " + Esc((string)row["host"]?["id"]) : "", 14, Theme.Ink2); y += 52;
                 joinPw.Place(new Rect(x, y, iw, 40)); joinPw.Show(true); y += 46;
                 if (!string.IsNullOrEmpty(winNote)) Txt(win, new Rect(x, y, iw, 22), winNote, 13, Theme.Bad);
                 Btn(win, new Rect(winR.xMax - 24 - 140, winR.yMax - 60, 140, 42), "들어가기", true, !C.Busy, "w:ok", () => _ = PwOk());

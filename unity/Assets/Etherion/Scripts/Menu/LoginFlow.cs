@@ -134,7 +134,16 @@ namespace Etherion.Client
             var reg = await net.Register(name, f.pw ?? "", f.groups, inv.Length > 0 ? inv : null, more);
             if (!reg.ok) return FlowResult.Fail(reg.msg ?? "등록하지 못했습니다.");
             Ticket = null;
-            return new FlowResult { kind = FlowKind.In, msg = string.Join(" · ", f.groups.Select(g => DataBundle.Shared.T.GROUPS.ContainsKey(g) ? DataBundle.Shared.T.GROUPS[g].name : g)) + "의 깃발로 등록되었습니다." };
+            string msg = string.Join(" · ", f.groups.Select(g => DataBundle.Shared.T.GROUPS.ContainsKey(g) ? DataBundle.Shared.T.GROUPS[g].name : g)) + "의 깃발로 등록되었습니다.";
+            // v3.48 친구 초대 결과(서버 inviteApply): 됐으면 체험 덱 안내, 안 됐으면 까닭
+            if (inv.Length > 0 && reg.j != null && reg.j["invite"] is JObject ir)
+            {
+                var G = DataBundle.Shared.T.GROUPS; string ig = (string)ir["group"];
+                if (ir.Value<bool?>("ok") == true) msg += " " + (string)ir["from"] + "님의 " + (ig != null && G.ContainsKey(ig) ? G[ig].name : ig) + " 덱을 " + (ir.Value<int?>("days") ?? 7) + "일 동안 써 볼 수 있습니다 — 대기실 위의 체험 덱.";
+                else msg += " 초대 코드를 쓰지 못했습니다: " + ((string)ir["msg"] ?? "다시 확인해 주세요");
+            }
+            else if (inv.Length > 0) msg += " 초대 코드를 쓰지 못했습니다: 초대 코드를 읽지 못했습니다";
+            return new FlowResult { kind = FlowKind.In, msg = msg };
         }
     }
 }
