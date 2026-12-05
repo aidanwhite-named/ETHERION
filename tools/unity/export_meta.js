@@ -8,6 +8,7 @@
      trade      교역소(js/trade.js TRADE): 한쪽 카드 장수 · 조각 상한 · 올려 둘 수 · 경매 시작가 · 입찰 오름 · 한마디 길이 · 기한 · 새 모험가 제한
      fuse       합성소(js/fusion.js · economy.js): 재료 장수 · 인장 · 승화 등급 · 무게 · 운명의 구슬 · UPGRADE_OF(원래 → 강화)
      known      관리자 상점 설정이 처음 생길 때 있던 카드(Store.shopCfg().known — 서버 스냅샷에 known이 없을 때 쓰는 기본)
+     rules      판 도구 칸 [규칙] — js/game.js showRules 글(TMP 서식) · emote — js/emote.js 한마디 열둘 · 다시 보낼 때까지 · 떠 있는 시간(ms)
      odds       확률 정보 창(js/odds.js)의 섹션 — [{ key, title, open, blocks: [{h}|{p, muted}|{cols, rows}] }]. 글은 TMP 서식(<b> · <color>)으로
    숫자는 게임 상수에서 읽은 그대로다(odds.js의 html을 돌려 표 · 글을 옮김). 상수를 바꾸면 이걸 다시 돌린다.
    --check: 쓰지 않고, 지금 파일과 다르면 종료 코드 1 */
@@ -82,6 +83,22 @@ meta.exp = run(`(() => {
   return { len: EXP_LEN, bonus: EXP_BONUS_GOLD, dragons, void: one(VOID_SEAT, null) };
 })()`);
 meta.arcade = run(`({ crystal: REWARD.crystal, crystalTurns: REWARD.crystalTurns, roundMs: REWARD.roundMs, maxTurns: REWARD.maxTurns })`);
+/* 6단계 Task 13: 판 도구 칸 — 전투 규칙 요약(js/game.js showRules의 글 · 숫자는 게임 상수로 계산) · 이모티콘(js/emote.js EMOTES · COOL · SHOW) */
+{
+  const g = fs.readFileSync(path.join(ROOT, "js/game.js"), "utf8");
+  const m = /function showRules\(\) \{\s*modal\(`([\s\S]*?)`, \[/.exec(g);
+  if (!m) throw new Error("game.js showRules를 찾지 못함");
+  const html = run("`" + m[1] + "`");
+  if (/undefined|NaN/.test(html)) throw new Error("규칙 요약에 undefined · NaN");
+  const title = ent(inline((/<h3>([\s\S]*?)<\/h3>/.exec(html) || [])[1] || "전투 규칙 요약")).trim();
+  const items = [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(x => ent(inline(x[1])).trim().replace(/🔒 ?/gu, ""));   // 글꼴에 없는 자물쇠는 뗌("고정" 글이 뒤따름)
+  if (items.length < 10) throw new Error("규칙 요약 항목이 너무 적음: " + items.length);
+  meta.rules = { title, items };
+  const e = fs.readFileSync(path.join(ROOT, "js/emote.js"), "utf8");
+  const list = /const EMOTES = (\[[^\]]*\]);/.exec(e), cool = /COOL: (\d+)/.exec(e), show = /SHOW: (\d+)/.exec(e);
+  if (!list || !cool || !show) throw new Error("emote.js EMOTES · COOL · SHOW를 찾지 못함");
+  meta.emote = { list: JSON.parse(list[1]), cool: +cool[1], show: +show[1] };
+}
 run("if (typeof PILGRIM !== 'undefined') PILGRIM.open = true");   // 섹션 글은 모두 뽑아 두고, 보일지는 open으로
 meta.odds = run("Odds.ORDER").map(k => {
   const html = run(`Odds.SECTIONS.${k}.html(null)`);

@@ -34,7 +34,7 @@ namespace Etherion.Client
         public Action<BoardUi> Decorate;
         public Action<CmdKind> Acted;                 // 6단계 Task 11: 판을 바꾼 행동이 받아들여짐(첫 판 안내 · 결정화 손짓)
         public Func<PointerFrame, bool> Intercept;    // 6단계 Task 11: 판보다 먼저 받는 누르기(첫 판 안내 말풍선) — 참이면 판에 넘기지 않음
-        public Action OnSpeed, OnExit, OnFxLevel;
+        public Action OnSpeed, OnExit, OnRules, OnEmote, OnSettings;
         public Func<Match> View;      // 전투 재생 중이면 재생용 판(CombatPlayer.View)을 그린다
 
         // 누르기 · 끌기 상태
@@ -320,7 +320,9 @@ namespace Etherion.Client
             if (board.OnReady(p)) { if (ctrl) TryReady(true); return; }
             if (board.OnShuffle(p)) { if (!HandLocked()) Execute(InputRules.Click(M, me, ctrl, Selected, Tap.Shuffle)); return; }
             if (board.OnSpeed(p)) { if (OnSpeed != null) OnSpeed(); return; }
-            if (board.OnFxLevel(p)) { if (OnFxLevel != null) OnFxLevel(); return; }
+            if (board.OnRules(p)) { if (OnRules != null) OnRules(); return; }
+            if (board.OnEmote(p)) { if (OnEmote != null) OnEmote(); return; }
+            if (board.OnSettings(p)) { if (OnSettings != null) OnSettings(); return; }
             if (board.OnExit(p)) { if (OnExit != null) OnExit(); return; }
             int uid; Zone at;
             if (board.CardAt(p, out uid, out at) && at.kind == ZoneKind.Hand)

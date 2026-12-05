@@ -8,6 +8,7 @@
   Resources/Art/cards/           img/cards/*.jpg|png (Task 4) — 가로 · 세로가 4의 배수가 아니면(750×600) 가운데를 4의 배수로 잘라(748×600) 다시 쓴다:
                                  BC(PC) · ETC2(폰) 압축은 4의 배수만 되고, 아니면 Unity가 압축 없이 넣는다(APK 630MB가 됐다). 카드 틀이 가장자리를 덮는다
   Resources/Art/ui/**            img/ui/**/*.png|jpg — 하위 폴더 그대로(src/ 원본 폴더 빼고). .webp(연출 그림)는 Unity가 못 읽어 4단계로
+  Resources/Art/emote/*.png      img/ui/emote/*.webp → PNG(판 이모티콘 — 6단계 Task 13)
   Resources/Art/title/           img/title/title_art_m.jpg (6단계 Task 3 타이틀 — 4K 원본은 옮기지 않음)
   Resources/Audio/sfx/           audio/sfx/*.mp3 + index.json(→ index.json.txt — Resources의 TextAsset)
                                  이름 속 점은 "__"로(A1-01.atk.mp3 → A1-01__atk.mp3) — Resources.Load는 점 뒤를 확장자로 본다. AudioLib.Sfx가 같은 규칙으로 찾는다
@@ -198,6 +199,23 @@ def main(argv):
                 put(os.path.join(dst, "index.json.txt"), h.read(), check, changed)
         prune(dst, keep, exts + ((".ogg", ".mp3") if dst_rel.startswith("Audio/") else ()), check, changed)
         counts.append("%s %d" % (dst_rel, len(files)))
+
+    # 6단계 Task 13: 판 이모티콘(img/ui/emote/*.webp — Unity가 webp를 못 읽어 PNG로 바꿔 Art/emote/에. Art/ui 밖이라 위 정리가 지우지 않음)
+    edir, eout, ekeep = os.path.join(ROOT, "img", "ui", "emote"), os.path.join(OUT, "Art", "emote"), set()
+    for f in sorted(os.listdir(edir)):
+        if not f.lower().endswith(".webp"):
+            continue
+        src, name = os.path.join(edir, f), os.path.splitext(f)[0] + ".png"
+        ekeep.add(name)
+        path = os.path.join(eout, name)
+        if os.path.exists(path) and os.path.getmtime(path) >= os.path.getmtime(src):
+            continue
+        from PIL import Image   # Pillow(webp 읽기)
+        out = io.BytesIO()
+        Image.open(src).convert("RGBA").save(out, "PNG")
+        put(path, out.getvalue(), check, changed)
+    prune(eout, ekeep, (".png",), check, changed)
+    counts.append("Art/emote %d" % len(ekeep))
 
     for c in changed[:40]:
         print(("다름 " if check else "씀 ") + c)

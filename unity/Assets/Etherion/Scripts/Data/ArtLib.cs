@@ -31,6 +31,8 @@ namespace Etherion.Client
         public static Sprite Frame(string group) { return group != null && FrameGroups.Contains(group) ? Load("Art/ui/frames/frame_" + group + "_unit") : null; }
 
         // img/title/title_art_m.jpg — 6단계 Task 3 타이틀 그림(1920×1080)
+        // 6단계 Task 13: 판 이모티콘(img/ui/emote → sync.py가 PNG로) — 0부터
+        public static Sprite Emote(int i) { return i < 0 ? null : Load("Art/emote/emote_" + (i + 1).ToString("00")); }
         public static Sprite Title() { return Load("Art/title/title_art_m"); }
 
         // img/ui/ 기준 상대 경로(확장자 · ?v= 있어도 됨), 예 "pyre/pyre_back.png"

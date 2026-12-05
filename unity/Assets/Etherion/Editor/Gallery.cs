@@ -996,6 +996,37 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 6단계 Task 13: 판 도구 칸(규칙 · 이모티콘 · 속도 · 설정 · 나가기) · 규칙 요약 창 · 이모티콘 고르는 판과 두 사람의 말풍선
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CaptureTools -etherionOut <폴더> -quit
+        public static void CaptureTools()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var size = new Vector2(1600, 720);
+            Match snap = null;
+            Headless.Play(D, Cfg(D, 5), new AiNormal(), new AiNormal(), (m, ev) =>
+            {
+                if (ev.t != "ai" || snap != null || ev.who != 1 || m.turn < 5) return;
+                if (m.players.Sum(p => p.field.Count(u => u != null)) >= 4) snap = m.CloneLive(() => 0.5);
+            });
+            foreach (var w in new[] { 1600, 1280 })
+                Shot(Path.Combine(dir, "match-emote-pick-" + w + ".png"), w, 720, root =>
+                {
+                    var bv = BoardView.Create(root); bv.Render(snap, 0); var L = bv.Layout;
+                    var e = new EmoteBox((RectTransform)bv.transform); e.Toggle(bv.EmoteButton, L.canvas, 5); e.Tick(5);
+                });
+            Shot(Path.Combine(dir, "match-emote-pop.png"), 1600, 720, root =>
+            {
+                var bv = BoardView.Create(root); bv.Render(snap, 0); var L = bv.Layout;
+                var e = new EmoteBox((RectTransform)bv.transform);
+                e.Choose(2, 0, L, 1); e.Recv(5, 1, L, 1); e.Tick(2);
+            });
+            Shot(Path.Combine(dir, "match-rules.png"), 1600, 720, root =>
+            {
+                var bv = BoardView.Create(root); bv.Render(snap, 0);
+                new RulesPanel(root).Show(size);
+            });
+        }
+
         // 6단계 Task 9: 결과 창의 서버 보상 줄(확인 중 · 확인 완료)
         public static void CaptureReward()
         {

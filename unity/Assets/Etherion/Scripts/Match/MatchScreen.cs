@@ -68,7 +68,10 @@ namespace Etherion.Client
         bool Replaying { get { return replay != null && !replay.Live && (!viewing || seekTurn > 0); } }
         int seekTurn, seekRound = 1; float seekSpeed = 1;   // 6단계 Task 12: 다시보기 라운드 고르기 — 그 라운드 첫 턴까지 단숨에 둔다(웹 replays.js seekTurn)
         // 6단계 Task 8: 다시보기 — 기록대로 사람 수를 천천히 둔다(입력 · 멀리건 창 · 턴 시계 · 저장 없음, 나가도 항복 아님)
-        ArcadeBox arcade;   // 6단계 Task 12: 전장의 작은 게임(PC · 서버 판만)
+        ArcadeBox arcade;
+        RulesPanel rules; EmoteBox emote;   // 6단계 Task 13: 도구 칸 [규칙] · 이모티콘
+        public RulesPanel Rules { get { return rules; } }
+        public EmoteBox Emote { get { return emote; } }   // 6단계 Task 12: 전장의 작은 게임(PC · 서버 판만)
         bool viewing; ReplayRec viewRec; float viewNextAt, speedBefore = 1; ReplayBar replayBar;
         ResumeData curMeta;
         public bool Viewing { get { return viewing; } }
@@ -138,6 +141,9 @@ namespace Etherion.Client
             arcade.Over = () => session == null || session.M.phase == "over" || quitting;
             arcade.Call = (kind, rd) => Online.Net.Run("matchArcade", curMeta.mid, kind, rd);
             arcade.Say = t => { if (input != null) input.ShowToast(t); };
+            emote = new EmoteBox((RectTransform)board.transform);
+            emote.Send = i => { if (online != null) online.SendEmote(i); };
+            rules = new RulesPanel(canvasRoot);
             replayBar.RoundPicked = rd => { if (viewing && viewRec != null) { var rec = viewRec; float sp = replayBar.Speed; GoQuietForReseek(); PlayReplay(rec, rd, sp); } };
             start.Hide();   // 시작 화면은 타이틀 뒤(연습 대전)에서만
             menus.ShowTitle();
@@ -202,6 +208,7 @@ namespace Etherion.Client
             Detach();
             session = s; online = s; replay = null; curMeta = null; lastLaunch = null; savedKey = null;
             s.Say += OnlineSay;
+            s.Emote += i => { if (online == s && emote != null) emote.Recv(i, 1, board.Layout, now); };
             Begin();
             input.ShowToast(s.FoeName + "와(과) 연결되었습니다. 행운을!");
             Sfx.Play("match_found", .9f);
@@ -248,18 +255,21 @@ namespace Etherion.Client
             if (input == null)
             {
                 input = PrepInput.Attach(board, session);
-                input.Blocked = () => start.Open || menus.Open || mull.Open || result.Open || banner.Active || quitting || coinPanel.Open || spellPanel.Open || Replaying || viewing || rotate.Visible;
+                input.Blocked = () => start.Open || menus.Open || rules.Open || mull.Open || result.Open || banner.Active || quitting || coinPanel.Open || spellPanel.Open || Replaying || viewing || rotate.Visible;
                 input.OnBack = Back;
                 input.HandLocked = () => now < handHold;
                 input.Decorate = Decorate;
                 input.Acted = OnActed;
                 input.Intercept = f =>
                 {
+                    if (emote != null && emote.PickOpen) { if (f.up) emote.Tap(f.at, Human, board.Layout, now); return true; }
                     if (arcade != null && arcade.Contains(f.at)) { if (f.up) arcade.Tap(f.at); return true; }
                     if (guideView == null || !guideView.Contains(f.at)) return false; if (f.up) guideView.Tap(f.at); return true;
                 };
                 input.OnSpeed = () => { Pace.Speed = Pace.Next(Pace.Speed); if (!viewing) SettingsPanel.SaveSpeed(Pace.Speed); input.Refresh(); };
-                input.OnFxLevel = CycleFx;
+                input.OnRules = () => { emote.Close(); rules.Show(Size); };
+                input.OnEmote = () => emote.Toggle(board.EmoteButton, board.Layout.canvas.x > 10 ? board.Layout.canvas : Size, now);
+                input.OnSettings = () => { emote.Close(); menus.Settings.Show(Size, Online.Net); };
                 input.OnExit = AskExit;
             }
             else input.Rebind(session);
@@ -281,6 +291,7 @@ namespace Etherion.Client
             session.Failed += OnFailed;
             session.Start();
             // 전장의 작은 게임: PC · 로그인 · 서버 판 번호가 있는 컴퓨터 · 원정 판(다시보기 · 온라인 · 연습 대전 빼고)
+            emote.Clear(); rules.Hide();
             bool arc = ArcadeBox.Supported && online == null && !viewing && curMeta != null && !string.IsNullOrEmpty(curMeta.mid) && Online.LoggedIn;
             if (arc) arcade.Show(ArcadeRect()); else arcade.Hide();
         }
@@ -337,6 +348,8 @@ namespace Etherion.Client
         // 뒤로(Esc · 안드로이드 뒤로): 맨 위 창 → 결과 창 무시 → 판 중 항복 확인 → 시작 화면 두 번
         void Back()
         {
+            if (rules != null && rules.Open) { rules.Hide(); return; }
+            if (emote != null && emote.PickOpen) { emote.Close(); return; }
             bool top = (input != null && input.Ask.Open) || coinPanel.Open;
             bool inMatch = session != null && !start.Open && session.M.phase != "over";
             switch (back.Press(top, result.Open, inMatch, now * 1000.0))
@@ -621,7 +634,7 @@ namespace Etherion.Client
         {
             bool wasView = viewing; var wasOnline = online; online = null;
             if (viewing) { viewing = false; Pace.Speed = speedBefore; }
-            replayBar.Hide(); arcade.Hide();
+            replayBar.Hide(); arcade.Hide(); emote.Clear(); rules.Hide();
             if (player != null) player.Stop();
             coinPanel.Hide(); spellPanel.Hide(); coinBridge = null;
             if (onlineCoins != null) { onlineCoins.SkipRest(); onlineCoins = null; }
@@ -680,6 +693,7 @@ namespace Etherion.Client
             if (kbd != null && kbd.escapeKey.wasPressedThisFrame && !rotate.Visible && (input == null || session == null || input.Blocked())) Back();
             if (session == null) return;
             TickReplay();
+            emote.Tick(now);
             if (arcade.Open)
             {
                 arcade.Place(ArcadeRect()); arcade.Tick(now);
@@ -783,6 +797,12 @@ namespace Etherion.Client
 
         void Pointers()
         {
+            if (rules.Open)
+            {
+                rules.Pointer(PointerFrame.Read(canvasRoot));
+                var ms = Mouse.current; if (ms != null) { float dy = ms.scroll.ReadValue().y; if (dy != 0) rules.Wheel(dy * .6f); }
+                return;
+            }
             if (input != null && input.Ask.Open)
             {
                 // 판 입력이 막힌 동안(멀리건 · 코인 창) 뜬 확인 창은 여기서 누른다
