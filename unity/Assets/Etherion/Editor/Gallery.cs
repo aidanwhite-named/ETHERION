@@ -941,6 +941,50 @@ namespace Etherion.EditorTools
             }
         }
 
+        // 6단계 Task 11: 튜토리얼 — 장 목록 · 전투 배우기 · 1분 만에 알기(세 장면) · 대기실 둘러보기(두 칸) · 소리 창
+        public static void CaptureTutorial()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared; var g = D.Manifest.groups;
+            var size = new Vector2(1600, 720);
+            var deck = new JObject(); foreach (var kv in D.STARTER_DECKS[g[1]]) deck[kv.Key] = kv.Value;
+            var me = JObject.FromObject(new { id = "가람", gold = 12840, group = g[1], stats = new { w = 41, l = 23 } });
+            me["owned"] = new JObject { [g[0]] = true, [g[1]] = true, [g[5]] = true };
+            me["decks"] = new JObject { [g[1]] = new JObject { ["name"] = "용숨 불꽃 덱", ["cards"] = deck } };
+            var keys = new[] { TutorialScreen.PrefTut, TutorialScreen.PrefSeen, "etherion.pref.bgm", "etherion.pref.sfx", SoundPrefs.BgmVolKey };
+            var keep = keys.ToDictionary(k => k, k => PlayerPrefs.HasKey(k) ? (PlayerPrefs.GetString(k, null) ?? "") + "|" + PlayerPrefs.GetInt(k, int.MinValue) : null);
+            PlayerPrefs.SetString(TutorialScreen.PrefTut, "{\"intro\":1}"); PlayerPrefs.SetInt(TutorialScreen.PrefSeen, 1);
+            (LobbyScreen, TopBar, TutorialScreen) Make(RectTransform root)
+            {
+                var l = new LobbyScreen(root, D); l.Show(size, me);
+                var t = new TopBar(root); t.Current = "lobby"; t.Show(size, me, "대기실", true);
+                var u = new TutorialScreen(root, D); u.GroupOf = () => g[1];
+                u.SpotOf = sel => sel == ".tbw-left" ? t.Spot("left") : sel == ".tbw-right" ? t.Spot("right") : sel == ".user-chip.seal" ? t.Spot("seal") : sel == ".tb-shard" ? t.Spot("shard") : sel.StartsWith(".tb-nav[data-nav=") ? t.Spot("nav:" + sel.Split('"')[1]) : l.Spot(sel);
+                return (l, t, u);
+            }
+            void Intro(RectTransform root, int scene, float ms) { var (_, _, u) = Make(root); u.ShowIntro(size); u.Press("sc:" + scene); u.SeekIntro(ms); }
+            try
+            {
+                Shot(Path.Combine(dir, "menu_tut.png"), 1600, 720, root => Make(root).Item3.ShowMenu(size));
+                Shot(Path.Combine(dir, "menu_tut_lesson.png"), 1600, 720, root => Make(root).Item3.ShowLesson(size, 1));
+                Shot(Path.Combine(dir, "menu_tut_lesson_guide.png"), 1600, 720, root => Make(root).Item3.ShowLesson(size, 7));
+                Shot(Path.Combine(dir, "menu_tut_intro.png"), 1600, 720, root => Intro(root, 0, 3300));
+                Shot(Path.Combine(dir, "menu_tut_intro_level.png"), 1600, 720, root => Intro(root, 1, 4000));
+                Shot(Path.Combine(dir, "menu_tut_intro_break.png"), 1600, 720, root => Intro(root, 4, 5200));
+                Shot(Path.Combine(dir, "menu_tut_tour.png"), 1600, 720, root => Make(root).Item3.StartTour(size));
+                Shot(Path.Combine(dir, "menu_tut_tour_bar.png"), 1600, 720, root => { var u = Make(root).Item3; u.StartTour(size); for (int i = 0; i < 4; i++) u.Press("next"); });
+                Shot(Path.Combine(dir, "menu_sound.png"), 1600, 720, root => { var (_, t, _) = Make(root); PlayerPrefs.SetString("etherion.pref.bgm", "user"); PlayerPrefs.SetString("etherion.pref.sfx", "mid"); SoundPrefs.BgmVol = 40; var p = new SoundPanel(root, D); p.Show(size, t.SoundRect); });
+            }
+            finally
+            {
+                foreach (var kv in keep)
+                {
+                    PlayerPrefs.DeleteKey(kv.Key); if (kv.Value == null) continue;
+                    var parts = kv.Value.Split('|'); int i = int.Parse(parts[1]);
+                    if (parts[0] == "" && i != int.MinValue) PlayerPrefs.SetInt(kv.Key, i); else PlayerPrefs.SetString(kv.Key, parts[0]);
+                }
+            }
+        }
+
         // 6단계 Task 11: 읽을거리 — 매뉴얼(전투와 코인) · 찾기 · 룰북(카드와 등급) · 연대기(I장 · 봉인된 부)
         public static void CaptureBooks()
         {

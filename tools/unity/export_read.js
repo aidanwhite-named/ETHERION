@@ -24,7 +24,9 @@ function load(f, patch) {
   vm.runInContext(src, R.ctx, { filename: f });
 }
 load("js/rulebook.js");
-load("js/manual.js", [["  const CH = [", "  const CH = globalThis.__MN_CH = ["]]);
+run("if (typeof PILGRIM !== 'undefined') PILGRIM.open = false");   // Unity판은 순례를 닫아 둔다(대기실 둘러보기 글이 load 때 정해짐)
+load("js/manual.js", [["  const CH = [", "  const CH = globalThis.__MN_CH = ["], ["  const TOUR = [", "  const TOUR = globalThis.__MN_TOUR = ["], ["  const PAGES = [", "  const PAGES = globalThis.__MN_PAGES = ["]]);
+load("js/intro.js", [["  const SCENES = [", "  const SCENES = globalThis.__IN_SC = ["]]);
 load("js/chronicle.js", [["  const CH = [", "  const CH = globalThis.__CR_CH = ["], ["  const SEALED = [", "  const SEALED = globalThis.__CR_SEALED = ["]]);
 run("globalThis.__DOC0 = typeof document !== 'undefined' ? document : undefined; document = { documentElement: { classList: { contains: () => false } }, addEventListener: () => {}, readyState: 'complete', getElementById: () => null };");
 run("var localStorage = { getItem: () => null, setItem: () => {} }");
@@ -214,12 +216,25 @@ const kailan = (() => {
   const legend = toBlocks(run("__KL.legend()"));
   return Object.assign(K, { places, world, legend });
 })();
-const data = { manual, rulebook, chronicle: { chapters, sealed }, kailan };
+// 튜토리얼(js/manual.js Tutorial · Tour · Lesson + js/intro.js): 장 목록 · 대기실 둘러보기 · 전투 배우기 열한 쪽 · 1분 만에 알기 다섯 장면
+const tutorial = (() => {
+  const src = fs.readFileSync(path.join(ROOT, "js/manual.js"), "utf8");
+  const m = /const ch = (\[[\s\S]*?\n\s*\]);/.exec(src); if (!m) throw new Error("manual.js: 튜토리얼 장 목록(const ch)을 찾지 못함");
+  const chapters = run(m[1]).map(([id, no, t, en, x, tm]) => ({ id, no, t, en, x: clean(x), tm }));
+  const lead = /<p class="tut-lead">([\s\S]*?)<\/p>/.exec(src);
+  const tour = run("__MN_TOUR").map(s => ({ sel: s.sel, t: s.t, x: text(parse(s.x)) }));
+  const lesson = run("__MN_PAGES.map(p => ({ t: p.t, html: p.x() }))").map(p => ({ t: p.t, blocks: toBlocks(p.html) }));
+  const intro = run("__IN_SC.map(s => ({ t: s.t, dur: s.dur, cap: s.cap, note: s.note, steps: s.steps.map(x => [x[0], x[1] || '', x.length > 2 ? 1 : 0]) }))")
+    .map(s => Object.assign(s, { cap: s.cap.map(clean), note: clean(s.note || "") }));
+  return { lead: lead ? text(parse(lead[1])) : "", chapters, tour, lesson, intro };
+})();
+const data = { manual, rulebook, chronicle: { chapters, sealed }, kailan, tutorial };
 
 const empty = [];
 for (const c of manual) if (!c.blocks.length) empty.push("manual " + c.id);
 for (const c of rulebook) if (!c.blocks.length) empty.push("rulebook " + c.id);
 for (const c of chapters) if (!c.blocks.length) empty.push("chronicle " + c.id);
+for (const p of tutorial.lesson) if (!p.blocks.length) empty.push("lesson " + p.t);
 if (empty.length) throw new Error("빈 장: " + empty.join(", "));
 const leftover = JSON.stringify(data).match(/<(?!\/?(b|i|color|size)\b)[a-z][^>]*>/g);
 if (leftover) throw new Error("남은 HTML 꼬리표: " + [...new Set(leftover)].slice(0, 5).join(" "));
@@ -231,5 +246,5 @@ if (process.argv.includes("--check")) {
   console.log("reading.json 같음");
 } else {
   fs.writeFileSync(OUT, textOut);
-  console.log("reading.json: 매뉴얼 " + manual.length + "장 · 룰북 " + rulebook.length + "섹션 · 연대기 " + chapters.length + "장 + 봉인 " + sealed.length + " · " + (textOut.length / 1024).toFixed(0) + "KB");
+  console.log("reading.json: 매뉴얼 " + manual.length + "장 · 룰북 " + rulebook.length + "섹션 · 연대기 " + chapters.length + "장 + 봉인 " + sealed.length + " · 튜토리얼 " + tutorial.lesson.length + "쪽 · " + (textOut.length / 1024).toFixed(0) + "KB");
 }

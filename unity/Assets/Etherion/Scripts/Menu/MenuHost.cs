@@ -31,6 +31,9 @@ namespace Etherion.Client
         public readonly TopBar Bar;
         public readonly AiSetupPanel AiSetup;
         public readonly AskModal Ask;
+        public readonly TutorialScreen Tut;   // 6단계 Task 11: 튜토리얼 · 1분 만에 알기 · 대기실 둘러보기 · 전투 배우기
+        public readonly SoundPanel Sound;     // 6단계 Task 11: 위 띠 소리 창(음량 슬라이더)
+        float soundClosedAt = -1;
         public LobbyChat Chat { get; private set; }
         Task<bool> boot;
         Net hooked;
@@ -61,7 +64,27 @@ namespace Etherion.Client
             Login = new LoginScreen(parent, D);
             Title = new TitleScreen(parent);
             AiSetup = new AiSetupPanel(parent, D);
+            Tut = new TutorialScreen(parent, D);
+            Sound = new SoundPanel(parent, D);
             Ask = new AskModal(parent);
+            Tut.Act = a =>
+            {
+                if (a == "manual") { Tut.Hide(); ShowBook("manual"); }
+                else if (a == "tour") StartTour();
+                else if (a == "practice") Practice();
+            };
+            Tut.SpotOf = sel =>
+            {
+                if (sel == ".tbw-left") return Bar.Spot("left");
+                if (sel == ".tbw-right") return Bar.Spot("right");
+                if (sel == ".user-chip.seal") return Bar.Spot("seal");
+                if (sel == ".tb-shard") return Bar.Spot("shard");
+                if (sel.StartsWith(".tb-nav[data-nav=", StringComparison.Ordinal)) return Bar.Spot("nav:" + sel.Split('"')[1]);
+                return Lobby.Spot(sel);
+            };
+            Tut.GroupOf = () => Lobby.Group;
+            Tut.Seen = () => { if (Bar.Open) RefreshBar(); };
+            Sound.Changed = () => { if (Bar.Open) RefreshBar(); };
             Title.Entered = AfterTitle;
             Login.Entered = msg => { HookNet(); ShowLobby(); Say(msg); };
             Login.Practice = () => { Login.Hide(); ShowPractice?.Invoke(); };
@@ -109,7 +132,7 @@ namespace Etherion.Client
             };
         }
 
-        public bool Open { get { return Title.Open || Login.Open || Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Rooms.Open || Forge.Open || AiSetup.Open || Ask.Open; } }
+        public bool Open { get { return Title.Open || Login.Open || Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Rooms.Open || Forge.Open || AiSetup.Open || Ask.Open || Tut.Open; } }
         public bool HasServer { get { return Online.ServerAddress() != null; } }
 
         void Say(string msg) { if (!string.IsNullOrEmpty(msg)) toast.Show(msg, size()); }
@@ -185,7 +208,7 @@ namespace Etherion.Client
             Lobby.Chat = Chat;
             Lobby.Show(size(), me);
             Bar.Current = "lobby";
-            Bar.Show(size(), me, "대기실", Bgm.Level != "off");
+            Bar.Show(size(), me, "대기실", !SoundPrefs.AllOff);
             if (Chat != null) Chat.Start();
             AskResume();
         }
@@ -210,7 +233,7 @@ namespace Etherion.Client
 
         void HideAll()
         {
-            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Rooms.Hide(); Forge.Hide(); Bar.Hide(); AiSetup.Hide(); Ask.Close();
+            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Rooms.Hide(); Forge.Hide(); Bar.Hide(); AiSetup.Hide(); Ask.Close(); Tut.Hide(); Sound.Hide();
             if (Chat != null) Chat.Stop();
         }
 
@@ -219,7 +242,7 @@ namespace Etherion.Client
 
         static readonly (string key, string name, int task)[] Later =
         {
-            ("tutorial", "튜토리얼", 11),  ("admin", "관리자 보관소", 12),
+            ("admin", "관리자 보관소", 12),
         };
 
         void OnNav(string key)
@@ -233,12 +256,12 @@ namespace Etherion.Client
                 case "chronicle": ShowBook("chronicle"); return;
                 case "map": ShowMap(); return;
                 case "sound":
-                    {
-                        bool on = Bgm.Toggle(); if ((Sfx.Level != "off") != on) Sfx.Toggle();
-                        Say(on ? "소리를 켰습니다." : "소리를 껐습니다.");
-                        RefreshBar();
-                        return;
-                    }
+                    // 소리 창을 열고 닫기(방금 창 밖 누르기로 닫혔으면 다시 열지 않는다)
+                    if (Sound.Open) { Sound.Hide(); return; }
+                    if (Time.unscaledTime - soundClosedAt < .35f) return;
+                    Sound.Show(size(), Bar.SoundRect);
+                    return;
+                case "tutorial": Sound.Hide(); Tut.ShowMenu(size()); return;
                 case "exit": AskExit(); return;
             }
             foreach (var l in Later) if (l.key == key) { Say(l.name + "은(는) Unity판에 곧 옮겨 옵니다(6단계 Task " + l.task + ")."); return; }
@@ -283,7 +306,7 @@ namespace Etherion.Client
             Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); LeaveRooms();
             Editor.Show(size(), me, g, Online.Net);
             Bar.Current = null;
-            Bar.Show(size(), me, "덱 조정실", Bgm.Level != "off");
+            Bar.Show(size(), me, "덱 조정실", !SoundPrefs.AllOff);
         }
 
         void OnEditor(string act)
@@ -312,7 +335,7 @@ namespace Etherion.Client
             Lobby.Hide(); Editor.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
             Shop.Show(size(), net.Me, net.Stock, net.Shop, net, node, focus);
             Bar.Current = "shop";
-            Bar.Show(size(), net.Me, "린데어 상점", Bgm.Level != "off");
+            Bar.Show(size(), net.Me, "린데어 상점", !SoundPrefs.AllOff);
         }
 
         void OnShop(string act)
@@ -377,7 +400,7 @@ namespace Etherion.Client
             Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); if (Chat != null) Chat.Stop();
             Rooms.Show(size(), net, flag ?? Lobby.Group);
             Bar.Current = "lobby";
-            Bar.Show(size(), net.Me, "온라인 대전", Bgm.Level != "off");
+            Bar.Show(size(), net.Me, "온라인 대전", !SoundPrefs.AllOff);
         }
         // 방 밖으로(위 띠로 다른 화면 · 대기실로) — 대전 중인 판은 건드리지 않는다
         void LeaveRooms() { Rooms.Hide(); if (Rooms.C.InRoom) _ = Rooms.C.Leave(); }
@@ -419,7 +442,7 @@ namespace Etherion.Client
             Bar.TradeUnread = Trade.Open ? Trade.Unread : Online.Net != null ? Online.Net.Unread : 0;
             Bar.JournalReady = Online.Net != null ? new JournalData(D, Online.Net.Me).Ready : 0;
             CheckRewardLog();
-            Bar.Show(size(), Online.Net != null ? Online.Net.Me : null, t, Bgm.Level != "off");
+            Bar.Show(size(), Online.Net != null ? Online.Net.Me : null, t, !SoundPrefs.AllOff);
         }
 
         async void SendChat()
@@ -452,7 +475,36 @@ namespace Etherion.Client
             };
         }
 
-        void StartAi() { LaunchServerAi(Lobby.Group, AiSetup.Opp, AiSetup.Diff); }
+        // 첫 컴퓨터 대전 앞에는 "1분 만에 알기"를 한 번(js/intro.js — 닫으면 그대로 시작)
+        void StartAi()
+        {
+            string g = Lobby.Group, opp = AiSetup.Opp, diff = AiSetup.Diff;
+            if (TutorialScreen.NeedIntro) { Tut.ShowIntro(size(), () => LaunchServerAi(g, opp, diff)); return; }
+            LaunchServerAi(g, opp, diff);
+        }
+
+        // ── 튜토리얼 ──
+        void StartTour()
+        {
+            if (!Online.LoggedIn) { Home(); return; }
+            ShowLobby();
+            if (!Tut.StartTour(size())) Say("둘러볼 칸을 찾지 못했습니다.");
+        }
+        // 연습 대전: 지금 덱(없으면 저장된 덱이 있는 다른 단체)으로 컴퓨터와 — 상대 무작위 · 고른 난이도
+        void Practice()
+        {
+            if (!Online.LoggedIn) { ShowPractice?.Invoke(); return; }
+            var me = Online.Net.Me; string g = Lobby.Group;
+            if (g == null || !LobbyData.Playable(D, me, g))
+            {
+                var ok = D.Manifest.groups.FirstOrDefault(x => LobbyData.Owns(me, x) && LobbyData.Playable(D, me, x));
+                if (ok == null) { Say("저장된 " + D.RULES.deckSize + "장 덱이 있어야 연습 대전을 할 수 있습니다. 덱 조정실에서 덱을 저장하세요."); return; }
+                Lobby.Select(ok); g = ok;
+            }
+            string diff = PlayerPrefs.GetString(AiSetupPanel.PrefDiff, "normal") == "hard" ? "hard" : "normal";
+            if (TutorialScreen.NeedIntro) { Tut.ShowIntro(size(), () => LaunchServerAi(g, null, diff)); return; }
+            LaunchServerAi(g, null, diff);
+        }
 
         // 6단계 Task 9: 로그인한 모험가는 서버가 판 번호 · 시드를 준다(matchStart) — 그 시드로 맞춤 덱 · 판을 정한다. 거절되면 보상 없이 둔다
         bool launching;
@@ -498,11 +550,19 @@ namespace Etherion.Client
         public void Tick(float dt)
         {
             Title.Tick(dt); Login.Tick(dt); Lobby.Tick(dt); Editor.Tick(dt); Forge.Tick(dt); Trade.Tick(dt); Rooms.Tick(dt); Book.Tick(dt);
+            Tut.Tick(dt); Sound.Tick();
+            if (!Ask.Open) Tut.Raise();
         }
 
         public void Tap(Vector2 p)
         {
             if (Ask.Open) { Ask.TapAt(p); return; }
+            if (Tut.Open) { Tut.Tap(p); return; }
+            if (Sound.Open)
+            {
+                if (Sound.Contains(p)) { Sound.Tap(p); return; }
+                Sound.Hide(); soundClosedAt = Time.unscaledTime;
+            }
             if (Forge.Open) { Forge.Tap(p); return; }
             if (AiSetup.Open) { AiSetup.Tap(p); return; }
             if (Title.Open) { Title.Tap(p); return; }
@@ -518,6 +578,8 @@ namespace Etherion.Client
         public void Pointer(PointerFrame f)
         {
             if (!f.any) return;
+            if (Tut.Open && !Ask.Open) { Tut.Pointer(f); return; }
+            if (Sound.Open && !Ask.Open && (Sound.Dragging || Sound.Contains(f.at))) { Sound.Pointer(f); return; }
             if (Forge.Open && !Ask.Open) { Forge.Pointer(f); return; }
             if (Editor.Open && !Ask.Open && !AiSetup.Open && !(f.at.y <= TopBar.Height && !Editor.Dragging && !Editor.ZoomOpen && !Editor.CodeOpen))
             { Editor.Pointer(f); return; }
@@ -542,6 +604,8 @@ namespace Etherion.Client
             if (kbd == null) return false;
             bool esc = kbd.escapeKey.wasPressedThisFrame, enter = kbd.enterKey.wasPressedThisFrame || kbd.numpadEnterKey.wasPressedThisFrame;
             if (Ask.Open) { if (esc) Ask.Choose(0); return true; }
+            if (Tut.Open) return Tut.Keys(kbd);
+            if (Sound.Open && esc) { Sound.Hide(); return true; }
             if (Forge.Open) return Forge.Keys(kbd);
             if (AiSetup.Open) { if (esc) AiSetup.Choose(false); else if (enter) AiSetup.Choose(true); return true; }
             if (Title.Open) { if (enter) Title.Go(); return enter; }

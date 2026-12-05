@@ -19,6 +19,7 @@ namespace Etherion.Client
         public readonly List<Chapter> manual = new List<Chapter>(), rulebook = new List<Chapter>(), chronicle = new List<Chapter>();
         public JObject Kailan;                                   // 카일란 지도(js/kailan.js): EL · COL · KIND · RING · GROUP_CITY · places · world · legend
         public List<JObject> Places = new List<JObject>();
+        public JObject Tutorial;                                 // 튜토리얼(js/manual.js · intro.js): lead · chapters · tour · lesson · intro
         static Reading shared;
         public static Reading Shared { get { if (shared == null) { var t = Resources.Load<TextAsset>("reading"); if (t == null) throw new Exception("Resources/reading.json 없음 — node tools/unity/export_read.js"); shared = Parse(t.text); } return shared; } }
         static readonly Regex Tags = new Regex("<[^>]+>");
@@ -40,6 +41,7 @@ namespace Etherion.Client
             foreach (JObject o in (JArray)j["chronicle"]["sealed"]) { var c = Ch(o); c.sealedPart = true; r.chronicle.Add(c); }
             r.Kailan = (JObject)j["kailan"];
             r.Places = ((JArray)r.Kailan["places"]).OfType<JObject>().ToList();
+            r.Tutorial = (JObject)j["tutorial"];
             return r;
         }
         public List<Chapter> Book(string k) { return k == "rulebook" ? rulebook : k == "chronicle" ? chronicle : manual; }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Etherion.Core.Data;
 using Etherion.Core.Js;
@@ -342,6 +343,22 @@ namespace Etherion.Client
 
         public Rect TileRect(string g) { var t = tiles.Find(x => x.g == g); var a = t.box.rectTransform; return new Rect(a.anchoredPosition.x, -a.anchoredPosition.y, a.sizeDelta.x, a.sizeDelta.y); }
         public string ListText { get { return colL.text + "\n" + colR.text; } }
+
+        // 6단계 Task 11: 대기실 둘러보기가 짚는 칸(웹 선택자 → 화면 좌표)
+        static Rect R(RectTransform a) { return new Rect(a.anchoredPosition.x, -a.anchoredPosition.y, a.sizeDelta.x, a.sizeDelta.y); }
+        static Rect U(params Rect[] l) { return Rect.MinMaxRect(l.Min(r => r.xMin), l.Min(r => r.yMin), l.Max(r => r.xMax), l.Max(r => r.yMax)); }
+        public Rect? Spot(string sel)
+        {
+            if (!Open) return null;
+            switch (sel)
+            {
+                case ".decks": return tiles.Count == 0 ? (Rect?)null : U(tiles.Select(t => R(t.box.rectTransform)).Concat(new[] { R(vaultHead.rectTransform) }).ToArray());
+                case "#go-edit": return goEdit.bg.gameObject.activeInHierarchy ? R(goEdit.bg.rectTransform) : (Rect?)null;
+                case ".altar-gates": return U(R(goAi.bg.rectTransform), R(goPvp.bg.rectTransform));
+                case ".chat": return chatBox.gameObject.activeInHierarchy ? U(R(chatBox.rectTransform), R(chatSend.bg.rectTransform)) : (Rect?)null;
+            }
+            return null;
+        }
         public string ChatText { get { return chatLog.text; } }
     }
 }

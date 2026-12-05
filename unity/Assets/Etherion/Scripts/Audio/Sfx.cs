@@ -85,11 +85,7 @@ namespace Etherion.Client
             }
         }
 
-        // N 키: 효과음 끄고 켜기. 돌려주는 값 = 켜짐
-        public static bool Toggle()
-        {
-            Level = Level == "off" ? "mid" : "off";
-            return Level != "off";
-        }
+        // N 키: 효과음 끄고 켜기(SoundPrefs). 돌려주는 값 = 켜짐
+        public static bool Toggle() { return SoundPrefs.ToggleSfx(); }
     }
 }

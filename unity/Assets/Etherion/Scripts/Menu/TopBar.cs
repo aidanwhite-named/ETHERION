@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using TMPro;
@@ -20,6 +21,7 @@ namespace Etherion.Client
         Rect goldRect, crestRect;
         public string Current;
         public int TradeUnread;   // 교역소 안 읽은 소식(단추 옆 숫자)
+        public bool TutNew;       // 6단계 Task 11: 튜토리얼을 연 적 없음 — 단추에 "!" 점(js/manual.js tutBadgeHTML)
         public int JournalReady;  // 6단계 Task 8: 수첩에서 받을 것의 수(questReady)
 
         static readonly (string key, string label)[] Nav =
@@ -53,6 +55,7 @@ namespace Etherion.Client
         public void Show(Vector2 size, JObject me, string title, bool soundOn)
         {
             root.gameObject.SetActive(true); root.SetAsLastSibling();
+            TutNew = !TutorialScreen.SeenMenu;
             float W = size.x, H = Height;
             Gfx.Place(root, new Rect(0, 0, W, H));
             Gfx.Place(line.rectTransform, new Rect(0, H - 1, W, 1));
@@ -65,6 +68,7 @@ namespace Etherion.Client
                 if (!vis) continue;
                 if (key == "journal") b.label.text = JournalReady > 0 ? "퀘스트 <size=80%><color=" + (on ? "#a3200f" : "#ff8a70") + "><b>" + (JournalReady > 99 ? "99+" : JournalReady.ToString()) + "</b></color></size>" : "퀘스트";
                 if (key == "trade") b.label.text = TradeUnread > 0 ? "교역소 <size=80%><color=" + (on ? "#a3200f" : "#ff8a70") + "><b>" + (TradeUnread > 99 ? "99+" : TradeUnread.ToString()) + "</b></color></size>" : "교역소";
+                if (key == "tutorial") b.label.text = TutNew ? "튜토리얼 <size=80%><color=" + (on ? "#a3200f" : "#ff8a70") + "><b>!</b></color></size>" : "튜토리얼";
                 float w = b.label.GetPreferredValues(b.label.text).x + 26;
                 b.Place(new Rect(x, 12, w, 40)); b.Style(on);
                 x += w + 6;
@@ -97,6 +101,24 @@ namespace Etherion.Client
             goldRect = new Rect(r - gw, 12, gw, 40); Gfx.Place(goldBox.rectTransform, goldRect); r -= gw + 8;
             sound.label.text = soundOn ? "소리 켬" : "소리 끔";
             sound.Place(new Rect(r - 84, 12, 84, 40)); sound.Style(false);
+        }
+
+        // 6단계 Task 11: 대기실 둘러보기 · 소리 창이 짚는 칸(화면 좌표)
+        static Rect R(RectTransform t) { return new Rect(t.anchoredPosition.x, -t.anchoredPosition.y, t.sizeDelta.x, t.sizeDelta.y); }
+        static Rect U(IEnumerable<Rect> rs) { var l = rs.ToList(); return Rect.MinMaxRect(l.Min(r => r.xMin), l.Min(r => r.yMin), l.Max(r => r.xMax), l.Max(r => r.yMax)); }
+        public Rect SoundRect { get { return R(sound.bg.rectTransform); } }
+        public Rect? Spot(string k)
+        {
+            if (!Open) return null;
+            switch (k)
+            {
+                case "left": return U(left.Where(x => x.b.bg.gameObject.activeSelf).Select(x => R(x.b.bg.rectTransform)));
+                case "right": return U(new[] { R(sound.bg.rectTransform), goldRect, R(seal.rectTransform), R(exit.bg.rectTransform) });
+                case "seal": return R(seal.rectTransform);
+                case "shard": return goldRect;
+            }
+            if (k.StartsWith("nav:")) { var n = left.FirstOrDefault(x => x.key == k.Substring(4)); if (n.b != null && n.b.bg.gameObject.activeSelf) return R(n.b.bg.rectTransform); }
+            return null;
         }
 
         public string Tap(Vector2 p)

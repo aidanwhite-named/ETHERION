@@ -60,6 +60,6 @@ python3 tools/unity/build.py android|mac|ios|ios-sim|windows|all [--zip]
 ## 메뉴 값 · 읽을거리 내보내기 (6단계)
 ```
 node tools/unity/export_meta.js      # 상점 · 확률 · 수첩 · 교역 · 합성 값 → Resources/shopmeta.json
-node tools/unity/export_read.js      # 매뉴얼 · 룰북 · 연대기 글(웹이 그리는 HTML 그대로) → Resources/reading.json
+node tools/unity/export_read.js      # 매뉴얼 · 룰북 · 연대기 · 카일란 지도 · 튜토리얼(장 목록 · 둘러보기 · 전투 배우기 · 1분 만에 알기) 글(웹이 그리는 HTML 그대로) → Resources/reading.json
 ```
 둘 다 `--check`로 지금 파일과 견준다(EditMode `ShopTests` · `BookTests`가 돌림). js 글 · 상수를 바꾸면 다시 돌려 커밋한다.

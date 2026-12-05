@@ -34,7 +34,18 @@ namespace Etherion.Client
             }
         }
 
-        static float Base { get { float v; return BgmPicker.Levels.TryGetValue(Level, out v) ? v : .5f; } }
+        static float Base { get { float v; return Level == "user" ? SoundPrefs.BgmUser : BgmPicker.Levels.TryGetValue(Level, out v) ? v : .5f; } }
+
+        // 단계 바꾸기(소리 창 · M 키): 끄면 멈추고, 켜거나 음량을 바꾸면 지금 곡을 새 크기로(400ms)
+        public static void SetLevel(string level)
+        {
+            bool was = Level != "off";
+            Level = level;
+            var b = I; if (b == null) return;
+            if (level == "off") { b.StopAll(); return; }
+            if (b.cur != null && !b.cur.leaving) Fade(b.cur, Base, was ? 120 : 400, false);
+            else if (b.want != null) b.StartScene(b.want);
+        }
 
         // "title" · "play" · null(끄기)
         public static void Scene(string scene)
@@ -97,17 +108,7 @@ namespace Etherion.Client
             b.duckDepth = Mathf.Clamp(depth, 0, .9f); b.duckMs = ms; b.duckT = 0;
         }
 
-        // M 키: 음악 끄고 켜기. 돌려주는 값 = 켜짐
-        public static bool Toggle()
-        {
-            Level = Level == "off" ? "mid" : "off";
-            var b = I;
-            if (b != null)
-            {
-                if (Level == "off") b.StopAll();
-                else if (b.want != null) b.StartScene(b.want);
-            }
-            return Level != "off";
-        }
+        // M 키: 음악 끄고 켜기(끌 때 단계를 남겨 다시 켜면 그 단계로 — SoundPrefs). 돌려주는 값 = 켜짐
+        public static bool Toggle() { return SoundPrefs.ToggleMusic(); }
     }
 }

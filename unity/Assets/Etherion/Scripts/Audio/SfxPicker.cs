@@ -70,7 +70,7 @@ namespace Etherion.Client
         // 실제 크기 = min(1.5, v) × 단계 × 전체
         public static float Volume(string level, float v)
         {
-            float l; if (!Levels.TryGetValue(level ?? "mid", out l)) l = 1;
+            float l; if (level == "user") l = SoundPrefs.SfxUser; else if (!Levels.TryGetValue(level ?? "mid", out l)) l = 1;
             return Math.Min(1.5f, Math.Max(0, v)) * l * Master;
         }
     }
