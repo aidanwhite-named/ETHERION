@@ -1,0 +1,200 @@
+/* ETHERION → Unity 읽을거리 내보내기 (6단계 Task 11)   node tools/unity/export_read.js [--check]
+   서버와 같은 규칙 문맥(server/rules.js)에 js/manual.js · js/rulebook.js · js/chronicle.js를 더 읽어, 웹판이 그리는 HTML을 그대로 돌려
+   unity/Assets/Etherion/Resources/reading.json 을 만든다(git에 넣는다 · 손으로 고치지 않는다):
+     manual     매뉴얼 장 [{ id, t, en, blocks }]
+     rulebook   룰북 섹션 [{ id, t, en, sum, blocks }]
+     chronicle  연대기 { chapters: [{ id, n, en, t, blocks, eighth? }], sealed: [{ id, n, en, tease }] }
+   blocks 한 줄의 꼴(Unity BookScreen이 그린다):
+     { h, lv }  소제목 · { p, k }  문단(k = lead · note · tip · cap · muted, 없으면 보통) · { rows: [[머리, 글, 색?]] }  표
+     { li: [...], ol }  목록 · { quote, who }  인용 · { fig: [...] }  그림 대신 글 줄(전장 칸 그림 등)
+   글은 TMP 서식(<b> · <i> · <color> · <size>)으로. 숫자는 게임 상수에서 읽은 그대로라, 상수 · 글을 바꾸면 이걸 다시 돌린다.
+   js 파일은 고치지 않는다 — 장 목록이 닫힌 함수 안에 있어서 읽을 때 글자만 바꿔(const CH = → 밖으로 내놓기) 꺼낸다.
+   --check: 쓰지 않고, 지금 파일과 다르면 종료 코드 1 */
+"use strict";
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const ROOT = path.join(__dirname, "../..");
+const OUT = path.join(ROOT, "unity/Assets/Etherion/Resources/reading.json");
+const R = require(path.join(ROOT, "server/rules.js")).load();
+const run = code => vm.runInContext(code, R.ctx, { filename: "export_read" });
+run("var cardHTML = typeof cardHTML === 'function' ? cardHTML : (() => '');");   // 실제 카드 그림은 Unity가 따로 그린다
+run("var esc = typeof esc === 'function' ? esc : (s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'));");
+function load(f, patch) {
+  let src = fs.readFileSync(path.join(ROOT, f), "utf8");
+  for (const [a, b] of patch || []) { if (!src.includes(a)) throw new Error(f + ": 바꿀 글을 찾지 못함 — " + a); src = src.replace(a, b); }
+  vm.runInContext(src, R.ctx, { filename: f });
+}
+load("js/rulebook.js");
+load("js/manual.js", [["  const CH = [", "  const CH = globalThis.__MN_CH = ["]]);
+load("js/chronicle.js", [["  const CH = [", "  const CH = globalThis.__CR_CH = ["], ["  const SEALED = [", "  const SEALED = globalThis.__CR_SEALED = ["]]);
+run("if (typeof PILGRIM !== 'undefined') PILGRIM.open = false");
+
+/* ---------- 작은 HTML 읽개 ---------- */
+const VOID = new Set(["br", "img", "input", "hr", "meta", "link", "wbr"]);
+function parse(html) {
+  const root = { tag: "#root", attrs: {}, kids: [] }, stack = [root];
+  const re = /<!--[\s\S]*?-->|<\/([a-zA-Z0-9]+)\s*>|<([a-zA-Z0-9]+)((?:\s+[^\s=>\/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|([^<]+)|</g;
+  let m;
+  while ((m = re.exec(html))) {
+    const top = stack[stack.length - 1];
+    if (m[0].startsWith("<!--")) continue;
+    if (m[1]) {
+      const t = m[1].toLowerCase();
+      for (let i = stack.length - 1; i > 0; i--) if (stack[i].tag === t) { stack.length = i; break; }
+    } else if (m[2]) {
+      const t = m[2].toLowerCase(), attrs = {};
+      for (const a of (m[3] || "").matchAll(/([^\s=]+)(?:\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) attrs[a[1].toLowerCase()] = a[3] ?? a[4] ?? a[5] ?? "";
+      const n = { tag: t, attrs, kids: [] };
+      top.kids.push(n);
+      if (!VOID.has(t) && !m[4]) stack.push(n);
+    } else if (m[5] != null) top.kids.push({ text: m[5] });
+    else top.kids.push({ text: m[0] });
+  }
+  return root;
+}
+const ent = s => s.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&middot;/g, "·").replace(/&amp;/g, "&");
+const cls = n => " " + (n.attrs && n.attrs.class || "") + " ";
+const has = (n, c) => cls(n).includes(" " + c + " ");
+const styleVar = (n, v) => { const m = new RegExp(v + ":\\s*(#[0-9a-fA-F]{3,8})").exec(n.attrs && n.attrs.style || ""); return m ? m[1] : null; };
+const SKIP = new Set(["svg", "button", "input", "label", "script", "style", "nav", "img"]);
+const tmpEsc = s => s.replace(/</g, "‹").replace(/>/g, "›");   // 글 속의 < >가 TMP 서식으로 읽히지 않게
+
+function inline(n) {
+  if (n.text != null) return tmpEsc(ent(n.text));
+  if (SKIP.has(n.tag)) return "";
+  const kids = () => n.kids.map(inline).join("");
+  switch (n.tag) {
+    case "br": return "\n";
+    case "b": case "strong": return "<b>" + kids() + "</b>";
+    case "em": return "<i>" + kids() + "</i>";
+    case "i": return !n.kids.length ? "" : /\bs-[adh]\b/.test(cls(n)) ? kids() : "<i>" + kids() + "</i>";
+    case "small": { const k = kids().trim(); return k ? " <size=85%><color=#b9b2a0>" + k + "</color></size>" : ""; }
+    case "kbd": return "<b>[" + kids() + "]</b>";
+    case "a": return "<color=#e6c47c>" + kids() + "</color>";
+    case "span": {
+      const gr = styleVar(n, "--gr");
+      if (gr) return "<color=" + gr + "><b>" + kids() + "</b></color>";
+      if (has(n, "mn-cl")) return "<b>" + kids() + "</b>";
+      if (has(n, "hx-num")) return "";
+      if (has(n, "mu")) { const nm = find(n, x => x.tag === "em"), st = find(n, x => has(x, "mu-s")); return "<b>" + (nm ? clean(nm.kids.map(inline).join("")) : "") + "</b>" + (st ? " " + st.kids.filter(x => x.tag).map(inline).join("/") : ""); }
+      if (has(n, "mn-dot")) return "";
+      return kids();
+    }
+    default: return kids();
+  }
+}
+// Unity 글꼴(Hahmlet)에 없는 글자는 뜻이 같은 글로
+const GLYPH = { "🔒": "(고정)", "✦": "◇", "◎": "○", "✓": "◆" };
+const glyphs = s => s.replace(/[\u2460-\u2473]/g, c => (c.charCodeAt(0) - 0x245f) + ")").replace(/🔒|✦|◎|✓/gu, c => GLYPH[c]);
+const clean = s => glyphs(s).replace(/[ \t\r\f\v]+/g, " ").replace(/ *\n */g, "\n").replace(/「/g, "“").replace(/」/g, "”").trim();
+const text = n => clean(inline(n));
+const find = (n, pred) => { if (n.kids) for (const k of n.kids) { if (k.tag && pred(k)) return k; const f = k.tag ? find(k, pred) : null; if (f) return f; } return null; };
+const all = (n, pred, out = []) => { if (n.kids) for (const k of n.kids) { if (k.tag && pred(k)) out.push(k); else if (k.tag) all(k, pred, out); } return out; };
+
+function blocks(n, out = []) {
+  for (const k of n.kids) {
+    if (k.text != null) { const t = clean(tmpEsc(ent(k.text))); if (t) out.push({ p: t }); continue; }
+    if (SKIP.has(k.tag)) continue;
+    const t = k.tag;
+    if (/^h[1-6]$/.test(t)) { const s = text(k); if (s) out.push({ h: s, lv: +t[1] }); continue; }
+    if (t === "p") {
+      const s = text(k); if (!s) continue;
+      const kind = ["lead", "note", "tip", "cap", "muted"].find(x => has(k, "mn-" + x) || has(k, "hx-" + x) || has(k, x));
+      out.push(kind ? { p: s, k: kind } : { p: s }); continue;
+    }
+    if (t === "blockquote") { const c = find(k, x => x.tag === "cite"); const ps = all(k, x => x.tag === "p").map(text).join("\n"); out.push(c ? { quote: ps, who: text(c) } : { quote: ps }); continue; }
+    if (t === "table") {
+      const rows = all(k, x => x.tag === "tr").map(tr => tr.kids.filter(c => c.tag === "th" || c.tag === "td").map(text));
+      if (rows.length) out.push({ rows }); continue;
+    }
+    if (t === "ul" || t === "ol") {
+      if (has(k, "cr-rows")) {
+        out.push({ rows: k.kids.filter(c => c.tag === "li").map(li => {
+          const d = find(li, x => x.tag === "div") || li;
+          const b = find(d, x => x.tag === "b"), sm = find(d, x => x.tag === "small");
+          const ps = d.kids.filter(x => x.tag && x.tag !== "b" && x.tag !== "small").map(text).filter(Boolean).join("\n");
+          const row = [(b ? text(b) : "") + (sm ? "\n" + text(sm) : ""), ps];
+          const c = styleVar(li, "--rc"); if (c) row.push(c);
+          return row;
+        }) });
+        continue;
+      }
+      if (has(k, "hx-read-list") || has(k, "hx-flow")) {
+        out.push({ rows: k.kids.filter(c => c.tag === "li").map(li => { const b = find(li, x => x.tag === "b"); return [b ? text(b) : "", li.kids.filter(x => x !== b && !has(x, "hx-num")).map(x => x.tag === "small" ? clean(x.kids.map(inline).join("")) : clean(inline(x))).filter(Boolean).join("\n")]; }) });
+        continue;
+      }
+      const items = k.kids.filter(c => c.tag === "li").map(text).filter(Boolean);
+      const numbered = items.every(x => /^(<b>)?\d+\)/.test(x));   // 글에 이미 번호(①→1))가 있으면 번호를 또 붙이지 않는다
+      if (items.length) out.push(t === "ol" && !numbered ? { li: items, ol: true } : { li: items });
+      continue;
+    }
+    if (has(k, "hx-types") || has(k, "hx-coins")) {
+      const rows = [];
+      for (const s of k.kids.filter(c => c.tag === "span")) {
+        if (has(s, "hx-coin-rule")) { out.push({ rows: rows.splice(0) }); out.push({ li: s.kids.filter(c => c.tag === "span").map(text) }); continue; }
+        const b = find(s, x => x.tag === "b"), sm = find(s, x => x.tag === "small");
+        rows.push([b ? text(b) : "", sm ? text(sm) : ""]);
+      }
+      if (rows.length) out.push({ rows });
+      continue;
+    }
+    if (has(k, "hx-row")) {
+      const who = find(k, x => has(x, "hx-who"));
+      const slots = k.kids.filter(c => has(c, "hx-slot")).map((s, i) => { const v = clean(s.kids.filter(c => !(c.tag === "small" && !c.kids.some(z => z.tag)) ).map(inline).join(" ")); return (i + 1) + "번 " + (v || "빈 칸"); });
+      const last = out[out.length - 1];
+      const line = (who ? "<b>" + text(who) + "</b>  " : "") + slots.join(" · ");
+      if (last && last.fig) last.fig.push(line); else out.push({ fig: [line] });
+      continue;
+    }
+    if (has(k, "hx-mid")) { const s = text(k); const last = out[out.length - 1]; if (s) { if (last && last.fig) last.fig.push("<i>" + s + "</i>"); else out.push({ fig: ["<i>" + s + "</i>"] }); } continue; }
+    if (has(k, "mn-fac")) {
+      const hd = find(k, x => has(x, "mn-fac-h")); if (hd) out.push({ h: text(hd), lv: 3, color: styleVar(k, "--fc") });
+      out.push({ rows: all(k, x => has(x, "mn-grp")).map(g => { const d = find(g, x => x.tag === "div") || g; const b = find(d, x => x.tag === "b"), sm = find(d, x => x.tag === "small"); return [(b ? text(b) : "") + (sm ? "\n" + text(sm) : ""), d.kids.filter(x => x.tag === "p").map(text).join("\n"), styleVar(g, "--gc")].filter(x => x != null); }) });
+      continue;
+    }
+    if (has(k, "hx-read-card")) continue;   // 실제 카드 그림 자리(Unity는 목록만)
+    const BLOCK = x => x.tag && (/^(p|h[1-6]|table|ul|ol|blockquote|section|article|div|li)$/.test(x.tag) || has(x, "hx-row") || has(x, "hx-mid") || has(x, "hx-coin-rule"));
+    if ((t === "div" || t === "span") && !find(k, BLOCK)) { const s = text(k); if (s) out.push(has(k, "hx-key") ? { p: s, k: "cap" } : { p: s }); continue; }
+    if (t === "section" || t === "div" || t === "article" || t === "span" || t === "header" || t === "figure" || t === "aside" || t === "main" || t === "li") { blocks(k, out); continue; }
+    const s = text(k); if (s) out.push({ p: s });
+  }
+  return out;
+}
+const toBlocks = html => blocks(parse(html)).filter(b => !(b.rows && !b.rows.length));
+
+/* ---------- 매뉴얼 · 룰북 · 연대기 ---------- */
+const manual = run("__MN_CH").map(c => ({ id: c.id, t: c.t, en: c.en, blocks: toBlocks(run(`__MN_CH.find(x => x.id === ${JSON.stringify(c.id)}).body()`)) }));
+const rulebook = run("RULEBOOK").map(S => ({ id: S.id, t: S.t, en: S.en, sum: clean(ent(String(S.sum || "").replace(/<[^>]+>/g, ""))),
+  blocks: toBlocks(run(`(() => { const S = RULEBOOK.find(x => x.id === ${JSON.stringify(S.id)}); return rbSectionHTML(S, []); })()`)) }));
+// 연대기 5장의 "여덟 번째 자리" 문단은 지도에서 찾았을 때만 — 두 번 그려 달라진 블록에 eighth 표시
+const crIds = run("__CR_CH.map(c => c.id)");
+const chapters = crIds.map(id => {
+  const c = run(`(() => { const c = __CR_CH.find(x => x.id === ${JSON.stringify(id)}); return { id: c.id, n: c.n, en: c.en, t: c.t }; })()`);
+  run("var localStorage = { getItem: () => null, setItem: () => {} }");
+  const base = toBlocks(run(`__CR_CH.find(x => x.id === ${JSON.stringify(id)}).body()`));
+  run("var localStorage = { getItem: k => k === 'etherion.kailan' ? JSON.stringify({ eighth: true }) : null, setItem: () => {} }");
+  const found = toBlocks(run(`__CR_CH.find(x => x.id === ${JSON.stringify(id)}).body()`));
+  const key = b => JSON.stringify(b), seen = new Set(base.map(key));
+  c.blocks = found.map(b => seen.has(key(b)) ? b : Object.assign({ eighth: true }, b));
+  if (found.length < base.length) throw new Error("연대기 " + id + ": 여덟 번째 자리를 찾으면 글이 줄어듦 — 비교 방식을 고칠 것");
+  return c;
+});
+const sealed = run("__CR_SEALED");
+const data = { manual, rulebook, chronicle: { chapters, sealed } };
+
+const empty = [];
+for (const c of manual) if (!c.blocks.length) empty.push("manual " + c.id);
+for (const c of rulebook) if (!c.blocks.length) empty.push("rulebook " + c.id);
+for (const c of chapters) if (!c.blocks.length) empty.push("chronicle " + c.id);
+if (empty.length) throw new Error("빈 장: " + empty.join(", "));
+const leftover = JSON.stringify(data).match(/<(?!\/?(b|i|color|size)\b)[a-z][^>]*>/g);
+if (leftover) throw new Error("남은 HTML 꼬리표: " + [...new Set(leftover)].slice(0, 5).join(" "));
+
+const textOut = JSON.stringify(data, null, 1) + "\n";
+if (process.argv.includes("--check")) {
+  const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
+  if (cur !== textOut) { console.error("reading.json이 js와 다릅니다 — node tools/unity/export_read.js"); process.exit(1); }
+  console.log("reading.json 같음");
+} else {
+  fs.writeFileSync(OUT, textOut);
+  console.log("reading.json: 매뉴얼 " + manual.length + "장 · 룰북 " + rulebook.length + "섹션 · 연대기 " + chapters.length + "장 + 봉인 " + sealed.length + " · " + (textOut.length / 1024).toFixed(0) + "KB");
+}

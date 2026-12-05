@@ -56,3 +56,10 @@ python3 tools/unity/build.py android|mac|ios|ios-sim|windows|all [--zip]
 - iOS: `ios` 모듈 + Xcode. `build.py ios`는 기기용 Xcode 프로젝트만 내보낸다(서명 · 스토어는 나중에), `build.py ios-sim`은 시뮬레이터 앱까지.
 
 앱 ID는 시험용 `com.etherion.unitytest`라 지금 앱(`com.etherion.game`) 옆에 따로 깔린다. 빌드 기록은 `unity/Builds/logs/`.
+
+## 메뉴 값 · 읽을거리 내보내기 (6단계)
+```
+node tools/unity/export_meta.js      # 상점 · 확률 · 수첩 · 교역 · 합성 값 → Resources/shopmeta.json
+node tools/unity/export_read.js      # 매뉴얼 · 룰북 · 연대기 글(웹이 그리는 HTML 그대로) → Resources/reading.json
+```
+둘 다 `--check`로 지금 파일과 견준다(EditMode `ShopTests` · `BookTests`가 돌림). js 글 · 상수를 바꾸면 다시 돌려 커밋한다.

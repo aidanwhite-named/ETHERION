@@ -912,6 +912,31 @@ namespace Etherion.EditorTools
                 });
         }
 
+        // 6단계 Task 11: 읽을거리 — 매뉴얼(전투와 코인) · 찾기 · 룰북(카드와 등급) · 연대기(I장 · 봉인된 부)
+        public static void CaptureBooks()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var me = JObject.FromObject(new { id = "가람", gold = 12840, group = D.Manifest.groups[1], stats = new { w = 41, l = 23 } });
+            var size = new Vector2(1600, 720);
+            string cr = PlayerPrefs.GetString("etherion.chronicle", null);
+            PlayerPrefs.SetString("etherion.chronicle", "{\"read\":[\"pro\",\"c1\",\"c2\"],\"at\":\"c1\"}");
+            BookScreen Make(RectTransform root, string kind, string at)
+            {
+                var b = new BookScreen(root, D); b.Show(size, kind, at);
+                var t = new TopBar(root); t.Current = "chronicle"; t.Show(size, me, BookScreen.Title(kind), true);
+                return b;
+            }
+            try
+            {
+                Shot(Path.Combine(dir, "menu_book_manual.png"), 1600, 720, root => Make(root, "manual", "combat"));
+                Shot(Path.Combine(dir, "menu_book_find.png"), 1600, 720, root => { var b = Make(root, "manual", "ether"); b.SetFind("유지비"); });
+                Shot(Path.Combine(dir, "menu_book_rulebook.png"), 1600, 720, root => Make(root, "rulebook", "cards"));
+                Shot(Path.Combine(dir, "menu_book_chronicle.png"), 1600, 720, root => Make(root, "chronicle", "c1"));
+                Shot(Path.Combine(dir, "menu_book_sealed.png"), 1600, 720, root => Make(root, "chronicle", "p2"));
+            }
+            finally { if (cr == null) PlayerPrefs.DeleteKey("etherion.chronicle"); else PlayerPrefs.SetString("etherion.chronicle", cr); }
+        }
+
         // 6단계 Task 10: 온라인 대전 방 — 방 목록 · 방 만들기 창 · 방(두 자리 · 깃발 · 채팅) · 빠른 입장 창. 서버 대신 정해 둔 답을 주는 운반
         sealed class RoomCanned : ITransport
         {
