@@ -133,6 +133,9 @@ namespace Etherion.Client
             SetToken(null); Reset();
         }
 
+        // 6단계 Task 12: 탈퇴한 뒤처럼 서버에 알리지 않고 이 기기의 로그인만 지운다(js Net.setToken(null) · reset)
+        public void Forget() { pending.Clear(); SetToken(null); Reset(); }
+
         public Action<string> TokenSaved;   // 기기에 저장(DeviceStore)
         void SetToken(string t) { Token = string.IsNullOrEmpty(t) ? null : t; if (TokenSaved != null) TokenSaved(Token); }
 

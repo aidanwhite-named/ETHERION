@@ -26,7 +26,7 @@ namespace Etherion.Client
         readonly Image deckPanel, deckEmb;
         readonly TMP_Text deckName, deckSub, deckCount, grades, colL, colR, tip;
         readonly FlatButton[] tabs = new FlatButton[3];
-        readonly FlatButton goAi, goPvp, goEdit;
+        readonly FlatButton goAi, goPvp, goEdit, goExp;
         readonly Image noticeBox, chatBox; readonly TMP_Text noticeText, chatHead, chatLog;
         readonly RectTransform chatClip;
         readonly TextBox chatIn; readonly FlatButton chatSend;
@@ -40,7 +40,7 @@ namespace Etherion.Client
         public LobbyChat Chat;
         public string Group { get; private set; }
         public string Tab { get; private set; }
-        public Action<string> Act;   // "ai" · "pvp" · "editor" · "locked" · "send"
+        public Action<string> Act;   // "ai" · "pvp" · "exp" · "editor" · "locked" · "send"
         public bool Open { get { return root.gameObject.activeSelf; } }
         public string ChatDraft { get { return chatIn.Value; } set { chatIn.Value = value; } }
         public bool ChatFocused { get { return chatIn.Focused; } }
@@ -90,6 +90,7 @@ namespace Etherion.Client
 
             goAi = new FlatButton(root, "GoAi", "컴퓨터와 대전  <size=70%>SPARRING</size>", 18);
             goPvp = new FlatButton(root, "GoPvp", "온라인 대전  <size=70%>ONLINE</size>", 18);
+            goExp = new FlatButton(root, "GoExp", "원정 계속  <size=70%>EXPEDITION</size>", 18);   // 6단계 Task 12: 하던 원정이 끝나지 않았을 때만(웹 altarHTML expOn). 순례는 닫혀 있어(PILGRIM.open) 단추가 없다
             noticeBox = Gfx.Image(root, "Notice", Gfx.Rounded(), new Color(.12f, .09f, .04f, .92f)); Gfx.Outline(noticeBox.rectTransform, Theme.Gold);
             noticeText = Gfx.Text(noticeBox.rectTransform, "T", Theme.Body, 14, Theme.GoldHi, TextAlignmentOptions.TopLeft); noticeText.textWrappingMode = TextWrappingModes.Normal;
             chatBox = Gfx.Image(root, "Chat", Gfx.Rounded(), new Color(.04f, .045f, .07f, .92f)); Gfx.Outline(chatBox.rectTransform, Theme.LineGold);
@@ -155,7 +156,15 @@ namespace Etherion.Client
 
             float rx = mx + colW + 14;
             float by = top;
-            goAi.Place(new Rect(rx, by, colW / 2 - 6, 56)); goPvp.Place(new Rect(rx + colW / 2 + 6, by, colW / 2 - 6, 56));
+            bool exp = new ExpData(D, Me).InProgress;
+            goExp.bg.gameObject.SetActive(exp);
+            // 단추가 셋이면 영어 꼬리를 줄 바꿈해 좁은 칸에 맞춘다
+            goAi.label.text = exp ? "컴퓨터와 대전\n<size=62%>SPARRING</size>" : "컴퓨터와 대전  <size=70%>SPARRING</size>";
+            goPvp.label.text = exp ? "온라인 대전\n<size=62%>ONLINE</size>" : "온라인 대전  <size=70%>ONLINE</size>";
+            goExp.label.text = "원정 계속\n<size=62%>EXPEDITION</size>";
+            goAi.label.lineSpacing = goPvp.label.lineSpacing = goExp.label.lineSpacing = exp ? -18 : 0;
+            if (exp) { float bw = (colW - 16) / 3; goAi.Place(new Rect(rx, by, bw, 56)); goExp.Place(new Rect(rx + bw + 8, by, bw, 56)); goPvp.Place(new Rect(rx + 2 * (bw + 8), by, bw, 56)); goExp.Style(false); }
+            else { goAi.Place(new Rect(rx, by, colW / 2 - 6, 56)); goPvp.Place(new Rect(rx + colW / 2 + 6, by, colW / 2 - 6, 56)); }
             bool play = LobbyData.Playable(D, Me, Group);
             goAi.Enabled = goPvp.Enabled = play;
             goAi.Style(true); goPvp.Style(false);
@@ -332,6 +341,7 @@ namespace Etherion.Client
             if (goEdit.Hit(p, Vector2.zero)) { Act?.Invoke("editor"); return; }
             if (goAi.Hit(p, Vector2.zero)) { Act?.Invoke("ai"); return; }
             if (goPvp.Hit(p, Vector2.zero)) { Act?.Invoke("pvp"); return; }
+            if (goExp.bg.gameObject.activeSelf && goExp.Hit(p, Vector2.zero)) { Act?.Invoke("exp"); return; }
             if ((goAi.Visible && !goAi.Enabled) && (Inside(goAi, p) || Inside(goPvp, p))) { Act?.Invoke("unplayable"); return; }
             if (chatSend.Hit(p, Vector2.zero)) { Act?.Invoke("send"); return; }
         }
@@ -354,7 +364,7 @@ namespace Etherion.Client
             {
                 case ".decks": return tiles.Count == 0 ? (Rect?)null : U(tiles.Select(t => R(t.box.rectTransform)).Concat(new[] { R(vaultHead.rectTransform) }).ToArray());
                 case "#go-edit": return goEdit.bg.gameObject.activeInHierarchy ? R(goEdit.bg.rectTransform) : (Rect?)null;
-                case ".altar-gates": return U(R(goAi.bg.rectTransform), R(goPvp.bg.rectTransform));
+                case ".altar-gates": return goExp.bg.gameObject.activeSelf ? U(R(goAi.bg.rectTransform), R(goPvp.bg.rectTransform), R(goExp.bg.rectTransform)) : U(R(goAi.bg.rectTransform), R(goPvp.bg.rectTransform));
                 case ".chat": return chatBox.gameObject.activeInHierarchy ? U(R(chatBox.rectTransform), R(chatSend.bg.rectTransform)) : (Rect?)null;
             }
             return null;

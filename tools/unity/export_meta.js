@@ -75,6 +75,13 @@ const pilOpen = run("typeof PILGRIM !== 'undefined' && !!PILGRIM.open");
   for (const a of meta.journal.ach) { a.v = kinds[a.id]; if (!a.v) throw new Error("업적 " + a.id + ": v를 quests.js에서 찾지 못함"); }
   meta.journal.pilOpen = pilOpen;
 }
+/* 6단계 Task 12: 원정(js/expedition.js — 이어하기만) 용 · 빈 자리 · 길이 · 완주 보상, 전장의 작은 게임(js/rewards.js REWARD — 서버가 정함, js/minigames.js ARCADE_PRIZE와 같은 값) */
+meta.exp = run(`(() => {
+  const one = (d, group) => ({ id: d.id, name: d.name, title: d.title, el: d.el, color: ELEMENTS[d.el] ? ELEMENTS[d.el].color : "#7c7889", group: group || null, place: d.place, rule: d.rule, ruleName: d.ruleName, ruleText: d.ruleText });
+  const dragons = {}; for (const k of Object.keys(DRAGONS)) dragons[k] = one(DRAGONS[k], DRAGONS[k].group);
+  return { len: EXP_LEN, bonus: EXP_BONUS_GOLD, dragons, void: one(VOID_SEAT, null) };
+})()`);
+meta.arcade = run(`({ crystal: REWARD.crystal, crystalTurns: REWARD.crystalTurns, roundMs: REWARD.roundMs, maxTurns: REWARD.maxTurns })`);
 run("if (typeof PILGRIM !== 'undefined') PILGRIM.open = true");   // 섹션 글은 모두 뽑아 두고, 보일지는 open으로
 meta.odds = run("Odds.ORDER").map(k => {
   const html = run(`Odds.SECTIONS.${k}.html(null)`);

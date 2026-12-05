@@ -22,6 +22,8 @@ namespace Etherion.Client
         // 6단계 Task 3: 대기실에서 연 판 — 내 저장 덱 · 컴퓨터 맞춤 덱(차례 그대로) · 이름. 없으면 두 깃발의 기본 덱(연습 대전)
         public List<CardN> c0, c1;
         public string n0, n1;
+        public bool exp;              // 6단계 Task 12: 원정 판(판 규칙 rules · 끝나면 원정 진행 · 다시 하기 없음)
+        public Etherion.Core.State.MatchRules rules;
         public string mid;            // 6단계 Task 9: 서버가 준 판 번호(matchStart — 끝나면 matchEnd로 검산 · 보상). 없으면 보상 없는 판
         public sealed class CardN { public string id; public int n; }
         public int turn;              // 저장할 때의 턴 · 기다리던 것(Mulligan · Prep · Combat) — 기록 끝의 전투가 이미 끝난 것인지 가린다
@@ -73,7 +75,7 @@ namespace Etherion.Client
         public static MatchCfg Cfg(GameData D, ResumeData d)
         {
             SideCfg S(string name, string grp, List<ResumeData.CardN> cards, bool ai) => new SideCfg { name = name, group = grp, cards = cards != null ? Map(cards) : JsonCopy.IntMap(D.STARTER_DECKS[grp]), isAI = ai, ai = ai ? JsNullable<string>.Of(d.level) : JsNullable<string>.Null };
-            return new MatchCfg { mode = "ai", speed = 1, seed = d.seed, verify = true, p0 = S(d.n0 ?? "나", d.g0, d.c0, false), p1 = S(d.n1 ?? "상대", d.g1, d.c1, true) };
+            return new MatchCfg { mode = "ai", speed = 1, seed = d.seed, verify = true, p0 = S(d.n0 ?? "나", d.g0, d.c0, false), p1 = S(d.n1 ?? "상대", d.g1, d.c1, true), rules = d.rules != null ? d.rules.Clone() : null };
         }
 
         public static OrderedMap<string, int> Map(List<ResumeData.CardN> l) { var m = new OrderedMap<string, int>(); foreach (var x in l) m[x.id] = x.n; return m; }

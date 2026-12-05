@@ -237,7 +237,7 @@ namespace Etherion.Client
                 input.Decorate = Decorate;
                 input.Acted = OnActed;
                 input.Intercept = f => { if (guideView == null || !guideView.Contains(f.at)) return false; if (f.up) guideView.Tap(f.at); return true; };
-                input.OnSpeed = () => { Pace.Speed = Pace.Next(Pace.Speed); input.Refresh(); };
+                input.OnSpeed = () => { Pace.Speed = Pace.Next(Pace.Speed); if (!viewing) SettingsPanel.SaveSpeed(Pace.Speed); input.Refresh(); };
                 input.OnFxLevel = CycleFx;
                 input.OnExit = AskExit;
             }
@@ -408,6 +408,7 @@ namespace Etherion.Client
             ResumeStore.Clear();
             KeepReplay();
             SendEnd();
+            if (curMeta != null && curMeta.exp) menus.ExpEnded(session.M.winner == Human);   // 6단계 Task 12: 원정 진행(이기면 보상 후보 · 지면 끝)
         }
 
         // 6단계 Task 9: 서버 판이면 판 끝 보고(matchEnd) → 결과 창 줄. 확인 중이면 결과 창이 열린 동안 3초마다 소식(me.rewardLog)을 본다
@@ -420,7 +421,7 @@ namespace Etherion.Client
             var m = session.M; string mid = curMeta.mid; noteMid = mid;
             endLine = "판 끝을 서버에 알리는 중…";
             JObject r = null;
-            try { r = await MatchRewards.End(Online.Net, mid, m, Human, level); } catch (System.Exception e) { Debug.LogException(e); }
+            try { r = await MatchRewards.End(Online.Net, mid, m, Human, level, curMeta.exp); } catch (System.Exception e) { Debug.LogException(e); }
             if (noteMid != mid) return;
             endLine = MatchRewards.Line(r);
             if (r != null && r.Value<bool?>("pending") != true) noteShown = true;
@@ -565,7 +566,7 @@ namespace Etherion.Client
             });
         }
 
-        bool onlineToRoom = true;
+        bool onlineToRoom = true, expToLobby;
         void GoHome()
         {
             bool wasView = viewing; var wasOnline = online; online = null;
@@ -582,6 +583,7 @@ namespace Etherion.Client
             if (wasOnline != null) { if (OnlineExit != null) OnlineExit(onlineToRoom); else menus.Home(); }
             else if (wasView && ReplayExit != null) ReplayExit();
             else if (wasView && menus.WantsHome) menus.ShowJournal("replay");
+            else if (lastLaunch != null && lastLaunch.exp && menus.WantsHome) { var to = expToLobby; expToLobby = false; if (to) menus.Home(); else menus.ShowExpedition(); }
             else if (menus.WantsHome) menus.Home(); else ShowStart();
             Bgm.Scene("title");
         }
@@ -589,6 +591,7 @@ namespace Etherion.Client
         // 결과 창 "다시 하기": 대기실에서 연 판이면 같은 덱 · 상대 · 난이도로 새 시드(맞춤 덱도 새로), 아니면 시작 화면의 고른 것으로
         void Again()
         {
+            if (lastLaunch != null && lastLaunch.exp) { GoHome(); return; }   // 원정 판: 다시 하기 대신 원정 화면으로
             if (lastLaunch != null && Online.LoggedIn)
             {
                 menus.LaunchServerAi(lastLaunch.g0, lastLaunch.g1, lastLaunch.level);   // 새 판 번호 · 시드(matchStart)
@@ -677,7 +680,7 @@ namespace Etherion.Client
                 if (ck != clockKey) { clockKey = ck; turnClock.Reset(); }
                 bool run = !viewing && input.Ctrl && !input.Ask.Open && !banner.Active && banners.Count == 0 && now >= clockHold && !mull.Open && !(online == null && guideView != null && guideView.Visible);
                 string before = turnClock.Text;
-                if (turnClock.Tick(dt, run)) { if (!viewing) input.TimeUp(); }
+                if (turnClock.Tick(dt, run)) { if (!viewing && !(SettingsPanel.TurnLimitOff && Online.LoggedIn && Online.Net.Me.Value<bool?>("admin") == true)) input.TimeUp(); }   // 6단계 Task 12: 관리자는 설정에서 시간 제한을 끌 수 있다(js turnLimitOn)
                 else if (input.Ctrl && turnClock.Text != before) input.Refresh();
             }
 
@@ -690,6 +693,7 @@ namespace Etherion.Client
                 overAt = -1;
                 if (viewing) result.Show(session.M, Human, Size, "처음부터 다시", "나가기");
                 else if (online != null) result.Show(session.M, Human, Size, "방으로", "대기실로");
+                else if (curMeta != null && curMeta.exp) { result.Show(session.M, Human, Size, "원정으로", "대기실로"); if (endLine != null) result.Note = endLine; }
                 else { result.Show(session.M, Human, Size); if (endLine != null) result.Note = endLine; }
             }
         }
@@ -763,7 +767,7 @@ namespace Etherion.Client
                 var r = result.Tap(f.at);
                 if (online != null) { onlineToRoom = r == "again"; GoHome(); onlineToRoom = true; }
                 else if (r == "again") { if (viewing) PlayReplay(viewRec); else Again(); }
-                else if (r == "home") GoHome();
+                else if (r == "home") { expToLobby = lastLaunch != null && lastLaunch.exp; GoHome(); }
             }
         }
 

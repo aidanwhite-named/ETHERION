@@ -1043,6 +1043,100 @@ namespace Etherion.EditorTools
             }
         }
 
+        // 6단계 Task 12: 원정 이어하기(용 자리 · 보상 고르기 · 덱 · 멈춤) · 대기실 "원정 계속" · 설정(보통 · 관리자) · 계정 관리
+        public static void CaptureTask12()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared; var g = D.Manifest.groups;
+            var size = new Vector2(1600, 720); string G = g[1];
+            JObject Me(bool admin = false)
+            {
+                var me = JObject.FromObject(new { id = "가람", gold = 12840, group = G, stats = new { w = 41, l = 23 } });
+                me["owned"] = new JObject { [g[0]] = true, [G] = true };
+                if (admin) me["admin"] = true;
+                return me;
+            }
+            JObject Exp(int wins, bool pickLast)
+            {
+                var me = Me(); me["expedition"] = ExpData.Make(D, G, JsonCopy.IntMap(D.STARTER_DECKS[G]), 7);
+                var x = new ExpData(D, me); var rnd = new System.Random(5);
+                for (int i = 0; i < wins; i++) { x.OnEnd(true, rnd); if (i < wins - 1 || pickLast) x.Choose(x.Pending[0]); }
+                return me;
+            }
+            ExpeditionScreen Scr(RectTransform root, JObject me)
+            {
+                var s = new ExpeditionScreen(root, D); s.Show(size, me);
+                var t = new TopBar(root); t.Current = "lobby"; t.Show(size, me, "칠룡의 고리 원정", true); return s;
+            }
+            Net NetOf(JObject me) { var n = new Net(new HttpTransport(), "http://localhost:1"); n.Apply(new JObject { ["me"] = me, ["rev"] = 1 }, true); return n; }
+            SettingsPanel Set(RectTransform root, JObject me)
+            {
+                var l = new LobbyScreen(root, D); l.Show(size, me);
+                var t = new TopBar(root); t.Current = "lobby"; t.Show(size, me, "대기실", true);
+                var p = new SettingsPanel(root, D); p.Show(size, NetOf(me)); return p;
+            }
+            Shot(Path.Combine(dir, "menu_exp.png"), 1600, 720, root => Scr(root, Exp(2, true)));
+            Shot(Path.Combine(dir, "menu_exp_reward.png"), 1600, 720, root => Scr(root, Exp(1, false)));
+            Shot(Path.Combine(dir, "menu_exp_deck.png"), 1600, 720, root => Scr(root, Exp(3, true)).Press("deck"));
+            Shot(Path.Combine(dir, "menu_exp_lost.png"), 1600, 720, root => { var me = Exp(4, true); new ExpData(D, me).OnEnd(false, new System.Random(1)); Scr(root, me); });
+            Shot(Path.Combine(dir, "menu_lobby_exp.png"), 1600, 720, root => { var me = Exp(2, true); var l = new LobbyScreen(root, D); l.Show(size, me); var t = new TopBar(root); t.Current = "lobby"; t.Show(size, me, "대기실", true); });
+            Shot(Path.Combine(dir, "menu_settings.png"), 1600, 720, root => Set(root, Me()));
+            Shot(Path.Combine(dir, "menu_settings_admin.png"), 1600, 720, root => Set(root, Me(true)));
+            Shot(Path.Combine(dir, "menu_account.png"), 1600, 720, root =>
+            {
+                var p = Set(root, Me());
+                p.ShowAccountWith(JObject.FromObject(new { uid = "u-1042", hasPw = true, email = "garam@example.com", devices = 2 }),
+                    JArray.FromObject(new[] { new { at = 1764000000000L, title = "봉인 조각 1200", amount = 12000, state = "paid" } }));
+            });
+        }
+
+        // 6단계 Task 12 (2): 관리자 보관소(단체 카드 · 모험가 관리 · 공지) · 관리자 상점(상태 줄 · 상점 설정 창)
+        public static void CaptureVault()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared; var g = D.Manifest.groups;
+            var size = new Vector2(1600, 720);
+            var me = JObject.FromObject(new { id = "관리자", gold = 0, group = g[0], admin = true, stats = new { w = 0, l = 0 } });
+            JObject U(string id, string grp, int w, int l, long xp, params string[] own)
+            {
+                var o = JObject.FromObject(new { id, group = grp, stats = new { w, l }, xp });
+                var ow = new JObject { [grp] = true }; foreach (var x in own) ow[x] = true; o["owned"] = ow;
+                var col = new JObject(); foreach (var kv in D.STARTER_DECKS[grp]) col[kv.Key] = kv.Value; o["collection"] = col;
+                return o;
+            }
+            var others = new JArray(U("가람", g[1], 41, 23, 5200, g[4]), U("하늘빛", g[3], 12, 15, 900), U("새벽별", g[6], 88, 40, 12000, g[0], g[7]), U("모래바람", g[8], 3, 2, 120));
+            var now = ShopData.NowMs;
+            var ids = D.CARD_LIST.Where(c => c.group == g[2] && string.IsNullOrEmpty(c.@base)).Select(c => c.id).ToList();
+            var cfgC = new JObject { [ids[0]] = new JObject { ["off"] = 1 }, [ids[1]] = new JObject { ["until"] = now + 3 * 86400000L }, [ids[2]] = new JObject { ["from"] = now + 86400000L }, [ids[3]] = new JObject { ["price"] = 777 } };
+            Net NetOf()
+            {
+                var n = new Net(new HttpTransport(), "http://localhost:1");
+                n.Apply(new JObject { ["me"] = me.DeepClone(), ["rev"] = 1, ["others"] = others.DeepClone(), ["shop"] = new JObject { ["c"] = cfgC.DeepClone() } }, true);
+                return n;
+            }
+            VaultScreen V(RectTransform root, string tab)
+            {
+                var v = new VaultScreen(root, D); v.Show(size, NetOf(), tab);
+                var t = new TopBar(root); t.Current = "admin"; t.Show(size, me, "관리자 보관소", true); return v;
+            }
+            Shot(Path.Combine(dir, "menu-vault.png"), 1600, 720, root => V(root, g[1]));
+            Shot(Path.Combine(dir, "menu-vault-users.png"), 1600, 720, root => V(root, "users"));
+            Shot(Path.Combine(dir, "menu-vault-notice.png"), 1600, 720, root =>
+            {
+                var v = V(root, "notice");
+                typeof(Net).GetProperty("Token").SetValue(v.Net, "x");   // 그림: 서버에 이어진 모습
+                v.Rows = new List<string> { "주말 이벤트: 컴퓨터 대전 보상 두 배 (일요일 자정까지)", "점검 안내 — 12월 8일 새벽 4시부터 30분\n그동안 온라인 대전이 잠깁니다", "" };
+                v.Draw();
+            });
+            ShopScreen Shop(RectTransform root)
+            {
+                var n = NetOf(); var s = new ShopScreen(root, D);
+                s.Show(size, n.Me, n.Stock, n.Shop, n, g[2]);
+                var t = new TopBar(root); t.Current = "shop"; t.Show(size, me, "린데어 상점", true); return s;
+            }
+            Shot(Path.Combine(dir, "menu-shop-admin.png"), 1600, 720, root => Shop(root));
+            Shot(Path.Combine(dir, "menu-shop-admin-zoom.png"), 1600, 720, root => Shop(root).ShowZoom(ids[3]));
+            Shot(Path.Combine(dir, "menu-shop-admin-edit.png"), 1600, 720, root => { var s = Shop(root); s.AdminPanel.Show(size, s.S, s.Net, new List<string> { ids[1] }); });
+        }
+
         // 6단계 Task 11: 읽을거리 — 매뉴얼(전투와 코인) · 찾기 · 룰북(카드와 등급) · 연대기(I장 · 봉인된 부)
         public static void CaptureBooks()
         {

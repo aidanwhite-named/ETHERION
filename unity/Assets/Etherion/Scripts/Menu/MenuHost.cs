@@ -26,12 +26,15 @@ namespace Etherion.Client
         public readonly JournalScreen Journal;
         public readonly BookScreen Book;
         public readonly MapScreen Map;
+        public readonly ExpeditionScreen Exp;
+        public readonly VaultScreen Vault;
         public readonly RoomScreen Rooms;
         public readonly ForgeScreen Forge;
         public readonly TopBar Bar;
         public readonly AiSetupPanel AiSetup;
         public readonly AskModal Ask;
         public readonly TutorialScreen Tut;   // 6단계 Task 11: 튜토리얼 · 1분 만에 알기 · 대기실 둘러보기 · 전투 배우기
+        public readonly SettingsPanel Settings;   // 6단계 Task 12: 설정 창 · 계정 관리
         public readonly SoundPanel Sound;     // 6단계 Task 11: 위 띠 소리 창(음량 슬라이더)
         float soundClosedAt = -1;
         public LobbyChat Chat { get; private set; }
@@ -58,6 +61,8 @@ namespace Etherion.Client
             Journal = new JournalScreen(parent, D);
             Book = new BookScreen(parent, D);
             Map = new MapScreen(parent, D);
+            Exp = new ExpeditionScreen(parent, D);
+            Vault = new VaultScreen(parent, D);
             Rooms = new RoomScreen(parent, D);
             Bar = new TopBar(parent);
             Forge = new ForgeScreen(parent, D);
@@ -66,6 +71,8 @@ namespace Etherion.Client
             AiSetup = new AiSetupPanel(parent, D);
             Tut = new TutorialScreen(parent, D);
             Sound = new SoundPanel(parent, D);
+            Settings = new SettingsPanel(parent, D);
+            Pace.Speed = SettingsPanel.SavedSpeed;
             Ask = new AskModal(parent);
             Tut.Act = a =>
             {
@@ -85,6 +92,10 @@ namespace Etherion.Client
             Tut.GroupOf = () => Lobby.Group;
             Tut.Seen = () => { if (Bar.Open) RefreshBar(); };
             Sound.Changed = () => { if (Bar.Open) RefreshBar(); };
+            Settings.Toast = Say;
+            Settings.Changed = () => { if (Bar.Open) RefreshBar(); Settings.Raise(); };
+            Settings.Confirm = (head, text, yes, act) => Ask.Ask(size(), head, text, "그만두기", false, yes, true, 1, true, ok => { if (ok) act(); });
+            Settings.Deleted = () => { DeviceStore.Set(Online.KeyToken, null); HideAll(); ShowTitle(); };
             Title.Entered = AfterTitle;
             Login.Entered = msg => { HookNet(); ShowLobby(); Say(msg); };
             Login.Practice = () => { Login.Hide(); ShowPractice?.Invoke(); };
@@ -94,12 +105,19 @@ namespace Etherion.Client
             Editor.Toast = Say;
             Shop.Toast = Say;
             Shop.Act = OnShop;
+            Shop.Confirm = (head, text, yes, act) => Ask.Ask(size(), head, text, "취소", false, yes, true, 1, true, ok => { if (ok) act(); });
             Trade.Toast = Say;
             Trade.Act = a => { if (a == "changed") RefreshBar(); };
             Trade.Confirm = (head, text, yes, act) => Ask.Ask(size(), head, text, "취소", false, yes, true, 1, yes == "내리기", ok => { if (ok) act(); });
             Journal.Toast = Say;
             Book.Toast = Say;
             Map.Toast = Say;
+            Exp.Toast = Say;
+            Exp.Confirm = (head, text, yes, act) => Ask.Ask(size(), head, text, "취소", false, yes, true, 1, true, ok => { if (ok) act(); });
+            Exp.Act = OnExp;
+            Vault.Toast = Say;
+            Vault.Confirm = (head, text, yes, act) => Ask.Ask(size(), head, text, "취소", false, yes, true, 1, true, ok => { if (ok) act(); });
+            Vault.Act = a => { if (a.StartsWith("editor:", StringComparison.Ordinal)) ShowEditor(a.Substring(7)); else if (a == "changed") RefreshBar(); };
             Map.Chronicle = at => ShowBook("chronicle", at);
             Journal.Replays = ReplayStore.All;
             Journal.RemoveReplay = ReplayStore.Remove;
@@ -132,7 +150,7 @@ namespace Etherion.Client
             };
         }
 
-        public bool Open { get { return Title.Open || Login.Open || Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Rooms.Open || Forge.Open || AiSetup.Open || Ask.Open || Tut.Open; } }
+        public bool Open { get { return Title.Open || Login.Open || Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Exp.Open || Vault.Open || Rooms.Open || Forge.Open || AiSetup.Open || Ask.Open || Tut.Open || Settings.Open; } }
         public bool HasServer { get { return Online.ServerAddress() != null; } }
 
         void Say(string msg) { if (!string.IsNullOrEmpty(msg)) toast.Show(msg, size()); }
@@ -194,7 +212,7 @@ namespace Etherion.Client
                 DeviceStore.Set(Online.KeyToken, null);
                 if (Chat != null) Chat.Stop();
                 needLogin = true;
-                if (Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Rooms.Open) { LeaveRooms(); Home(); }
+                if (Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Exp.Open || Vault.Open || Rooms.Open) { LeaveRooms(); Home(); }
             });
         }
         void OnChanged() { MainThread.Post(() => { CheckRewardLog(); if (Lobby.Open) ShowLobby(); else if (Editor.Open && Online.Net != null) Editor.Refresh(Online.Net.Me); else if (Forge.Open && Online.Net != null) Forge.Refresh(Online.Net.Me); if (Shop.Open && Online.Net != null) { Shop.Refresh(Online.Net.Me, Online.Net.Stock, Online.Net.Shop); RefreshBar(); } if (Trade.Open && Online.Net != null) { Trade.Refresh(Online.Net.Me); RefreshBar(); } if (Journal.Open && Online.Net != null) { Journal.Refresh(Online.Net.Me); RefreshBar(); } if (Rooms.Open) Rooms.Draw(); }); }
@@ -203,7 +221,7 @@ namespace Etherion.Client
         public void ShowLobby()
         {
             if (!Online.LoggedIn) { Home(); return; }
-            Title.Hide(); Login.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); LeaveRooms();
+            Title.Hide(); Login.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); LeaveRooms();
             var me = Online.Net.Me;
             Lobby.Chat = Chat;
             Lobby.Show(size(), me);
@@ -233,7 +251,7 @@ namespace Etherion.Client
 
         void HideAll()
         {
-            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Rooms.Hide(); Forge.Hide(); Bar.Hide(); AiSetup.Hide(); Ask.Close(); Tut.Hide(); Sound.Hide();
+            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); Rooms.Hide(); Forge.Hide(); Bar.Hide(); AiSetup.Hide(); Ask.Close(); Tut.Hide(); Sound.Hide(); Settings.Hide();
             if (Chat != null) Chat.Stop();
         }
 
@@ -242,7 +260,6 @@ namespace Etherion.Client
 
         static readonly (string key, string name, int task)[] Later =
         {
-            ("admin", "관리자 보관소", 12),
         };
 
         void OnNav(string key)
@@ -255,6 +272,8 @@ namespace Etherion.Client
                 case "journal": ShowJournal(); return;
                 case "chronicle": ShowBook("chronicle"); return;
                 case "map": ShowMap(); return;
+                case "admin": ShowVault(); return;
+                case "settings": Sound.Hide(); Settings.Show(size(), Online.Net); return;
                 case "sound":
                     // 소리 창을 열고 닫기(방금 창 밖 누르기로 닫혔으면 다시 열지 않는다)
                     if (Sound.Open) { Sound.Hide(); return; }
@@ -289,6 +308,7 @@ namespace Etherion.Client
                     if (!LobbyData.Playable(D, Lobby.Me, Lobby.Group)) { OnLobby("unplayable"); return; }
                     ShowRooms(Lobby.Group); return;
                 case "send": SendChat(); return;
+                case "exp": ShowExpedition(); return;
                 case "ai":
                     if (!LobbyData.Playable(D, Lobby.Me, Lobby.Group)) { OnLobby("unplayable"); return; }
                     AiSetup.Show(size(), ok => { if (ok) StartAi(); });
@@ -303,7 +323,7 @@ namespace Etherion.Client
             var me = Online.Net.Me;
             if (!LobbyData.Owns(me, g)) { Say("보유하지 않은 덱입니다."); return; }
             Lobby.Hide(); if (Chat != null) Chat.Stop();
-            Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); LeaveRooms();
+            Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); LeaveRooms();
             Editor.Show(size(), me, g, Online.Net);
             Bar.Current = null;
             Bar.Show(size(), me, "덱 조정실", !SoundPrefs.AllOff);
@@ -332,7 +352,7 @@ namespace Etherion.Client
         {
             if (!Online.LoggedIn) { Home(); return; }
             var net = Online.Net;
-            Lobby.Hide(); Editor.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
+            Lobby.Hide(); Editor.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
             Shop.Show(size(), net.Me, net.Stock, net.Shop, net, node, focus);
             Bar.Current = "shop";
             Bar.Show(size(), net.Me, "린데어 상점", !SoundPrefs.AllOff);
@@ -355,7 +375,7 @@ namespace Etherion.Client
         {
             if (!Online.LoggedIn) { Home(); return; }
             var net = Online.Net;
-            Lobby.Hide(); Editor.Hide(); Shop.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
+            Lobby.Hide(); Editor.Hide(); Shop.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
             Trade.Show(size(), net.Me, net, tab);
             Bar.Current = "trade";
             RefreshBar();
@@ -366,7 +386,7 @@ namespace Etherion.Client
         {
             if (!Online.LoggedIn) { Home(); return; }
             var net = Online.Net;
-            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Book.Hide(); Map.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
+            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
             Journal.Show(size(), net.Me, net, tab);
             Bar.Current = "journal";
             RefreshBar();
@@ -377,7 +397,7 @@ namespace Etherion.Client
         {
             if (!Online.LoggedIn) { Home(); return; }
             Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
-            Map.Hide();
+            Map.Hide(); Exp.Hide(); Vault.Hide();
             Book.Show(size(), kind, at);
             Bar.Current = "chronicle";
             RefreshBar();
@@ -392,12 +412,79 @@ namespace Etherion.Client
             RefreshBar();
         }
 
+        // ── 6단계 Task 12: 칠룡의 고리 원정(이어하기만) ──
+        public void ShowExpedition()
+        {
+            if (!Online.LoggedIn) { Home(); return; }
+            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
+            Exp.Show(size(), Online.Net.Me);
+            Bar.Current = "lobby";
+            RefreshBar();
+        }
+        // 6단계 Task 12: 관리자 보관소(관리자만)
+        public void ShowVault(string tab = null)
+        {
+            if (!Online.LoggedIn || Online.Net.Me?.Value<bool?>("admin") != true) { ShowLobby(); return; }
+            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); LeaveRooms(); if (Chat != null) Chat.Stop();
+            Vault.Show(size(), Online.Net, tab);
+            Bar.Current = "admin";
+            RefreshBar();
+        }
+
+        void OnExp(string a)
+        {
+            switch (a)
+            {
+                case "lobby": ShowLobby(); return;
+                case "map": ShowMap(); return;
+                case "changed": if (Online.Net != null) Online.Net.SoftFlush(); return;
+                case "fight": LaunchExp(); return;
+            }
+        }
+        // 원정 판: 원정 덱(내 깃발) 대 상대 깃발의 기본 덱 · 판 규칙(용 · 빈 자리) · 서버 판 번호(matchStart mode exp — 검산)
+        public async void LaunchExp()
+        {
+            if (launching || !Online.LoggedIn) return;
+            var x = new ExpData(D, Online.Net.Me);
+            if (!x.InProgress || x.Pending != null || x.Node == null) { Exp.Draw(); return; }
+            launching = true;
+            try
+            {
+                long seed = (long)(uint)UnityEngine.Random.Range(int.MinValue, int.MaxValue);
+                string mid = null;
+                if (MatchRewards.Eligible)
+                {
+                    var (id, s, msg) = await MatchRewards.Start(Online.Net, x.Group, "exp", x.Stage);
+                    if (id != null) { mid = id; if (s.HasValue) seed = s.Value; }
+                    else Say("이번 판은 보상 없이 둡니다: " + msg);
+                }
+                if (!Online.LoggedIn) { Home(); return; }
+                x = new ExpData(D, Online.Net.Me);
+                var (opp, name, rules) = x.Fight(seed);
+                var r = new ResumeData
+                {
+                    seed = seed, g0 = x.Group, g1 = opp, level = "normal", c0 = ResumeStore.List(x.Deck), c1 = null,
+                    n0 = (string)Online.Net.Me["id"], n1 = name, mid = mid, exp = true, rules = rules,
+                };
+                HideAll();
+                LaunchAi?.Invoke(r);
+            }
+            finally { launching = false; }
+        }
+        // 원정 판이 끝남(판 화면 OnOver): 이기면 보상 후보 · 지면 끝 — 기기 soft 칸
+        public void ExpEnded(bool won)
+        {
+            if (!Online.LoggedIn) return;
+            new ExpData(D, Online.Net.Me).OnEnd(won, new System.Random());
+            Online.Net.SoftFlush();
+        }
+
         // ── 온라인 대전(방) ──
         public void ShowRooms(string flag = null)
         {
             if (!Online.LoggedIn) { Home(); return; }
             var net = Online.Net;
-            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); if (Chat != null) Chat.Stop();
+            Title.Hide(); Login.Hide(); Lobby.Hide(); Editor.Hide(); Shop.Hide(); Trade.Hide(); Journal.Hide(); Book.Hide(); Map.Hide(); Exp.Hide(); Vault.Hide(); if (Chat != null) Chat.Stop();
             Rooms.Show(size(), net, flag ?? Lobby.Group);
             Bar.Current = "lobby";
             Bar.Show(size(), net.Me, "온라인 대전", !SoundPrefs.AllOff);
@@ -438,7 +525,7 @@ namespace Etherion.Client
 
         void RefreshBar()
         {
-            string t = Shop.Open ? "린데어 상점" : Trade.Open ? "린데어 교역소" : Journal.Open ? "퀘스트 수첩" : Book.Open ? BookScreen.Title(Book.Kind) : Map.Open ? "카일란 대륙 전도" : Rooms.Open ? "온라인 대전" : Editor.Open ? "덱 조정실" : "대기실";
+            string t = Shop.Open ? "린데어 상점" : Trade.Open ? "린데어 교역소" : Journal.Open ? "퀘스트 수첩" : Book.Open ? BookScreen.Title(Book.Kind) : Map.Open ? "카일란 대륙 전도" : Exp.Open ? "칠룡의 고리 원정" : Vault.Open ? "관리자 보관소" : Rooms.Open ? "온라인 대전" : Editor.Open ? "덱 조정실" : "대기실";
             Bar.TradeUnread = Trade.Open ? Trade.Unread : Online.Net != null ? Online.Net.Unread : 0;
             Bar.JournalReady = Online.Net != null ? new JournalData(D, Online.Net.Me).Ready : 0;
             CheckRewardLog();
@@ -559,6 +646,7 @@ namespace Etherion.Client
         {
             if (Ask.Open) { Ask.TapAt(p); return; }
             if (Tut.Open) { Tut.Tap(p); return; }
+            if (Settings.Open) { Settings.Tap(p); return; }
             if (Sound.Open)
             {
                 if (Sound.Contains(p)) { Sound.Tap(p); return; }
@@ -568,10 +656,10 @@ namespace Etherion.Client
             if (AiSetup.Open) { AiSetup.Tap(p); return; }
             if (Title.Open) { Title.Tap(p); return; }
             if (Login.Open) { Login.Tap(p); return; }
-            if (Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Rooms.Open)
+            if (Lobby.Open || Editor.Open || Shop.Open || Trade.Open || Journal.Open || Book.Open || Map.Open || Exp.Open || Vault.Open || Rooms.Open)
             {
-                if (p.y <= TopBar.Height && !Shop.ZoomOpen && !Shop.Odds.Open && !Trade.WinOpen && !Rooms.WinOpen) { var k = Bar.Tap(p); if (k != null) { Sfx.Play("ui_click", .6f); OnNav(k); } return; }
-                if (Lobby.Open) Lobby.Tap(p); else if (Editor.Open) Editor.Tap(p); else if (Shop.Open) Shop.Tap(p); else if (Journal.Open) Journal.Tap(p); else if (Book.Open) Book.Tap(p); else if (Map.Open) Map.Tap(p); else if (Rooms.Open) Rooms.Tap(p); else Trade.Tap(p);
+                if (p.y <= TopBar.Height && !Shop.ZoomOpen && !Shop.Odds.Open && !Shop.AdminPanel.Open && !Trade.WinOpen && !Rooms.WinOpen) { var k = Bar.Tap(p); if (k != null) { Sfx.Play("ui_click", .6f); OnNav(k); } return; }
+                if (Lobby.Open) Lobby.Tap(p); else if (Editor.Open) Editor.Tap(p); else if (Shop.Open) Shop.Tap(p); else if (Journal.Open) Journal.Tap(p); else if (Book.Open) Book.Tap(p); else if (Map.Open) Map.Tap(p); else if (Exp.Open) Exp.Tap(p); else if (Vault.Open) Vault.Tap(p); else if (Rooms.Open) Rooms.Tap(p); else Trade.Tap(p);
             }
         }
 
@@ -580,11 +668,12 @@ namespace Etherion.Client
         {
             if (!f.any) return;
             if (Tut.Open && !Ask.Open) { Tut.Pointer(f); return; }
+            if (Settings.Open && !Ask.Open) { if (f.up) Settings.Tap(f.at); return; }
             if (Sound.Open && !Ask.Open && (Sound.Dragging || Sound.Contains(f.at))) { Sound.Pointer(f); return; }
             if (Forge.Open && !Ask.Open) { Forge.Pointer(f); return; }
             if (Editor.Open && !Ask.Open && !AiSetup.Open && !(f.at.y <= TopBar.Height && !Editor.Dragging && !Editor.ZoomOpen && !Editor.CodeOpen))
             { Editor.Pointer(f); return; }
-            if (Shop.Open && !Ask.Open && !(f.at.y <= TopBar.Height && !Shop.Dragging && !Shop.ZoomOpen && !Shop.Odds.Open))
+            if (Shop.Open && !Ask.Open && !(f.at.y <= TopBar.Height && !Shop.Dragging && !Shop.ZoomOpen && !Shop.Odds.Open && !Shop.AdminPanel.Open))
             { Shop.Pointer(f); return; }
             if (Trade.Open && !Ask.Open && !(f.at.y <= TopBar.Height && !Trade.Dragging && !Trade.WinOpen))
             { Trade.Pointer(f); return; }
@@ -596,6 +685,10 @@ namespace Etherion.Client
             { Map.Pointer(f); return; }
             if (Rooms.Open && !Ask.Open && !(f.at.y <= TopBar.Height && !Rooms.WinOpen))
             { Rooms.Pointer(f); return; }
+            if (Vault.Open && !Ask.Open && !(f.at.y <= TopBar.Height && !Vault.WinOpen))
+            { Vault.Pointer(f); return; }
+            if (Exp.Open && !Ask.Open && !(f.at.y <= TopBar.Height && !Exp.DeckOpen))
+            { Exp.Pointer(f); return; }
             if (f.up) Tap(f.at);
         }
 
@@ -607,6 +700,7 @@ namespace Etherion.Client
             if (Ask.Open) { if (esc) Ask.Choose(0); return true; }
             if (Tut.Open) return Tut.Keys(kbd);
             if (Sound.Open && esc) { Sound.Hide(); return true; }
+            if (Settings.Open) return Settings.Keys(kbd) || true;
             if (Forge.Open) return Forge.Keys(kbd);
             if (AiSetup.Open) { if (esc) AiSetup.Choose(false); else if (enter) AiSetup.Choose(true); return true; }
             if (Title.Open) { if (enter) Title.Go(); return enter; }
@@ -615,6 +709,8 @@ namespace Etherion.Client
             if (Shop.Open) { if (Shop.Keys(kbd)) return true; if (esc) { ShowLobby(); return true; } return false; }
             if (Trade.Open) { if (Trade.Keys(kbd)) return true; if (esc) { ShowLobby(); return true; } return false; }
             if (Journal.Open) { if (Journal.Keys(kbd)) return true; if (esc) { ShowLobby(); return true; } return false; }
+            if (Exp.Open) { if (Exp.Keys(kbd)) return true; if (esc) { ShowLobby(); return true; } return false; }
+            if (Vault.Open) { if (Vault.Keys(kbd)) return true; if (esc && !Vault.Typing) { ShowLobby(); return true; } return false; }
             if (Map.Open) { if (Map.Keys(kbd)) return true; if (esc) { ShowLobby(); return true; } return false; }
             if (Book.Open) { if (Book.Keys(kbd)) return true; if (esc) { ShowLobby(); return true; } return false; }
             if (Rooms.Open) { if (Rooms.Keys(kbd)) return true; if (esc) { if (Rooms.C.InRoom) _ = Rooms.C.Leave(); else { LeaveRooms(); ShowLobby(); } return true; } return false; }
@@ -627,6 +723,6 @@ namespace Etherion.Client
             return false;
         }
 
-        public bool Typing { get { return Login.Open || (Lobby.Open && Lobby.ChatFocused) || (Editor.Open && Editor.Typing) || Trade.Typing || Rooms.Typing || Book.Typing; } }
+        public bool Typing { get { return Login.Open || Settings.Typing || (Lobby.Open && Lobby.ChatFocused) || (Editor.Open && Editor.Typing) || Trade.Typing || Rooms.Typing || Book.Typing || Vault.Typing || (Shop.Open && Shop.AdminPanel.Typing); } }
     }
 }

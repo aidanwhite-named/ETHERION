@@ -25,6 +25,7 @@ namespace Etherion.Client
         public sealed class Trade { public int maxCards = 6, maxShards = 1000000, maxOpen = 5, minStart = 10, stepMin = 10, noteMax = 60, defDur = 1440, newHours = 24, newMatches = 3, livePendMs = 120000; public double stepRate = .05; public List<(int min, string name)> durations = new List<(int, string)>(); }
         public Trade trade = new Trade();
         public JObject journal;   // 수첩(js/quests.js · level.js) — JournalData가 읽음
+        public JObject exp, arcade;   // 6단계 Task 12: 원정(js/expedition.js — ExpData) · 전장의 작은 게임(REWARD — ArcadeBox)
         public sealed class Block { public string h, p; public bool muted; public List<string> cols; public List<List<string>> rows; }
         public sealed class Section { public string key, title; public bool open; public List<Block> blocks = new List<Block>(); }
         public List<Section> odds = new List<Section>();
@@ -42,6 +43,7 @@ namespace Etherion.Client
             foreach (var x in (JArray)o["known"]) m.known.Add((string)x);
             m.lead = (string)o["lead"];
             m.journal = o["journal"] as JObject;
+            m.exp = o["exp"] as JObject; m.arcade = o["arcade"] as JObject;
             if (o["trade"] is JObject tr)
             {
                 var T = m.trade;
@@ -114,6 +116,7 @@ namespace Etherion.Client
             if (until != 0 && now > until) return "ended";
             return "on";
         }
+        public long From(string id) { var o = C(id); return o != null && o["from"] != null && o["from"].Type == JTokenType.Integer ? (long)o["from"] : 0; }
         public long Until(string id) { var o = C(id); return o != null && o["until"] != null && o["until"].Type == JTokenType.Integer ? (long)o["until"] : 0; }
         static bool Truthy(JToken t) { if (t == null) return false; switch (t.Type) { case JTokenType.Null: return false; case JTokenType.Boolean: return (bool)t; case JTokenType.Integer: case JTokenType.Float: return (double)t != 0; case JTokenType.String: return ((string)t).Length > 0; default: return true; } }
         public bool Open(string id, long now) { return State(id, now) == "on"; }

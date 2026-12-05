@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Etherion.Client
 {
     // 6단계 Task 3: 메뉴 화면 위 띠(웹 headerHTML) — 왼쪽 주 메뉴 · 가운데 문장 ETHERION + 화면 이름 · 오른쪽 소리 · 조각 · 내 이름표 · 나가기.
-    //   누르면 그 열쇠(lobby · shop · trade · journal · tutorial · admin · map · chronicle · sound · gold · exit)를 돌려준다.
+    //   누르면 그 열쇠(lobby · shop · trade · journal · tutorial · admin · map · chronicle · settings · sound · gold · exit)를 돌려준다.
     public sealed class TopBar
     {
         public const float Height = 64;
@@ -17,7 +17,7 @@ namespace Etherion.Client
         readonly TMP_Text crest, crestSub, gold, sealName, sealRec, sealMark;
         readonly Image goldBox, seal, crestArt;
         readonly List<(string key, FlatButton b)> left = new List<(string, FlatButton)>();
-        readonly FlatButton sound, exit;
+        readonly FlatButton sound, exit, settings;
         Rect goldRect, crestRect;
         public string Current;
         public int TradeUnread;   // 교역소 안 읽은 소식(단추 옆 숫자)
@@ -39,6 +39,7 @@ namespace Etherion.Client
             crest = Gfx.Text(root, "Crest", Theme.Title, 26, Theme.GoldHi, TextAlignmentOptions.Center); crest.text = "ETHERION";
             crestSub = Gfx.Text(root, "CrestSub", Theme.Body, 12, Theme.Gold, TextAlignmentOptions.Center);
             sound = new FlatButton(root, "Sound", "소리", 14);
+            settings = new FlatButton(root, "Settings", "설정", 14);   // 6단계 Task 12: 설정 창(연출 · 소리 · 계정 관리 · 관리자 설정)
             goldBox = Gfx.Image(root, "Gold", Gfx.Rounded(), new Color(.08f, .07f, .05f, .95f)); Gfx.Outline(goldBox.rectTransform, Theme.Gold);
             gold = Gfx.Text(goldBox.rectTransform, "T", Theme.Body, 16, Theme.GoldHi, TextAlignmentOptions.Center); Gfx.Fill(gold.rectTransform, 8, 0, 8, 0);
             seal = Gfx.Image(root, "Seal", Gfx.Rounded(), new Color(.06f, .065f, .1f, .95f)); Gfx.Outline(seal.rectTransform, Theme.LineGold);
@@ -100,7 +101,8 @@ namespace Etherion.Client
             float gw = Mathf.Max(96, gold.GetPreferredValues(gold.text).x + 24);
             goldRect = new Rect(r - gw, 12, gw, 40); Gfx.Place(goldBox.rectTransform, goldRect); r -= gw + 8;
             sound.label.text = soundOn ? "소리 켬" : "소리 끔";
-            sound.Place(new Rect(r - 84, 12, 84, 40)); sound.Style(false);
+            sound.Place(new Rect(r - 84, 12, 84, 40)); sound.Style(false); r -= 92;
+            settings.Place(new Rect(r - 64, 12, 64, 40)); settings.Style(false);
         }
 
         // 6단계 Task 11: 대기실 둘러보기 · 소리 창이 짚는 칸(화면 좌표)
@@ -113,7 +115,7 @@ namespace Etherion.Client
             switch (k)
             {
                 case "left": return U(left.Where(x => x.b.bg.gameObject.activeSelf).Select(x => R(x.b.bg.rectTransform)));
-                case "right": return U(new[] { R(sound.bg.rectTransform), goldRect, R(seal.rectTransform), R(exit.bg.rectTransform) });
+                case "right": return U(new[] { R(settings.bg.rectTransform), R(sound.bg.rectTransform), goldRect, R(seal.rectTransform), R(exit.bg.rectTransform) });
                 case "seal": return R(seal.rectTransform);
                 case "shard": return goldRect;
             }
@@ -127,6 +129,7 @@ namespace Etherion.Client
             foreach (var (key, b) in left) if (b.Hit(p, Vector2.zero)) return key;
             if (crestRect.Contains(p)) return "lobby";
             if (sound.Hit(p, Vector2.zero)) return "sound";
+            if (settings.Hit(p, Vector2.zero)) return "settings";
             if (goldRect.Contains(p)) return "shop";
             if (exit.Hit(p, Vector2.zero)) return "exit";
             return null;

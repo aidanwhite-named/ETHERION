@@ -15,7 +15,8 @@ namespace Etherion.Client
     //   왼쪽 = 조직도(린데어 상점 → 세 진영 → 진영을 누르면 그 아래 세 단체), 오른쪽 = 머리(제목 · 종 수 · 지갑) · 덱 길(산 카드를 덱 초안에 · 그 단체 덱 조정실 · 확률 보기) ·
     //   거르기(종류 · 레벨 · 등급) · 카드 칸(값 · 보유 · 재고 막대 · 등급 · 구매 · 판매). 카드를 누르면 크게 보기(1 · 4 · 10장 구매 · 1장 판매 · 덱 조정실에서 보기).
     //   카드 칸은 보이는 줄만 만든다(모든 카드 600여 장). 사고파는 일은 서버(buyCard · sellCard), 답의 me · stock으로 다시 그린다.
-    //   관리자 상점 설정(공개 · 내림 · 기간 · 재고 채우기)은 12번(관리자) 일 — 여기서는 관리자도 사고팔기만(무료 · 무제한은 서버가).
+    //   6단계 Task 12: 관리자 상점(웹 v3.37 shopAdminBar · shopAdminBulk · shopAdminEdit) — 관리자만, 거르기 아래 한 줄: 상태 칩(모든 카드 · 판매 중 · 새 카드 · 내림 · 기간 판매 · 예정 · 끝남 — 수) ·
+    //   지금 보이는 카드에 모두 공개 · 판매 / 모두 내리기 / 설정 바꾸기… / 재고 채우기 · 재고 모두 채우기(확인 창). 카드 칸에 상태 띠, 크게 보기에 "이 카드 재고 채우기" · "상점 설정…"(ShopAdminPanel).
     public sealed class ShopScreen
     {
         public const string PrefToDeck = "etherion.pref.shopToDeck";
@@ -33,6 +34,11 @@ namespace Etherion.Client
         readonly List<Tile> pool = new List<Tile>();
         readonly RectTransform zoomRoot; readonly CardView zoomCard; readonly TMP_Text zoomInfo; readonly List<FlatButton> zBtns = new List<FlatButton>(); readonly List<string> zActs = new List<string>(); string zoomId;
         public readonly OddsPanel Odds;
+        public readonly ShopAdminPanel AdminPanel;
+        public string Adm = "all";   // 관리자 상태 거르기
+        public Action<string, string, string, Action> Confirm;   // 머리 · 글 · 예 단추 · 예
+        readonly RectTransform admBar; readonly List<(string key, Rect r, Action a)> admHits = new List<(string, Rect, Action)>();
+        bool AdminOn { get { return S != null && S.Admin; } }
 
         Vector2 canvas; Rect clipR, mainR;
         float scroll, contentH; int cols = 1;
@@ -95,9 +101,12 @@ namespace Etherion.Client
             var zdim = Gfx.Image(zoomRoot, "Dim", null, new Color(0, 0, 0, .72f)); Gfx.Fill(zdim.rectTransform);
             zoomCard = CardView.Create(zoomRoot, CardSize.Zoom);
             zoomInfo = Gfx.Text(zoomRoot, "Info", Theme.Body, 15, Theme.Ink, TextAlignmentOptions.TopLeft); zoomInfo.textWrappingMode = TextWrappingModes.Normal;
-            for (int i = 0; i < 8; i++) zBtns.Add(new FlatButton(zoomRoot, "ZB" + i, "", 15));
+            for (int i = 0; i < 10; i++) zBtns.Add(new FlatButton(zoomRoot, "ZB" + i, "", 15));
             zoomRoot.gameObject.SetActive(false);
+            admBar = Gfx.Node(root, "AdminBar"); Gfx.Place(admBar, new Rect(0, 0, 10, 10));
             Odds = new OddsPanel(root);
+            AdminPanel = new ShopAdminPanel(root, D);
+            AdminPanel.Saved = () => { if (Net != null) { S.Me = Net.Me; S.Stock = Net.Stock; if (Net.Shop != null) S.Cfg = Net.Shop; } Draw(); if (ZoomOpen) ShowZoom(zoomId); };
             root.gameObject.SetActive(false);
         }
 
@@ -126,7 +135,7 @@ namespace Etherion.Client
             S.Me = me; S.Stock = stock; S.Cfg = cfg;
             if (node != null) { NodeId = node; if (D.T.GROUPS.ContainsKey(node)) OpenFac.Add(D.T.GROUPS[node].faction); else if (D.T.FACTIONS.ContainsKey(node)) OpenFac.Add(node); scroll = 0; }
             root.gameObject.SetActive(true); root.SetAsLastSibling();
-            zoomRoot.gameObject.SetActive(false); Odds.Hide();
+            zoomRoot.gameObject.SetActive(false); Odds.Hide(); AdminPanel.Hide();
             Layout(); Draw();
             if (focus != null && D.CARDS.ContainsKey(focus)) { int i = list.FindIndex(c => c.id == focus); if (i >= 0) { scroll = (i / cols) * (TileH + Gap); Clamp(); Fill(); } ShowZoom(focus); }
         }
@@ -148,7 +157,8 @@ namespace Etherion.Client
             oddsBtn.Place(new Rect(mainR.xMax - 16 - 120, mainR.y + 68, 120, 34)); oddsBtn.Style(false);
             float fy = mainR.y + 110;
             Gfx.Place(fType.rectTransform, new Rect(x, fy, 40, 28)); Gfx.Place(fLv.rectTransform, new Rect(x, fy + 32, 40, 26)); Gfx.Place(fGrade.rectTransform, new Rect(x, fy + 62, 40, 26));
-            clipR = new Rect(mainR.x + 8, fy + 96, mainR.width - 16, mainR.yMax - (fy + 96) - 8);
+            float cy = fy + 96 + (AdminOn ? 40 : 0);
+            clipR = new Rect(mainR.x + 8, cy, mainR.width - 16, mainR.yMax - cy - 8);
             Gfx.Place(clip, clipR);
             Gfx.Place(empty.rectTransform, new Rect(0, 40, clipR.width, 30));
             cols = Mathf.Max(1, (int)((clipR.width + Gap) / (TileW + Gap)));
@@ -163,6 +173,8 @@ namespace Etherion.Client
             var gN = S.GradeN(NodeId, Type, Lv, now);
             if (Grade != "" && !gN.ContainsKey(Grade)) Grade = "";
             list = S.Cards(NodeId, Type, Lv, Grade, now);
+            if (AdminOn && Adm != "all") list = list.Where(c => AdmMatch(c.id, now)).ToList();
+            DrawAdminBar(now);
             var T = S.Title(NodeId);
             eyebrow.text = "LINDEAR MARKET · " + T.s;
             title.text = T.t + "  <size=60%><color=#8a8577>" + list.Count + "종</color></size>";
@@ -325,9 +337,18 @@ namespace Etherion.Client
             Gfx.Place(t.stockFill.rectTransform, new Rect(0, 0, 44 * Mathf.Clamp01((float)b.left / mx), 6)); t.stockFill.color = gc;
             t.stockT.text = "재고 <b>" + b.left + "</b>/" + S.StockMax(c.id);
             t.sold.gameObject.SetActive(b.left == 0);
-            long until = S.Until(c.id); bool timed = until != 0 && S.State(c.id, ShopData.NowMs) != "ended";
-            t.state.gameObject.SetActive(timed);
-            if (timed) t.stateT.text = "기간 한정 ~" + DateTimeOffset.FromUnixTimeMilliseconds(until).ToLocalTime().ToString("M/d HH:mm");
+            long until = S.Until(c.id); string stt = S.State(c.id, ShopData.NowMs); bool timed = until != 0 && stt != "ended";
+            if (AdminOn)
+            {
+                // 관리자: 판매 중(기간 없음)이 아니면 상태 띠(shopStateBadge admin)
+                bool show = stt != "on" || until != 0; t.state.gameObject.SetActive(show);
+                if (show) { t.stateT.text = ShopAdminPanel.StateName(stt) + (until != 0 && stt != "ended" ? " ~" + Dt(until) : "") + (stt == "soon" ? " " + Dt(S.From(c.id)) + "~" : ""); t.stateT.color = StateColor(stt); }
+            }
+            else
+            {
+                t.state.gameObject.SetActive(timed); t.stateT.color = Theme.Warn;
+                if (timed) t.stateT.text = "기간 한정 ~" + Dt(until);
+            }
             t.card.GetComponent<CanvasGroup>().alpha = b.left == 0 ? .5f : b.full ? .8f : 1;
             t.buyT.text = b.label.Length > 3 ? "<size=80%>" + b.label + "</size>" : b.label;
             t.buy.color = b.off ? new Color(.55f, .48f, .36f, 1) : FlatButton.Primary; t.buyT.alpha = b.off ? .5f : 1;
@@ -404,14 +425,23 @@ namespace Etherion.Client
             if (fl != null) { zActs.Add("forge"); labels.Add((fl, Forge.CheckOf(Forge.BaseOf(id)).ok)); var fn = Forge.Note(id); if (fn != "") zoomInfo.text += "\n<size=90%>" + fn + "</size>"; }
             if (D.T.GROUPS.ContainsKey(c.group) && LobbyData.Owns(S.Me, c.group)) { zActs.Add("editor"); labels.Add(("덱 조정실에서 보기", false)); }
             zActs.Add("close"); labels.Add(("닫기", false));
+            int adm0 = zActs.Count;   // 관리자 단추는 오른쪽 둘째 줄에
+            if (AdminOn && string.IsNullOrEmpty(c.@base))
+            {
+                if (S.StockLeft(id) < S.StockMax(id)) { zActs.Add("restock"); labels.Add(("이 카드 재고 채우기", false)); }
+                zActs.Add("admin"); labels.Add(("상점 설정…", false));
+                zoomInfo.text += "\n<size=90%><color=#8fdcff>상점: " + ShopAdminPanel.StateName(S.State(id, ShopData.NowMs)) + "</color></size>";
+            }
             Gfx.Place(zoomInfo.rectTransform, new Rect(bx, y0, 360, 190));
-            float by = y0 + 196;
+            float by = y0 + 196, by2 = y0 + 196;
             for (int i = 0; i < zBtns.Count; i++)
             {
                 var b = zBtns[i];
                 if (i >= zActs.Count) { b.bg.gameObject.SetActive(false); continue; }
                 b.bg.gameObject.SetActive(true); b.label.text = labels[i].label;
-                b.Place(new Rect(bx, by, 300, 42)); b.Style(labels[i].primary); by += 48;
+                if (i >= adm0) { b.Place(new Rect(bx + 316, by2, 220, 42)); by2 += 48; }
+                else { b.Place(new Rect(bx, by, 300, 42)); by += 48; }
+                b.Style(labels[i].primary);
             }
         }
         public void CloseZoom() { zoomRoot.gameObject.SetActive(false); zoomId = null; }
@@ -423,6 +453,8 @@ namespace Etherion.Client
             if (a == "sell") { SellCard(id); return; }
             if (a == "forge") { CloseZoom(); Act?.Invoke("forge:" + id); return; }
             if (a == "editor") { CloseZoom(); Act?.Invoke("editor:" + D.CARDS[id].group + ":" + id); return; }
+            if (a == "admin") { AdminPanel.Toast = Toast; AdminPanel.Show(canvas, S, Net, new List<string> { id }); return; }
+            if (a == "restock") { _ = AdminOp("restock", null, new JArray(id), () => "“" + D.CARDS[id].name + "” 재고를 " + S.StockMax(id) + "장으로 채웠습니다."); return; }
             if (a.StartsWith("buy", StringComparison.Ordinal)) { BuyCard(id, int.Parse(a.Substring(3))); return; }
         }
 
@@ -431,7 +463,7 @@ namespace Etherion.Client
         {
             if (!Open || !f.any) return;
             if (Odds.Open) { Odds.Pointer(f); return; }
-            if (ZoomOpen) { if (f.up) Tap(f.at); return; }
+            if (AdminPanel.Open || ZoomOpen) { if (f.up) Tap(f.at); return; }
             var m = Mouse.current; float wheel = m != null ? m.scroll.ReadValue().y : 0;
             if (wheel != 0 && clipR.Contains(f.at)) { scroll -= wheel * .5f; Clamp(); Fill(); }
             if (f.down) { downIn = true; moved = false; downAt = f.at; downScroll = scroll; return; }
@@ -453,6 +485,7 @@ namespace Etherion.Client
         {
             if (!Open) return;
             if (Odds.Open) { Odds.Tap(p); return; }
+            if (AdminPanel.Open) { AdminPanel.Tap(p); return; }
             if (ZoomOpen)
             {
                 for (int i = 0; i < zActs.Count && i < zBtns.Count; i++) if (zBtns[i].Hit(p, Vector2.zero)) { ZoomAct(zActs[i]); return; }
@@ -466,6 +499,7 @@ namespace Etherion.Client
                 if (n.kind == "faction") { if (NodeId == n.id && OpenFac.Contains(n.id)) OpenFac.Remove(n.id); else OpenFac.Add(n.id); }
                 NodeId = n.id; scroll = 0; Sfx.Play("ui_click", .5f); Draw(); return;
             }
+            if (AdminOn) foreach (var h in admHits) if (h.r.Contains(p)) { h.a(); return; }
             if (toDeck.Hit(p)) { toDeck.Toggle(); PlayerPrefs.SetInt(PrefToDeck, toDeck.On ? 1 : 0); Draw(); return; }
             if (deckLink.Hit(p, Vector2.zero)) { Act?.Invoke("editor:" + NodeId); return; }
             if (oddsBtn.Hit(p, Vector2.zero)) { Odds.Show(canvas, null); return; }
@@ -495,9 +529,92 @@ namespace Etherion.Client
             if (kbd == null || !Open) return false;
             bool esc = kbd.escapeKey.wasPressedThisFrame;
             if (Odds.Open) { if (esc) Odds.Hide(); return true; }
+            if (AdminPanel.Open) { AdminPanel.Keys(kbd); return true; }
             if (ZoomOpen) { if (esc) CloseZoom(); return true; }
             return false;
         }
+
+        // ── 관리자 상점 ──
+        static string Dt(long ms) { return DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("M/d HH:mm"); }
+        static Color StateColor(string st) { return st == "on" ? Theme.Good : st == "off" ? Theme.Bad : st == "new" ? Theme.Ether : st == "soon" ? Theme.Warn : Theme.Muted; }
+        bool AdmMatch(string id, long now)
+        {
+            if (Adm == "timed") { var o = (S.Cfg?["c"] as JObject)?[id] as JObject; return o != null && ((o["from"] != null && o["from"].Type == JTokenType.Integer) || (o["until"] != null && o["until"].Type == JTokenType.Integer)); }
+            return S.State(id, now) == Adm;
+        }
+        public Dictionary<string, int> AdmCounts(long now)
+        {
+            var n = new Dictionary<string, int> { ["all"] = 0, ["on"] = 0, ["off"] = 0, ["new"] = 0, ["soon"] = 0, ["ended"] = 0, ["timed"] = 0 };
+            foreach (var c in D.CARD_LIST.Where(c => string.IsNullOrEmpty(c.@base) && !c.retired))
+            {
+                n["all"]++; n[S.State(c.id, now)]++;
+                var o = (S.Cfg?["c"] as JObject)?[c.id] as JObject;
+                if (o != null && ((o["from"] != null && o["from"].Type == JTokenType.Integer) || (o["until"] != null && o["until"].Type == JTokenType.Integer))) n["timed"]++;
+            }
+            return n;
+        }
+        void DrawAdminBar(long now)
+        {
+            for (int i = admBar.childCount - 1; i >= 0; i--) { var g = admBar.GetChild(i).gameObject; if (Application.isPlaying) { g.SetActive(false); UnityEngine.Object.Destroy(g); } else UnityEngine.Object.DestroyImmediate(g); }
+            admHits.Clear();
+            admBar.gameObject.SetActive(AdminOn);
+            if (!AdminOn) return;
+            float y = mainR.y + 110 + 94, x = mainR.x + 16;
+            var lab = Gfx.Text(admBar, "L", Theme.Body, 12, Theme.Ether, TextAlignmentOptions.MidlineLeft); lab.text = "관리자 상점"; Gfx.Place(lab.rectTransform, new Rect(x, y, 80, 30)); x += 82;
+            var n = AdmCounts(now);
+            foreach (var (k, l) in new[] { ("all", "모든 카드"), ("on", "판매 중"), ("new", "새 카드"), ("off", "내림"), ("timed", "기간 판매"), ("soon", "예정"), ("ended", "끝남") })
+            {
+                var c = new FilterChip(admBar, "A_" + k, 12) { key = k }; float w = c.Want(l + " <size=85%>" + n[k] + "</size>");
+                var r = new Rect(x, y + 2, w, 26); c.Place(r); c.Style(Adm == k, Theme.Ether);
+                string kk = k; admHits.Add(("adm:" + k, r, () => { Adm = kk; scroll = 0; Draw(); }));
+                x += w + 4;
+            }
+            x += 10;
+            int ids = list.Count(c => string.IsNullOrEmpty(c.@base));
+            foreach (var (k, l) in new[] { ("open", "모두 공개 · 판매"), ("close", "모두 내리기"), ("edit", "설정 바꾸기…"), ("fill", "재고 채우기"), ("restockAll", "재고 모두 채우기") })
+            {
+                var b = new FlatButton(admBar, "AB_" + k, l, 12); float w = b.label.GetPreferredValues(l).x + 22;
+                if (x + w > mainR.xMax - 12) break;
+                var r = new Rect(x, y + 1, w, 28); b.Place(r); b.Enabled = ids > 0 || k == "restockAll"; b.Style(false);
+                string kk = k; if (b.Enabled) admHits.Add(("bulk:" + k, r, () => Bulk(kk)));
+                x += w + 5;
+            }
+        }
+        public void Bulk(string k)
+        {
+            var ids = list.Where(c => string.IsNullOrEmpty(c.@base)).Select(c => c.id).ToList();
+            if (k == "restockAll")
+            {
+                string grades = string.Join(" · ", D.T.GRADES.Select(g => g.Value.name + " " + (S.M.gradeStock.ContainsKey(g.Key) ? S.M.gradeStock[g.Key] : 0)));
+                Ask("재고 모두 채우기", "모든 카드의 상점 재고를 등급별 처음 장수로 되돌립니다.\n" + grades, "채우기", () => _ = AdminOp("restock", null, null, () => "상점 재고를 모두 채웠습니다."));
+                return;
+            }
+            if (ids.Count == 0) return;
+            if (k == "edit") { AdminPanel.Toast = Toast; AdminPanel.Show(canvas, S, Net, ids); return; }
+            string label = k == "open" ? "공개하고 판매" : k == "close" ? "내리기" : "재고를 최대 장수까지 채우기";
+            Ask("관리자 상점", "지금 보이는 카드 " + ids.Count + "종을 " + label + "합니다.", label, () =>
+            {
+                var arr = new JArray(ids.ToArray());
+                if (k == "fill") _ = AdminOp("shopStock", arr, null, () => ids.Count + "종: " + label + " 했습니다.");
+                else _ = AdminOp("shopSet", arr, k == "open" ? new JObject { ["off"] = null, ["pub"] = 1 } : new JObject { ["off"] = 1 }, () => ids.Count + "종: " + label + " 했습니다.");
+            });
+        }
+        void Ask(string head, string text, string yes, Action act) { if (Confirm != null) Confirm(head, text, yes, act); else act(); }
+        // 관리자 op(대상 모험가 없음): restock([ids]) · shopStock(ids) · shopSet(ids, patch)
+        async System.Threading.Tasks.Task AdminOp(string fn, JArray ids, JToken arg, Func<string> done)
+        {
+            if (Net == null || busy) return;
+            busy = true; JToken r;
+            try { r = fn == "restock" ? (arg != null ? await Net.RunFor(null, fn, arg) : await Net.RunFor(null, fn)) : arg != null ? await Net.RunFor(null, fn, ids, arg) : await Net.RunFor(null, fn, ids); }
+            finally { busy = false; }
+            if (r is JObject o && o.Value<bool?>("ok") == false) { Toast?.Invoke((string)o["msg"] ?? "하지 못했습니다."); return; }
+            S.Me = Net.Me; S.Stock = Net.Stock; if (Net.Shop != null) S.Cfg = Net.Shop;
+            Toast?.Invoke(done());
+            Draw(); if (ZoomOpen) ShowZoom(zoomId);
+        }
+        public void ZoomPress(string a) { if (ZoomOpen && zActs.Contains(a)) ZoomAct(a); }
+        public List<string> AdminKeys { get { return admHits.Select(h => h.key).ToList(); } }
+        public bool AdminPress(string key) { var h = admHits.FirstOrDefault(x => x.key == key); if (h.a == null) return false; h.a(); return true; }
 
         // 시험 · 그림 찍기
         public void ScrollTo(string id) { int i = list.FindIndex(c => c.id == id); if (i < 0) return; scroll = (i / cols) * (TileH + Gap); Clamp(); Fill(); }

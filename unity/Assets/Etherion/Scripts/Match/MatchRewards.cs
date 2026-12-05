@@ -20,9 +20,9 @@ namespace Etherion.Client
         public static bool Eligible { get { return Online.LoggedIn && Online.Net.Me.Value<bool?>("guest") != true; } }
 
         // 판 시작: (판 번호, 서버 시드 — 검산하지 않는 판이면 null, 거절 글)
-        public static async Task<(string mid, long? seed, string msg)> Start(Net net, string group)
+        public static async Task<(string mid, long? seed, string msg)> Start(Net net, string group, string mode = "ai", int stage = 0)
         {
-            var r = await net.Run("matchStart", new JObject { ["mode"] = "ai", ["group"] = group, ["stage"] = 0 }) as JObject;
+            var r = await net.Run("matchStart", new JObject { ["mode"] = mode, ["group"] = group, ["stage"] = stage }) as JObject;
             if (r == null || r.Value<bool?>("ok") != true) return (null, null, r?.Value<string>("msg") ?? "서버가 판 번호를 주지 않았습니다.");
             long? seed = r.Value<bool?>("verify") == true && r["seed"] != null && r["seed"].Type != JTokenType.Null ? (long?)(long)r["seed"] : null;
             return ((string)r["id"], seed, null);
@@ -31,25 +31,28 @@ namespace Etherion.Client
         static JObject Cards(OrderedMap<string, int> m) { var o = new JObject(); if (m != null) foreach (var kv in m) if (kv.Value > 0) o[kv.Key] = kv.Value; return o; }
 
         // 판 끝 보고(endOf): 결과 · 턴 · 부서진 카드 · 쓰러뜨린 수 · 사람 쪽 기록 · 두 덱
-        public static JObject Report(Match m, int me, string level)
+        public static JObject Report(Match m, int me, string level, bool exp = false)
         {
             var ser = JsonSerializer.Create(new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
             var log = JArray.FromObject(ResumeStore.From(m.cfg, level, m.vlog, 0).log.Take(ReplayStore.MaxLog), ser);
             var foe = m.cfg.p1;
-            return new JObject
+            var o = new JObject
             {
                 ["won"] = m.winner == me, ["turns"] = m.turn,
                 ["broken"] = new JArray((m.broken ?? new List<string>()).Take(80)),
                 ["kills"] = m.kills != null ? m.kills[me] : 0, ["killsFoe"] = m.kills != null ? m.kills[1 - me] : 0,
                 ["log"] = log,
                 ["p0"] = new JObject { ["cards"] = Cards(m.cfg.p0.cards) },
-                ["p1"] = new JObject { ["group"] = foe.group, ["cards"] = Cards(foe.cards), ["ai"] = level },
+                ["p1"] = exp ? new JObject { ["group"] = foe.group, ["cards"] = Cards(foe.cards) } : new JObject { ["group"] = foe.group, ["cards"] = Cards(foe.cards), ["ai"] = level },
             };
+            // 6단계 Task 12: 원정 판은 판 규칙을 함께(js endOf rules: c.exp ? c.rules — 서버 rewardExpRule이 용 · 빈 자리 규칙과 맞춰 봄) · 상대 ai는 보내지 않음
+            if (exp && m.cfg.rules != null) o["rules"] = ExpData.RulesJson(m.cfg.rules, m.cfg.p1.name);
+            return o;
         }
 
-        public static async Task<JObject> End(Net net, string mid, Match m, int me, string level)
+        public static async Task<JObject> End(Net net, string mid, Match m, int me, string level, bool exp = false)
         {
-            return await net.Run("matchEnd", mid, Report(m, me, level)) as JObject;
+            return await net.Run("matchEnd", mid, Report(m, me, level, exp)) as JObject;
         }
 
         // 결과 창에 쓸 한 줄(matchEnd의 답)
