@@ -25,7 +25,7 @@ namespace Etherion.Client.Tests
         {
             if (host != null) UnityEngine.Object.DestroyImmediate(host);
             Pace.Speed = speed0; PlayerPrefs.DeleteKey(SettingsPanel.PrefSpeed); PlayerPrefs.DeleteKey(SettingsPanel.PrefTurnLimitOff);
-            PlayerPrefs.SetString(FxTier.Pref, fx0); FxTier.Override(null);
+            PlayerPrefs.SetString(FxTier.Pref, fx0); FxTier.Override(null); PlayerPrefs.DeleteKey(ArcadeBox.PrefOpen);
         }
         static T Sync<T>(Func<Task<T>> f) { return Task.Run(f).GetAwaiter().GetResult(); }
         static IEnumerator Until(Func<bool> c, string what, double sec = 20)
@@ -328,6 +328,86 @@ namespace Etherion.Client.Tests
                 shop.ZoomPress("restock");
                 yield return Until(() => stoast != null, "재고 채우기");
                 Assert.AreEqual(shop.S.StockMax(ids[0]), shop.S.StockLeft(ids[0]));
+            }
+        }
+
+        // 전장의 작은 게임(서버 없이): 문양 맞추기 — 서버 답에 맞춰 릴이 멈춤 · 라운드마다 한 번 / 결정 키우기 — 라운드를 거르면 처음부터
+        [Test]
+        public void Arcade_Slot_Targets_And_Seed_Streak()
+        {
+            var root = Root();
+            var box = new ArcadeBox(root, D);
+            int round = 1; var calls = new List<string>(); string said = null;
+            var g = D.Manifest.groups[0]; var fac = D.T.FACTIONS.Select(kv => kv.Key).ToList();
+            JToken answer = null;
+            box.Round = () => round; box.Over = () => false; box.Say = t => said = t;
+            box.Call = (k, r) => { calls.Add(k + ":" + r); return Task.FromResult(answer); };
+            PlayerPrefs.DeleteKey(ArcadeBox.PrefOpen);
+            box.Show(new Rect(800, 353, 132, 170));
+            Assert.IsTrue(box.Folded, "기본은 접힘(웹 arcOpen false)"); Assert.IsFalse(box.Has("spin")); StringAssert.Contains("놀이 상자", box.Text);
+            Assert.IsFalse(box.Contains(new Vector2(810, 360)), "접히면 단추 자리만"); Assert.IsTrue(box.Press("toggle"));
+            Assert.IsFalse(box.Folded); Assert.AreEqual("1", PlayerPrefs.GetString(ArcadeBox.PrefOpen), "펼침이 남음");
+            Assert.IsTrue(box.Open); Assert.IsTrue(box.CanSpin); Assert.IsTrue(box.Has("spin")); Assert.IsTrue(box.Has("water")); Assert.IsTrue(box.Contains(new Vector2(810, 360)));
+            StringAssert.Contains("라운드 1", box.Text);
+            float now = 10;
+            void Run() { box.Tick(now); for (int i = 0; i < 100 && box.Spinning; i++) { now += .1f; box.Tick(now); } Assert.IsFalse(box.Spinning); }
+
+            answer = new JObject { ["ok"] = true, ["kind"] = "group", ["id"] = g, ["gold"] = 50 };
+            box.Tick(now); box.Press("spin"); Assert.IsTrue(box.Spinning); Run();
+            CollectionAssert.AreEqual(new[] { g, g, g }, box.Shown, "단체 문양 셋"); StringAssert.Contains("+50", box.Text);
+            Assert.IsFalse(box.CanSpin, "라운드마다 한 번");
+            round = 2; box.Tick(now); Assert.IsTrue(box.CanSpin);
+            answer = new JObject { ["ok"] = true, ["kind"] = "card", ["card"] = D.CARDS.First().Key, ["gold"] = 0 };
+            box.Press("spin"); Run();
+            CollectionAssert.AreEquivalent(fac, box.Shown, "카드 = 세 진영 문장");
+            round = 3; box.Tick(now);
+            answer = new JObject { ["ok"] = true, ["kind"] = "miss", ["gold"] = 0 };
+            box.Press("spin"); Run();
+            var sh = box.Shown; Assert.IsFalse(sh.Distinct().Count() == 1, "꽝은 셋이 같지 않음");
+            Assert.IsFalse(sh.All(k => fac.Contains(k)) && sh.Distinct().Count() == 3, "꽝은 세 진영 문장도 아님");
+            round = 4; box.Tick(now);
+            answer = new JObject { ["ok"] = false, ["msg"] = "아직 그 라운드가 아닙니다." };
+            box.Press("spin"); Run(); Assert.AreEqual("아직 그 라운드가 아닙니다.", said, "서버 거절 글");
+            CollectionAssert.AreEqual(new[] { "slot:1", "slot:2", "slot:3", "slot:4" }, calls);
+
+            calls.Clear(); round = 1; box.Show(new Rect(800, 353, 132, 170));
+            answer = new JObject { ["ok"] = true, ["gold"] = 0, ["streak"] = 1 }; box.Press("water");
+            Assert.AreEqual(1, box.Streak); Assert.IsFalse(box.CanWater, "라운드마다 한 번");
+            round = 2; answer = new JObject { ["ok"] = true, ["gold"] = 0, ["streak"] = 2 }; box.Tick(now); box.Press("water"); Assert.AreEqual(2, box.Streak);
+            round = 4; box.Tick(now); Assert.AreEqual(0, box.Streak, "라운드 3을 걸러 처음부터"); StringAssert.Contains("시들었다", box.Text);
+            answer = new JObject { ["ok"] = true, ["gold"] = 300, ["streak"] = 0 }; box.Press("water"); StringAssert.Contains("여물었다", box.Text);
+            CollectionAssert.AreEqual(new[] { "water:1", "water:2", "water:4" }, calls);
+            box.Over = () => true; box.Tick(now); Assert.IsFalse(box.CanSpin); Assert.IsFalse(box.CanWater); StringAssert.Contains("경기 종료", box.Text);
+            box.Press("toggle"); Assert.IsTrue(box.Folded); Assert.IsFalse(box.Has("water"));
+            box.Hide(); Assert.IsFalse(box.Contains(new Vector2(810, 360)));
+        }
+
+        // 로컬 서버: matchArcade — 판 번호로만 · 라운드마다 한 번 · 아직 오지 않은 라운드 거절 · 물 이어짐(서버 rewards.js가 정본)
+        [UnityTest, Timeout(120000)]
+        public IEnumerator LocalServer_Arcade_Slot_Water()
+        {
+            using (var srv = new NetTests.LocalServer())
+            {
+                var net = new Net(new HttpTransport(), srv.Url);
+                Assert.IsTrue(Sync(() => net.Register("상자시험", "longpassword1", new[] { F }, null, NetTests.Agree)).ok);
+                var (mid, _, msg) = Sync(() => MatchRewards.Start(net, F, "ai", 0)); Assert.IsNotNull(mid, msg);
+                var a = Sync(() => net.Run("matchArcade", mid, "slot", 1)) as JObject;
+                Assert.AreEqual(true, a.Value<bool?>("ok"), (string)a["msg"]); StringAssert.IsMatch("miss|group|faction|card", (string)a["kind"]);
+                var again = Sync(() => net.Run("matchArcade", mid, "slot", 1)) as JObject; Assert.AreEqual(false, again.Value<bool?>("ok"), "같은 라운드 두 번");
+                var early = Sync(() => net.Run("matchArcade", mid, "slot", 30)) as JObject; Assert.AreEqual(false, early.Value<bool?>("ok"), "아직 오지 않은 라운드");
+                var w = Sync(() => net.Run("matchArcade", mid, "water", 1)) as JObject; Assert.AreEqual(1, w.Value<int?>("streak"), (string)w["msg"]);
+                var bad = Sync(() => net.Run("matchArcade", "없는판", "slot", 1)) as JObject; Assert.AreEqual(false, bad.Value<bool?>("ok"));
+                // 상자에 물리면: 서버 답대로 멈춤
+                var box = new ArcadeBox(Root(), D); box.Round = () => 1; box.Over = () => false;
+                var (mid2, _, m2) = Sync(() => MatchRewards.Start(net, F, "ai", 0)); Assert.IsNotNull(mid2, m2);
+                JObject got = null;
+                box.Call = async (k, r) => { var t = await Task.Run(() => net.Run("matchArcade", mid2, k, r)); got = t as JObject; return t; };
+                box.Show(new Rect(800, 353, 132, 170));
+                var task = box.Spin(); yield return Until(() => task.IsCompleted, "문양 맞추기 서버 답");
+                Assert.IsNotNull(got); Assert.AreEqual(true, got.Value<bool?>("ok"));
+                float now = 0; for (int i = 0; i < 100 && box.Spinning; i++) { now += .1f; box.Tick(now); }
+                var k0 = (string)got["kind"];
+                if (k0 == "group" || k0 == "faction") CollectionAssert.AreEqual(new[] { (string)got["id"], (string)got["id"], (string)got["id"] }, box.Shown);
             }
         }
     }

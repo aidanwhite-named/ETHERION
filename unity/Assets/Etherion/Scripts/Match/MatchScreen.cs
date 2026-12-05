@@ -65,8 +65,10 @@ namespace Etherion.Client
         ResumeRunner replay;
         string level = "normal";
         string savedKey;
-        bool Replaying { get { return replay != null && !replay.Live && !viewing; } }
+        bool Replaying { get { return replay != null && !replay.Live && (!viewing || seekTurn > 0); } }
+        int seekTurn, seekRound = 1; float seekSpeed = 1;   // 6단계 Task 12: 다시보기 라운드 고르기 — 그 라운드 첫 턴까지 단숨에 둔다(웹 replays.js seekTurn)
         // 6단계 Task 8: 다시보기 — 기록대로 사람 수를 천천히 둔다(입력 · 멀리건 창 · 턴 시계 · 저장 없음, 나가도 항복 아님)
+        ArcadeBox arcade;   // 6단계 Task 12: 전장의 작은 게임(PC · 서버 판만)
         bool viewing; ReplayRec viewRec; float viewNextAt, speedBefore = 1; ReplayBar replayBar;
         ResumeData curMeta;
         public bool Viewing { get { return viewing; } }
@@ -131,6 +133,12 @@ namespace Etherion.Client
             replayBar = new ReplayBar(canvasRoot, D);
             replayBar.SpeedPicked = sp => { Pace.Speed = sp; if (input != null) input.Refresh(); };
             replayBar.Exit = GoHome;
+            arcade = new ArcadeBox((RectTransform)board.transform, D);
+            arcade.Round = () => session != null ? BannerText.RoundOf(Mathf.Max(1, session.M.turn)) : 1;
+            arcade.Over = () => session == null || session.M.phase == "over" || quitting;
+            arcade.Call = (kind, rd) => Online.Net.Run("matchArcade", curMeta.mid, kind, rd);
+            arcade.Say = t => { if (input != null) input.ShowToast(t); };
+            replayBar.RoundPicked = rd => { if (viewing && viewRec != null) { var rec = viewRec; float sp = replayBar.Speed; GoQuietForReseek(); PlayReplay(rec, rd, sp); } };
             start.Hide();   // 시작 화면은 타이틀 뒤(연습 대전)에서만
             menus.ShowTitle();
             start.RunSelfCheck(D);
@@ -165,15 +173,23 @@ namespace Etherion.Client
         void NewGame(ResumeData resume) { NewGame(resume, resume != null); }
 
         // resume이 있으면 그 판을 같은 시드로 열고 기록을 다시 둔 뒤 손을 넘긴다(ResumeRunner)
-        public void PlayReplay(ReplayRec r)
+        public void PlayReplay(ReplayRec r) { PlayReplay(r, 1, 1); }
+        // round > 1: 처음부터 그 라운드 첫 턴(round × 2 − 1)까지 연출 없이 두고, 거기서부터 speed로 보여 준다(뒤로 가기도 같은 길 — 처음부터 다시)
+        public void PlayReplay(ReplayRec r, int round, float speed)
         {
             if (r == null || r.data == null) return;
             if (!viewing) speedBefore = Pace.Speed;
-            viewRec = r; Pace.Speed = 1;
+            int rounds = ReplayBar.Rounds(r);
+            seekRound = Mathf.Clamp(round, 1, rounds); seekSpeed = speed;
+            viewRec = r; Pace.Speed = speed;
             menus.HideForMatch(); start.Hide();
+            seekTurn = seekRound > 1 ? seekRound * 2 - 1 : 0;
             NewGame(r.data, false, true);
+            if (seekTurn > 0) input.ShowToast("라운드 " + seekRound + "까지 두는 중…");
             ShowBar();
         }
+        public int SeekRound { get { return seekRound; } }
+        public bool Seeking { get { return viewing && seekTurn > 0; } }
 
         // 6단계 Task 10: 서버가 갖는 판을 연다(방에서 대전이 시작됨)
         public void PlayOnline(OnlineSession s)
@@ -193,11 +209,12 @@ namespace Etherion.Client
         }
         void OnlineSay(string t) { if (input != null && online != null) input.ShowToast(t); }
 
-        void ShowBar() { var L = board.Layout; replayBar.Show(Size, viewRec, Pace.Speed, L.toolBar, L.midbar, L.readyBox); }
+        void ShowBar() { var L = board.Layout; replayBar.Show(Size, viewRec, Pace.Speed, L.toolBar, L.midbar, L.readyBox, seekRound); }
 
         void NewGame(ResumeData given, bool isResume, bool view = false)
         {
             if (viewing && !view) Pace.Speed = speedBefore;
+            if (!view) { seekTurn = 0; seekRound = 1; }
             viewing = view; viewNextAt = 0;
             endLine = null; noteMid = null; noteShown = false;
             if (!view) replayBar.Hide();
@@ -236,7 +253,11 @@ namespace Etherion.Client
                 input.HandLocked = () => now < handHold;
                 input.Decorate = Decorate;
                 input.Acted = OnActed;
-                input.Intercept = f => { if (guideView == null || !guideView.Contains(f.at)) return false; if (f.up) guideView.Tap(f.at); return true; };
+                input.Intercept = f =>
+                {
+                    if (arcade != null && arcade.Contains(f.at)) { if (f.up) arcade.Tap(f.at); return true; }
+                    if (guideView == null || !guideView.Contains(f.at)) return false; if (f.up) guideView.Tap(f.at); return true;
+                };
                 input.OnSpeed = () => { Pace.Speed = Pace.Next(Pace.Speed); if (!viewing) SettingsPanel.SaveSpeed(Pace.Speed); input.Refresh(); };
                 input.OnFxLevel = CycleFx;
                 input.OnExit = AskExit;
@@ -259,7 +280,12 @@ namespace Etherion.Client
             session.Over += OnOver;
             session.Failed += OnFailed;
             session.Start();
+            // 전장의 작은 게임: PC · 로그인 · 서버 판 번호가 있는 컴퓨터 · 원정 판(다시보기 · 온라인 · 연습 대전 빼고)
+            bool arc = ArcadeBox.Supported && online == null && !viewing && curMeta != null && !string.IsNullOrEmpty(curMeta.mid) && Online.LoggedIn;
+            if (arc) arcade.Show(ArcadeRect()); else arcade.Hide();
         }
+        public ArcadeBox Arcade { get { return arcade; } }
+        Rect ArcadeRect() { var L = board.Layout; if (L.slotsBot == null) L = BoardLayout.Compute(Size); return ArcadeBox.Spot(L); }   // 첫 그리기 전에는 판 크기로 셈
 
         // 이어 두기: 한 프레임에 12ms까지 기록을 둔다. 다 두면 지금 단계의 띠부터 화면이 넘겨받는다
         void TickReplay()
@@ -268,8 +294,20 @@ namespace Etherion.Client
             var sw = System.Diagnostics.Stopwatch.StartNew();
             while (Replaying && sw.ElapsedMilliseconds < 12)
             {
+                if (SeekReached) break;
                 if (!replay.Step()) break;
                 if (session.AiThinking && session.PendingAiActs == null) break;   // 생각 결과는 MainThread가 다음 프레임에 가져온다
+            }
+            if (seekTurn > 0 && (SeekReached || replay.Live))
+            {
+                // 고른 라운드에 닿음(또는 기록이 먼저 끝남): 여기서부터 다시보기 박자로
+                seekTurn = 0;
+                known.Clear(); foreach (var it in session.M.players[Human].hand) known.Add(it.uid);
+                firstShown = true; shownKey = null; aiNextAt = now; viewNextAt = now + .3f; busyUntil = now;
+                Pace.Speed = seekSpeed;
+                input.ShowToast("라운드 " + seekRound + "부터 봅니다.");
+                OnChanged();
+                return;
             }
             if (replay.Live)
             {
@@ -279,6 +317,8 @@ namespace Etherion.Client
                 OnChanged();
             }
         }
+
+        bool SeekReached { get { return seekTurn > 0 && session.M.turn >= seekTurn && session.Combat == null && session.PendingAiActs == null && !session.AiThinking; } }
 
         // 저장(이어하기): 사람 차례가 올 때마다 · 앱이 내려가거나 꺼질 때
         void SaveResume(bool force)
@@ -566,12 +606,22 @@ namespace Etherion.Client
             });
         }
 
+        // 라운드를 다시 고름: 판만 내리고(메뉴로 가지 않고) 같은 기록을 처음부터 다시 연다
+        void GoQuietForReseek()
+        {
+            if (player != null) player.Stop();
+            coinPanel.Hide(); spellPanel.Hide(); coinBridge = null;
+            Detach();
+            mull.Close(false); result.Hide(); banner.Hide(); banners.Clear();
+            replay = null;
+        }
+
         bool onlineToRoom = true, expToLobby;
         void GoHome()
         {
             bool wasView = viewing; var wasOnline = online; online = null;
             if (viewing) { viewing = false; Pace.Speed = speedBefore; }
-            replayBar.Hide();
+            replayBar.Hide(); arcade.Hide();
             if (player != null) player.Stop();
             coinPanel.Hide(); spellPanel.Hide(); coinBridge = null;
             if (onlineCoins != null) { onlineCoins.SkipRest(); onlineCoins = null; }
@@ -630,6 +680,13 @@ namespace Etherion.Client
             if (kbd != null && kbd.escapeKey.wasPressedThisFrame && !rotate.Visible && (input == null || session == null || input.Blocked())) Back();
             if (session == null) return;
             TickReplay();
+            if (arcade.Open)
+            {
+                arcade.Place(ArcadeRect()); arcade.Tick(now);
+                // 판 입력이 막힌 동안(띠 · 전투 · 컴퓨터 차례)에도 상자는 누를 수 있다(웹처럼 라운드 안 언제든)
+                if (input != null && input.Blocked() && !result.Open && !mull.Open && !coinPanel.Open && !spellPanel.Open && !menus.Open && !quitting)
+                { var fa = PointerFrame.Read((RectTransform)board.transform); if (fa.any && fa.up && arcade.Contains(fa.at)) arcade.Tap(fa.at); }
+            }
             SaveResume(false);
             if (Replaying) return;
             TickView();
@@ -766,7 +823,7 @@ namespace Etherion.Client
             {
                 var r = result.Tap(f.at);
                 if (online != null) { onlineToRoom = r == "again"; GoHome(); onlineToRoom = true; }
-                else if (r == "again") { if (viewing) PlayReplay(viewRec); else Again(); }
+                else if (r == "again") { if (viewing) PlayReplay(viewRec, 1, replayBar.Speed); else Again(); }
                 else if (r == "home") { expToLobby = lastLaunch != null && lastLaunch.exp; GoHome(); }
             }
         }

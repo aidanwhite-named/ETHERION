@@ -955,6 +955,47 @@ namespace Etherion.EditorTools
             });
         }
 
+        // 6단계 Task 12: 전장의 작은 게임(내 덱 왼쪽 상자 — 단체 문양 셋 맞춤 · 물 세 번) · 다시보기 막대의 라운드 고르기
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CaptureArcade -etherionOut <폴더> -quit
+        public static void CaptureArcade()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared; var g = D.Manifest.groups;
+            var size = new Vector2(1600, 720);
+            Match snap = null;
+            Headless.Play(D, Cfg(D, 5), new AiNormal(), new AiNormal(), (m, ev) =>
+            {
+                if (ev.t != "ai" || snap != null || ev.who != 1 || m.turn < 5) return;
+                if (m.players.Sum(p => p.field.Count(u => u != null)) >= 4) snap = m.CloneLive(() => 0.5);
+            });
+            PlayerPrefs.DeleteKey(ArcadeBox.PrefOpen);
+            Shot(Path.Combine(dir, "match-arcade-folded.png"), 1600, 720, root =>
+            {
+                var bv = BoardView.Create(root); bv.Render(snap, 0);
+                var box = new ArcadeBox(root, D); box.Round = () => 3; box.Over = () => false; box.Show(ArcadeBox.Spot(bv.Layout));
+            });
+            PlayerPrefs.SetString(ArcadeBox.PrefOpen, "1");
+            foreach (var w in new[] { 1600, 1280 })
+                Shot(Path.Combine(dir, "match-arcade-" + w + ".png"), w, 720, root =>
+                {
+                    var bv = BoardView.Create(root); bv.Render(snap, 0);
+                    var box = new ArcadeBox(root, D); int rd = 1; JToken ans = null;
+                    box.Round = () => rd; box.Over = () => false; box.Call = (k, r) => System.Threading.Tasks.Task.FromResult(ans);
+                    box.Show(ArcadeBox.Spot(bv.Layout));
+                    float now = 1;
+                    for (rd = 1; rd <= 3; rd++) { ans = new JObject { ["ok"] = true, ["gold"] = 0, ["streak"] = rd }; box.Tick(now); box.Press("water"); }
+                    rd = 3; ans = new JObject { ["ok"] = true, ["kind"] = "group", ["id"] = g[2], ["gold"] = 50 };
+                    box.Press("spin"); for (int i = 0; i < 60 && box.Spinning; i++) { now += .1f; box.Tick(now); }
+                    box.Tick(now);
+                });
+            PlayerPrefs.DeleteKey(ArcadeBox.PrefOpen);
+            var rec = new ReplayRec { at = ShopData.NowMs, who = "가람", won = true, turn = 14, data = new ResumeData { g0 = g[1], g1 = g[2], level = "normal" } };
+            Shot(Path.Combine(dir, "match-replay-round.png"), 1600, 720, root =>
+            {
+                var bv = BoardView.Create(root); bv.Render(snap, 0); var L = bv.Layout;
+                var bar = new ReplayBar(root, D); bar.Show(size, rec, 2, L.toolBar, L.midbar, L.readyBox, 3);
+            });
+        }
+
         // 6단계 Task 9: 결과 창의 서버 보상 줄(확인 중 · 확인 완료)
         public static void CaptureReward()
         {

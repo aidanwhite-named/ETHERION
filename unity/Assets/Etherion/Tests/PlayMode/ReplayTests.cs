@@ -58,6 +58,20 @@ namespace Etherion.Client.PlayTests
             Assert.AreEqual(log0, Log(m1), "같은 수를 같은 차례로 둠(코인 다시 던지기 포함)");
             Assert.AreEqual(1, ReplayStore.All().Count, "다시보기는 다시 남지 않음");
             Assert.IsNull(ResumeStore.Load(), "다시보기는 이어하기를 남기지 않음");
+            // 6단계 Task 12: 라운드 고르기 — 막대의 + 로 라운드 2부터(그 앞은 단숨에 두고, 같은 판으로 끝남)
+            int rounds = ReplayBar.Rounds(rec);
+            if (rounds >= 2)
+            {
+                screen.PlayReplay(rec, 1, 4);
+                Assert.IsTrue(screen.Bar.Press("round:+"), "라운드 + 단추");
+                Assert.AreEqual(2, screen.SeekRound); Assert.IsTrue(screen.Seeking, "라운드 2 첫 턴까지 두는 중");
+                float t2 = Time.realtimeSinceStartup;
+                while (screen.Seeking) { Assert.Less(Time.realtimeSinceStartup - t2, 300f, "라운드까지 두지 못함"); yield return null; }
+                Assert.GreaterOrEqual(screen.Session.M.turn, 3, "라운드 2 = 턴 3부터"); Assert.AreEqual(4f, Pace.Speed, "다 둔 뒤 고른 속도");
+                StringAssert.Contains("라운드 <b>2</b>", screen.Bar.Text);
+                while (!screen.ResultOpen) { Assert.IsNull(screen.Session.Error); Assert.Less(Time.realtimeSinceStartup - t2, 900f, "라운드 다시보기가 끝나지 않았다"); yield return null; }
+                Assert.AreEqual(win0, screen.Session.M.winner, "라운드부터 봐도 같은 승자"); Assert.AreEqual(log0, Log(screen.Session.M));
+            }
             Debug.Log("Replay: 턴 " + m1.turn + " · 수 " + m1.vlog.Count + " · 첫 판 " + (t1 - t0).ToString("0") + "초 · 다시보기(×4) " + (Time.realtimeSinceStartup - t1).ToString("0") + "초");
             screen.Bar.Press("exit");
             Assert.IsTrue(exited); Assert.IsFalse(screen.Viewing); Assert.AreEqual(3f, Pace.Speed, "다시보기 속도는 그 판에서만");
