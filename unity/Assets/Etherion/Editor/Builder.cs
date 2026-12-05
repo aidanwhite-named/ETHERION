@@ -53,6 +53,8 @@ namespace Etherion.EditorTools
             PlayerSettings.Android.bundleVersionCode = Release.Code;
             PlayerSettings.macOS.buildNumber = Release.version;
             Icons();
+            PlayerSettings.SplashScreen.show = false;            // "Made with Unity" 시작 화면 없이 바로 타이틀(Unity 6은 무료판도 끌 수 있음)
+            PlayerSettings.SplashScreen.showUnityLogo = false;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

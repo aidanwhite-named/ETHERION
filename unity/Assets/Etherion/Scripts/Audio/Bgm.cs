@@ -29,7 +29,7 @@ namespace Etherion.Client
             get
             {
                 if (!Application.isPlaying) return null;
-                if (inst == null) { var go = new GameObject("Bgm"); DontDestroyOnLoad(go); inst = go.AddComponent<Bgm>(); }
+                if (inst == null) { AppBoot.EnsureListener(); var go = new GameObject("Bgm"); DontDestroyOnLoad(go); inst = go.AddComponent<Bgm>(); }
                 return inst;
             }
         }

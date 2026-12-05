@@ -32,6 +32,7 @@ namespace Etherion.Client
         readonly TMP_Text fType, fLv, fGrade, empty;
         readonly RectTransform clip, content;
         readonly List<Tile> pool = new List<Tile>();
+        readonly Image zoomPanel;
         readonly RectTransform zoomRoot; readonly CardView zoomCard; readonly TMP_Text zoomInfo; readonly List<FlatButton> zBtns = new List<FlatButton>(); readonly List<string> zActs = new List<string>(); string zoomId;
         public readonly OddsPanel Odds;
         public readonly ShopAdminPanel AdminPanel;
@@ -98,7 +99,8 @@ namespace Etherion.Client
             empty = Gfx.Text(clip, "Empty", Theme.Body, 15, Theme.Muted, TextAlignmentOptions.Center); empty.text = "조건에 맞는 카드가 없습니다.";
 
             zoomRoot = Gfx.Fill(Gfx.Node(root, "Zoom"));
-            var zdim = Gfx.Image(zoomRoot, "Dim", null, new Color(0, 0, 0, .72f)); Gfx.Fill(zdim.rectTransform);
+            var zdim = Gfx.Image(zoomRoot, "Dim", null, new Color(.01f, .01f, .02f, .9f)); Gfx.Fill(zdim.rectTransform);   // 뒤 상점 글 · 그림이 비치지 않게
+            zoomPanel = Gfx.Image(zoomRoot, "Panel", Gfx.Rounded(), Theme.PanelSolid); Gfx.Outline(zoomPanel.rectTransform, Theme.LineGold);
             zoomCard = CardView.Create(zoomRoot, CardSize.Zoom);
             zoomInfo = Gfx.Text(zoomRoot, "Info", Theme.Body, 15, Theme.Ink, TextAlignmentOptions.TopLeft); zoomInfo.textWrappingMode = TextWrappingModes.Normal;
             for (int i = 0; i < 10; i++) zBtns.Add(new FlatButton(zoomRoot, "ZB" + i, "", 15));
@@ -416,8 +418,7 @@ namespace Etherion.Client
                 zoomInfo.text = "<size=130%><color=#f6e2a8>" + c.name + "</color></size>\n등급 " + gname + " · 값 " + ShopData.Fmt(price) + "\n재고 <b>" + left + "</b>/" + S.StockMax(id) + " · 보유 " + own + (S.Admin ? "" : "/" + mx) +
                     "\n지갑 " + (S.Admin ? "∞ (관리자)" : ShopData.Fmt(S.Gold)) + (toDeck.On ? "\n<size=90%><color=#b9b2a0>산 카드는 덱 초안에 바로 들어갑니다</color></size>" : "");
                 var q = S.Qty(id);
-                foreach (var n in q.AsEnumerable().Reverse()) { zActs.Add("buy" + n); labels.Add((n + "장 구매 (" + (S.Admin ? "무료" : ShopData.Fmt(price * n)) + ")", n == q[q.Count - 1])); }
-                if (S.Admin && S.Room(id) > 10) { zActs.Add("buy" + S.Room(id)); labels.Add(("남은 " + S.Room(id) + "장 모두 구매", true)); }
+                foreach (var n in q) { zActs.Add("buy" + n); labels.Add(((n == 1 ? "1장 구매" : n + "장 모두 구매") + (S.Admin ? "" : " (" + ShopData.Fmt(price * n) + ")"), n == 1)); }
                 if (S.Sellable(id) > 0) { zActs.Add("sell"); labels.Add((S.Admin ? "1장 판매 (재고로)" : "1장 판매 (+" + ShopData.Fmt(S.SellPrice(id)) + ")", false)); }
                 if (q.Count == 0 && S.Sellable(id) == 0) zoomInfo.text += "\n<color=#ef6a5c>" + S.BuyState(id, toDeck.On).why + "</color>";
             }
@@ -433,6 +434,10 @@ namespace Etherion.Client
                 zoomInfo.text += "\n<size=90%><color=#8fdcff>상점: " + ShopAdminPanel.StateName(S.State(id, ShopData.NowMs)) + "</color></size>";
             }
             Gfx.Place(zoomInfo.rectTransform, new Rect(bx, y0, 360, 190));
+            int nMain = 0, nAdm = 0; for (int i = 0; i < zActs.Count; i++) if (i >= adm0) nAdm++; else nMain++;
+            float ph = Mathf.Max(zh, 196 + Mathf.Max(nMain, nAdm) * 48);
+            Gfx.Place(zoomPanel.rectTransform, new Rect(x0 - 24, y0 - 24, zw + 30 + (nAdm > 0 ? 560 : 360) + 48, ph + 48));
+            zoomPanel.transform.SetSiblingIndex(1);
             float by = y0 + 196, by2 = y0 + 196;
             for (int i = 0; i < zBtns.Count; i++)
             {

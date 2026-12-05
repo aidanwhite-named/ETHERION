@@ -251,7 +251,7 @@ namespace Etherion.EditorTools
             int i = System.Array.IndexOf(args, "-etherionOut");
             string dir = i >= 0 && i + 1 < args.Length ? args[i + 1] : Path.Combine(Application.dataPath, "..", "Builds");
             var D = DataBundle.Shared;
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             Shot(Path.Combine(dir, "flow_start.png"), 1600, 720, root => new StartScreen(root, D).Show(size));
             var q = new System.Collections.Concurrent.BlockingCollection<System.Action>();
             var cfg = Cfg(D, 4);
@@ -412,6 +412,21 @@ namespace Etherion.EditorTools
         }
 
         static string outOverride;   // CaptureLang: 말마다 하위 폴더
+        // PC 화면 견본: 1920×1080 픽셀에 그린다(판 단위 1280×720 — 16:9 PC 창과 같은 배치 · 같은 선명도)
+        //   Unity -batchmode -projectPath unity -executeMethod Etherion.EditorTools.Gallery.CapturePc -etherionOut <폴더> -quit
+        static bool pcShot;
+        static Vector2 GSize { get { return pcShot ? new Vector2(1600, 900) : new Vector2(1600, 720); } }
+        public static void CapturePc()
+        {
+            pcShot = true;
+            try
+            {
+                System.Action[] all = { CaptureLogin, CaptureLobby, CaptureEditor, CaptureShop, CaptureTools, CapturePrep, CaptureFlow };
+                foreach (var a in all) { try { a(); } catch (System.Exception e) { Debug.LogException(e); } }
+            }
+            finally { pcShot = false; }
+        }
+
         static string OutDir()
         {
             if (outOverride != null) return outOverride;
@@ -633,7 +648,7 @@ namespace Etherion.EditorTools
             string dir = OutDir(); var D = DataBundle.Shared;
             var net = new Net(new HelloOnly(), "http://gallery");
             System.Threading.Tasks.Task.Run(() => net.Hello()).GetAwaiter().GetResult();
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             Shot(Path.Combine(dir, "login_login.png"), 1600, 720, root => { var l = new LoginScreen(root, D); l.Show(size, net); l.Field("liId").Value = "가람"; });
             Shot(Path.Combine(dir, "login_code.png"), 1600, 720, root => { var l = new LoginScreen(root, D); l.Show(size, net); l.Go(LoginScreen.Mode.Code); });
             Shot(Path.Combine(dir, "login_new.png"), 1600, 720, root =>
@@ -697,7 +712,7 @@ namespace Etherion.EditorTools
             me["decks"] = new Newtonsoft.Json.Linq.JObject { [g[1]] = new Newtonsoft.Json.Linq.JObject { ["name"] = "용숨 불꽃 덱", ["cards"] = deck }, [g[0]] = new Newtonsoft.Json.Linq.JObject { ["name"] = "고치는 중", ["cards"] = new Newtonsoft.Json.Linq.JObject() } };
             var chat = new LobbyChat(new Net(new HelloOnly(), "http://gallery"));
             chat.Take(Newtonsoft.Json.Linq.JObject.Parse("{msgs:[{n:1,from:'바람결',text:'오늘 첫 판 이겼어요!'},{n:2,from:'관리자',admin:true,text:'새 시즌이 열렸습니다. 모두 행운을.'},{n:3,from:'가람',text:'유니티판 대기실에서 인사합니다'},{n:4,from:'달빛',text:'어려움 상대 덱 너무 세요 ㅠ'}],n:4,nv:2,online:7,notices:[{id:'a',text:'12월 6일 새벽 2시~3시 서버 점검이 있습니다.'}]}"));
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             Shot(Path.Combine(dir, "menu_title.png"), 1600, 720, root => { var t = new TitleScreen(root); t.Show(size); });
             Shot(Path.Combine(dir, "menu_lobby.png"), 1600, 720, root =>
             {
@@ -724,7 +739,7 @@ namespace Etherion.EditorTools
         {
             string dir = OutDir(); var D = DataBundle.Shared;
             var g = D.Manifest.groups; var f = g[1];
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             Newtonsoft.Json.Linq.JObject Me()
             {
                 var col = new Newtonsoft.Json.Linq.JObject(); var deck = new Newtonsoft.Json.Linq.JObject(); var draft = new Newtonsoft.Json.Linq.JObject();
@@ -778,7 +793,7 @@ namespace Etherion.EditorTools
         {
             string dir = OutDir(); var D = DataBundle.Shared;
             var g = D.Manifest.groups; var f = g[1];
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             Newtonsoft.Json.Linq.JObject Me()
             {
                 var col = new Newtonsoft.Json.Linq.JObject(); var deck = new Newtonsoft.Json.Linq.JObject();
@@ -815,7 +830,7 @@ namespace Etherion.EditorTools
         {
             string dir = OutDir(); var D = DataBundle.Shared; var M = ShopMeta.Shared;
             var g = D.Manifest.groups; var f = g[1];
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             string upBase = null, unc = null;
             foreach (var c in CardFns.CardsOfGroup(D, f))
             {
@@ -855,7 +870,7 @@ namespace Etherion.EditorTools
         {
             string dir = OutDir(); var D = DataBundle.Shared;
             var g = D.Manifest.groups; var f = g[1];
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             long now = ShopData.NowMs;
             JObject P(string id, int k, int sh) { var a = TA.Blank(); if (id != null) TA.Add(a, id, k); a["shards"] = sh; return a; }
             string Pick(int gi, int skip) { return CardFns.CardsOfGroup(D, g[gi % g.Count]).Where(c => !c.retired && string.IsNullOrEmpty(c.@base)).OrderByDescending(c => c.lv).Skip(skip).First().id; }
@@ -934,7 +949,7 @@ namespace Etherion.EditorTools
         {
             string dir = OutDir(); var D = DataBundle.Shared;
             var g = D.Manifest.groups; string f = g[1], f2 = g[4 % g.Count];
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             long now = ShopData.NowMs;
             var J = JournalData.J;
             JObject Q(int k, string kind, int n, bool done, bool got, string flag = null)
@@ -999,7 +1014,7 @@ namespace Etherion.EditorTools
         public static void CaptureArcade()
         {
             string dir = OutDir(); var D = DataBundle.Shared; var g = D.Manifest.groups;
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             Match snap = null;
             Headless.Play(D, Cfg(D, 5), new AiNormal(), new AiNormal(), (m, ev) =>
             {
@@ -1040,7 +1055,7 @@ namespace Etherion.EditorTools
         public static void CaptureTools()
         {
             string dir = OutDir(); var D = DataBundle.Shared;
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             Match snap = null;
             Headless.Play(D, Cfg(D, 5), new AiNormal(), new AiNormal(), (m, ev) =>
             {
@@ -1072,7 +1087,7 @@ namespace Etherion.EditorTools
             string dir = OutDir(); var D = DataBundle.Shared;
             Match fin = null;
             Headless.Play(D, Cfg(D, 5), new AiNormal(), new AiNormal(), (m, ev) => { if (m.phase == "over" && fin == null) fin = m.CloneLive(() => 0.5); });
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             foreach (var (name, line) in new[] { ("menu_result_checking.png", MatchRewards.Checking), ("menu_result_reward.png", "판 확인 완료 (" + (fin.winner == 0 ? "승리" : "패배") + ") · +1,240 조각 · 카드 “" + D.CARD_LIST.First(c => !c.retired).name + "”") })
                 Shot(Path.Combine(dir, name), 1600, 720, root =>
                 {
@@ -1086,7 +1101,7 @@ namespace Etherion.EditorTools
         {
             string dir = OutDir(); var D = DataBundle.Shared;
             var me = JObject.FromObject(new { id = "가람", gold = 12840, group = D.Manifest.groups[1], stats = new { w = 41, l = 23 } });
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             string ka = PlayerPrefs.GetString("etherion.kailan", null), cr = PlayerPrefs.GetString("etherion.chronicle", null);
             PlayerPrefs.DeleteKey("etherion.kailan");
             MapScreen Make(RectTransform root, string sel = null)
@@ -1114,7 +1129,7 @@ namespace Etherion.EditorTools
         public static void CaptureTutorial()
         {
             string dir = OutDir(); var D = DataBundle.Shared; var g = D.Manifest.groups;
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             var deck = new JObject(); foreach (var kv in D.STARTER_DECKS[g[1]]) deck[kv.Key] = kv.Value;
             var me = JObject.FromObject(new { id = "가람", gold = 12840, group = g[1], stats = new { w = 41, l = 23 } });
             me["owned"] = new JObject { [g[0]] = true, [g[1]] = true, [g[5]] = true };
@@ -1158,7 +1173,7 @@ namespace Etherion.EditorTools
         public static void CaptureTask12()
         {
             string dir = OutDir(); var D = DataBundle.Shared; var g = D.Manifest.groups;
-            var size = new Vector2(1600, 720); string G = g[1];
+            var size = GSize; string G = g[1];
             JObject Me(bool admin = false)
             {
                 var me = JObject.FromObject(new { id = "가람", gold = 12840, group = G, stats = new { w = 41, l = 23 } });
@@ -1204,7 +1219,7 @@ namespace Etherion.EditorTools
         public static void CaptureVault()
         {
             string dir = OutDir(); var D = DataBundle.Shared; var g = D.Manifest.groups;
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             var me = JObject.FromObject(new { id = "관리자", gold = 0, group = g[0], admin = true, stats = new { w = 0, l = 0 } });
             JObject U(string id, string grp, int w, int l, long xp, params string[] own)
             {
@@ -1253,7 +1268,7 @@ namespace Etherion.EditorTools
         {
             string dir = OutDir(); var D = DataBundle.Shared;
             var me = JObject.FromObject(new { id = "가람", gold = 12840, group = D.Manifest.groups[1], stats = new { w = 41, l = 23 } });
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             string cr = PlayerPrefs.GetString("etherion.chronicle", null);
             PlayerPrefs.SetString("etherion.chronicle", "{\"read\":[\"pro\",\"c1\",\"c2\"],\"at\":\"c1\"}");
             BookScreen Make(RectTransform root, string kind, string at)
@@ -1316,7 +1331,7 @@ namespace Etherion.EditorTools
                     new JObject { ["n"] = 3, ["from"] = "가람", ["text"] = "좋아요, 준비되면 눌러 주세요", ["at"] = now - 30000 }),
             };
             Net N() { var n = new Net(new RoomCanned { List = list, Room = room }, "http://gallery"); n.Apply(new JObject { ["me"] = me.DeepClone() }, true); return n; }
-            var size = new Vector2(1600, 720);
+            var size = GSize;
             RoomScreen Make(RectTransform root)
             {
                 var net = N();
@@ -1334,7 +1349,7 @@ namespace Etherion.EditorTools
         public static void CaptureTrial()
         {
             string dir = OutDir(); var D = DataBundle.Shared;
-            var g = D.Manifest.groups; var size = new Vector2(1600, 720);
+            var g = D.Manifest.groups; var size = GSize;
             var deck = new JObject(); foreach (var kv in D.STARTER_DECKS[g[1]]) deck[kv.Key] = kv.Value;
             var tdeck = new JObject(); foreach (var kv in D.STARTER_DECKS[g[3]]) tdeck[kv.Key] = kv.Value;
             var me = JObject.FromObject(new { id = "가람", gold = 1200, group = g[1], stats = new { w = 3, l = 2 } });
@@ -1375,6 +1390,7 @@ namespace Etherion.EditorTools
 
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
+            if (pcShot && H == 720) { W = 1920; H = 1080; }
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var cam = new GameObject("Cam").AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Theme.Night; cam.orthographic = true;
@@ -1384,7 +1400,7 @@ namespace Etherion.EditorTools
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = cam; canvas.planeDistance = 5;
             var sc = canvasGo.GetComponent<CanvasScaler>();
-            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1600, 720); sc.matchWidthOrHeight = 1;
+            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1600, 720); sc.matchWidthOrHeight = pcShot ? 0 : 1;
             Canvas.ForceUpdateCanvases();
             fill((RectTransform)canvasGo.transform);
             for (int k = 0; k < 2; k++) { Canvas.ForceUpdateCanvases(); cam.Render(); }

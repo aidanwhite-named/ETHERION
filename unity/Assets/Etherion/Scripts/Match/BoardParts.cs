@@ -10,23 +10,29 @@ namespace Etherion.Client
     {
         static Sprite rounded, circle, ring;
 
-        // 둥근 네모 테두리만(두께 1.5px) — 9칸 늘림
+        // 코드로 만든 판 그림은 K배 해상도로 그리고 pixelsPerUnit도 K배 — 화면 크기는 그대로, 큰 화면(1080p · 4K)에서도 모서리 · 선이 흐리지 않다
+        const int K = 4;
+        const float PPU = 100 * K;
+        static float Edge(float v) { return Mathf.Clamp01(v / (K * .8f) + .5f); }   // 경계 부드러움 ≈ 0.8 화면 단위
+
+        // 둥근 네모 테두리만(두께 1.5) — 9칸 늘림
         public static Sprite RoundedLine()
         {
             if (ring != null) return ring;
-            const int n = 32, rad = 10; const float th = 1.5f;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            const int n = 32 * K, rad = 10 * K; const float th = 1.5f * K;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var px = new Color32[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
                     float cx = Mathf.Clamp(x + .5f, rad, n - rad), cy = Mathf.Clamp(y + .5f, rad, n - rad);
                     float d = Mathf.Sqrt((x + .5f - cx) * (x + .5f - cx) + (y + .5f - cy) * (y + .5f - cy));
-                    float outer = Mathf.Clamp01(rad - d + .5f), inner = Mathf.Clamp01(rad - th - d + .5f);
+                    float outer = Edge(rad - d), inner = Edge(rad - th - d);
                     px[y * n + x] = new Color32(255, 255, 255, (byte)((outer - inner) * 255));
                 }
             tex.SetPixels32(px); tex.Apply();
-            ring = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(rad + 1, rad + 1, rad + 1, rad + 1));
+            float b = rad + K;
+            ring = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), PPU, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
             return ring;
         }
 
@@ -44,7 +50,7 @@ namespace Etherion.Client
         public static Sprite Bevel()
         {
             if (bevel != null) return bevel;
-            const int w = 32, h = 48, rad = 10, sh = 4;
+            const int w = 32 * K, h = 48 * K, rad = 10 * K, sh = 4 * K;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var px = new Color32[w * h];
             for (int y = 0; y < h; y++)
@@ -54,23 +60,23 @@ namespace Etherion.Client
                     // 몸통(y ≥ sh)
                     float cx = Mathf.Clamp(fx, rad, w - rad), cy = Mathf.Clamp(fy, sh + rad, h - rad);
                     float d = Mathf.Sqrt((fx - cx) * (fx - cx) + (fy - cy) * (fy - cy));
-                    float body = Mathf.Clamp01(rad - d + .5f);
+                    float body = Edge(rad - d);
                     float t = Mathf.Clamp01((fy - sh) / (h - sh));
                     float b = Mathf.Lerp(.55f, 1f, Mathf.Pow(t, .7f));
-                    if (fy > h - 3.2f) b = 1f;                              // 위 테 빛
-                    else if (fy > h - 6f) b = Mathf.Max(b, .97f);
-                    if (fy < sh + 3.5f) b *= .72f;                          // 아래 안쪽 그늘
+                    if (fy > h - 3.2f * K) b = 1f;                              // 위 테 빛
+                    else if (fy > h - 6f * K) b = Mathf.Max(b, .97f);
+                    if (fy < sh + 3.5f * K) b *= .72f;                          // 아래 안쪽 그늘
                     // 그림자: 몸통을 아래로 3px 옮긴 모양, 부드럽게
-                    float sy = Mathf.Clamp(fy + 3f, sh + rad, h - rad);
-                    float sd = Mathf.Sqrt((fx - cx) * (fx - cx) + (fy + 3f - sy) * (fy + 3f - sy));
-                    float shadow = Mathf.Clamp01((rad + 1.5f - sd) / 3f) * .6f;
+                    float sy = Mathf.Clamp(fy + 3f * K, sh + rad, h - rad);
+                    float sd = Mathf.Sqrt((fx - cx) * (fx - cx) + (fy + 3f * K - sy) * (fy + 3f * K - sy));
+                    float shadow = Mathf.Clamp01((rad + 1.5f * K - sd) / (3f * K)) * .6f;
                     float a = body + shadow * (1 - body);
                     float rgb = a > 0 ? b * body / a : 0;
                     byte v = (byte)(Mathf.Clamp01(rgb) * 255);
                     px[y * w + x] = new Color32(v, v, v, (byte)(Mathf.Clamp01(a) * 255));
                 }
             tex.SetPixels32(px); tex.Apply();
-            bevel = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(rad + 1, 0, rad + 1, 0));
+            bevel = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(.5f, .5f), PPU, 0, SpriteMeshType.FullRect, new Vector4(rad + K, 0, rad + K, 0));
             return bevel;
         }
 
@@ -78,32 +84,133 @@ namespace Etherion.Client
         public static Sprite Rounded()
         {
             if (rounded != null) return rounded;
-            const int n = 32, rad = 10;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            const int n = 32 * K, rad = 10 * K;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var px = new Color32[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
                     float cx = Mathf.Clamp(x + .5f, rad, n - rad), cy = Mathf.Clamp(y + .5f, rad, n - rad);
                     float d = Mathf.Sqrt((x + .5f - cx) * (x + .5f - cx) + (y + .5f - cy) * (y + .5f - cy));
-                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(rad - d + .5f) * 255));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Edge(rad - d) * 255));
                 }
             tex.SetPixels32(px); tex.Apply();
-            rounded = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, new Vector4(rad + 1, rad + 1, rad + 1, rad + 1));
+            float b = rad + K;
+            rounded = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), PPU, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
             return rounded;
+        }
+
+        // 아래에서 위로 옅어지는 그늘(세로 256) · 가운데가 진하고 양끝이 사라지는 가는 선(가로 256)
+        static Sprite vfade, hfade;
+        public static Sprite VFade()
+        {
+            if (vfade != null) return vfade;
+            const int n = 256;
+            var tex = new Texture2D(1, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[n];
+            for (int y = 0; y < n; y++) { float t = 1 - (y + .5f) / n; px[y] = new Color32(255, 255, 255, (byte)(Mathf.SmoothStep(0, 1, t) * 255)); }
+            tex.SetPixels32(px); tex.Apply();
+            vfade = Sprite.Create(tex, new Rect(0, 0, 1, n), new Vector2(.5f, .5f));
+            return vfade;
+        }
+        public static Sprite HFade()
+        {
+            if (hfade != null) return hfade;
+            const int n = 256;
+            var tex = new Texture2D(n, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[n];
+            for (int x = 0; x < n; x++) { float t = 1 - Mathf.Abs((x + .5f) / n * 2 - 1); px[x] = new Color32(255, 255, 255, (byte)(Mathf.SmoothStep(0, 1, t) * 255)); }
+            tex.SetPixels32(px); tex.Apply();
+            hfade = Sprite.Create(tex, new Rect(0, 0, n, 1), new Vector2(.5f, .5f));
+            return hfade;
+        }
+
+        // 작은 그림표(128px, 흰색 — Image.color로 물들임): 톱니바퀴(설정) · 스피커(소리 켬/끔)
+        static Sprite gear, spkOn, spkOff;
+        delegate float Cover(float x, float y);   // x · y = -1..1(위가 +), 1 = 안
+        static Sprite Icon(Cover f)
+        {
+            const int n = 128; const int ss = 3;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float a = 0;
+                    for (int sy = 0; sy < ss; sy++)
+                        for (int sx = 0; sx < ss; sx++)
+                            a += f((x + (sx + .5f) / ss) / n * 2 - 1, (y + (sy + .5f) / ss) / n * 2 - 1);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a / (ss * ss)) * 255));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f));
+        }
+        public static Sprite Gear()
+        {
+            if (gear != null) return gear;
+            gear = Icon((x, y) =>
+            {
+                float r = Mathf.Sqrt(x * x + y * y), th = Mathf.Atan2(y, x);
+                float tooth = Mathf.Cos(th * 8) > .25f ? .86f : .68f;   // 이 8개
+                return r < tooth && r > .3f ? 1 : 0;
+            });
+            return gear;
+        }
+        public static Sprite Speaker(bool on)
+        {
+            if (on ? spkOn != null : spkOff != null) return on ? spkOn : spkOff;
+            var sp = Icon((x, y) =>
+            {
+                // 몸통(네모) + 나팔(사다리꼴)
+                if (x > -.8f && x < -.42f && Mathf.Abs(y) < .26f) return 1;
+                if (x >= -.42f && x < .02f && Mathf.Abs(y) < .26f + (x + .42f) * 1.25f) return 1;
+                if (on)
+                {
+                    float r = Mathf.Sqrt((x - .02f) * (x - .02f) + y * y), ang = Mathf.Abs(Mathf.Atan2(y, x - .02f));
+                    if (ang < .8f && ((r > .3f && r < .42f) || (r > .58f && r < .7f))) return 1;   // 소리 물결 두 줄
+                }
+                else
+                {
+                    float u = x - .52f, v = y;   // X
+                    if (Mathf.Abs(u) < .3f && Mathf.Abs(v) < .3f && (Mathf.Abs(u - v) < .09f || Mathf.Abs(u + v) < .09f)) return 1;
+                }
+                return 0;
+            });
+            if (on) spkOn = sp; else spkOff = sp;
+            return sp;
+        }
+
+        // 부드러운 빛 점(가운데 진하고 바깥으로 사라짐) — 고른 것 뒤 은은한 빛
+        static Sprite softDot;
+        public static Sprite SoftDot()
+        {
+            if (softDot != null) return softDot;
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + .5f) / n * 2 - 1, dy = (y + .5f) / n * 2 - 1, d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+                    float a = (1 - d) * (1 - d);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            softDot = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f));
+            return softDot;
         }
 
         public static Sprite Circle()
         {
             if (circle != null) return circle;
-            const int n = 64;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            const int n = 256;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var px = new Color32[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
                     float dx = (x + .5f) / n - .5f, dy = (y + .5f) / n - .5f, d = Mathf.Sqrt(dx * dx + dy * dy);
-                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01((.5f - d) * n) * 255));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01((.5f - d) * n / 1.5f) * 255));
                 }
             tex.SetPixels32(px); tex.Apply();
             circle = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f));
@@ -341,7 +448,7 @@ namespace Etherion.Client
     // 가운데 띠(phaseText GJ:2778 · actionBarHTML GJ:2806): ROUND n · 단계 · 준비 완료 자리 · 도구 줄 자리
     public sealed class MidBar
     {
-        readonly RectTransform root; readonly Image band, ready, tools; readonly TMP_Text round, phase, readyT, clock;
+        readonly RectTransform root; readonly Image band, ready, tools, readyEdge; readonly TMP_Text round, phase, readyT, clock;
         public MidBar(Transform parent, string id)
         {
             root = Gfx.Node(parent, id);
@@ -352,8 +459,8 @@ namespace Etherion.Client
             round = Gfx.Text(root, "Round", Theme.Number, 26, Theme.GoldHi, TextAlignmentOptions.MidlineRight);
             phase = Gfx.Text(root, "Phase", Theme.Body, 17, Theme.GoldHi, TextAlignmentOptions.MidlineLeft); phase.fontStyle = FontStyles.Bold;
             clock = Gfx.Text(root, "Clock", Theme.Number, 20, Theme.Ink, TextAlignmentOptions.MidlineRight);
-            ready = Gfx.Image(parent, "Ready", Gfx.Rounded(), new Color(.05f, .06f, .1f, .9f));
-            Gfx.Outline(ready.rectTransform, Theme.LineGold);
+            ready = Gfx.Image(parent, "Ready", Gfx.Bevel(), new Color(.05f, .06f, .1f, .9f));
+            readyEdge = Gfx.Outline(ready.rectTransform, Theme.LineGold);
             readyT = Gfx.Text(ready.rectTransform, "ReadyText", Theme.Body, 15, Theme.Ink2, TextAlignmentOptions.Center); Gfx.Fill(readyT.rectTransform);
             tools = Gfx.Image(parent, "Tools", Gfx.Rounded(), new Color(.05f, .06f, .1f, .9f));
             Gfx.Outline(tools.rectTransform, Theme.LineGold);
@@ -369,11 +476,20 @@ namespace Etherion.Client
             Gfx.Place(round.rectTransform, new Rect(160, 0, 160, a.height));
             phase.text = phaseLine;
             Gfx.Place(phase.rectTransform, new Rect(340, 0, Mathf.Max(100, L.readyBox.x - a.x - 360), a.height));
-            Gfx.Place(ready.rectTransform, L.readyBox);
+            // 준비 완료: 누를 때만 작은 금빛 입체 단추(가운데 · 196×40), 기다릴 때는 판 없이 글만(누르는 자리는 그대로 readyBox)
+            var rb = L.readyBox;
+            float bw = Mathf.Min(196, rb.width), bh = Mathf.Min(40, rb.height);
+            Gfx.Place(ready.rectTransform, new Rect(rb.x + (rb.width - bw) / 2, rb.y + (rb.height - bh) / 2, bw, bh));
             readyT.text = readyLine;
-            ready.color = readyHot ? new Color32(0xb8, 0x8a, 0x2e, 0xff) : new Color(.05f, .06f, .1f, .9f);
-            readyT.color = readyHot ? new Color32(0x1a, 0x12, 0x06, 0xff) : Theme.Ink2;
-            readyT.fontStyle = readyHot ? FontStyles.Bold : FontStyles.Normal;
+            ready.sprite = readyHot ? Gfx.Bevel() : Gfx.Rounded(); ready.type = Image.Type.Sliced;
+            ready.color = readyHot ? FlatButton.Primary : new Color(0, 0, 0, 0);
+            readyEdge.gameObject.SetActive(readyHot);
+            readyEdge.color = new Color32(0xff, 0xec, 0xb0, 0xcc);
+            Gfx.Fill(readyEdge.rectTransform, 0, readyHot ? bh * Gfx.BevelShadow : 0, 0, 0);
+            Gfx.Fill(readyT.rectTransform, 0, readyHot ? bh * Gfx.BevelShadow + 1 : 0, 0, 0);
+            readyT.color = readyHot ? FlatButton.PrimaryInk : Theme.Ink2;
+            readyT.fontStyle = readyHot ? FontStyles.Bold : FontStyles.Italic;
+            readyT.fontSize = readyHot ? 16 : 14; readyT.characterSpacing = readyHot ? 3 : 0;
             Gfx.Place(tools.rectTransform, L.toolBar);
             clock.gameObject.SetActive(clockText != null);
             clock.text = "<size=14>⧗</size> " + clockText;

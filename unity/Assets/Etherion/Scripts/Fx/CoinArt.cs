@@ -6,6 +6,55 @@ namespace Etherion.Client
 {
     // 4단계 Task 6: 두께가 보이는 금화 — 앞면(볼록한 테 · 홈 · 구슬 고리 · 은은한 별 문양) · 뒷면(청동 · 초승달) 질감은 코드로 만든다.
     //   돌 때(y축) 앞면 폭 = 지름 × |cos|, 옆면 띠 = 두께 × |sin| — 뒤 테 · 옆면 · 앞면 세 겹으로 입체를 흉내 낸다. 앞면 위로 광택 띠가 지나간다(동그라미 Mask).
+    // 카드 글 속 코인 그림(TMP 스프라이트 "coin") — 글 색으로 물든다(tint): +는 금, −는 붉게. 작은 점(●)이 코인처럼 보이지 않던 것.
+    //   스프라이트 셰이더는 TMP 기본 EmojiOne 자산(Resources)의 것을 빌린다(빌드에 늘 들어 있음).
+    public static class CoinGlyph
+    {
+        public const string Tag = "<sprite name=\"coin\" tint=1>";
+        static TMP_SpriteAsset asset; static bool failed;
+        public static TMP_SpriteAsset Asset { get { if (asset == null && !failed) { try { asset = Make(); } catch (System.Exception e) { Debug.LogWarning("CoinGlyph: " + e.Message); asset = null; } failed = asset == null; } return asset; } }
+
+        static TMP_SpriteAsset Make()
+        {
+            var emoji = Resources.Load<TMP_SpriteAsset>("Sprite Assets/EmojiOne");
+            var shader = emoji != null && emoji.material != null ? emoji.material.shader : Shader.Find("TextMeshPro/Sprite");
+            if (shader == null) return null;
+            const int N = 64;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "CoinGlyph" };
+            var px = new Color32[N * N];
+            var L = new Vector2(-.6f, .8f).normalized;
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float u = (x + .5f) / N * 2 - 1, v = (y + .5f) / N * 2 - 1, r = Mathf.Sqrt(u * u + v * v);
+                    float a = Mathf.Clamp01((.96f - r) * N * .5f);
+                    // 밝은 면 · 볼록한 테(빛 쪽 밝고 반대 어둡게) · 안쪽 홈 · 가운데 작은 별빛
+                    float lit = .78f + .22f * Vector2.Dot(new Vector2(u, v), L);
+                    float b = lit;
+                    if (r > .74f) b = .62f + .38f * Mathf.Clamp01(.5f + Vector2.Dot(new Vector2(u, v) / Mathf.Max(r, .001f), L) * .6f);
+                    else if (r > .64f) b *= .7f;
+                    float star = Mathf.Max(0, 1 - (Mathf.Abs(u) * 5 + Mathf.Abs(v) * 1.6f)) + Mathf.Max(0, 1 - (Mathf.Abs(v) * 5 + Mathf.Abs(u) * 1.6f));
+                    b = Mathf.Clamp01(b + star * .35f);
+                    byte c = (byte)(b * 255);
+                    px[y * N + x] = new Color32(c, c, c, (byte)(a * 255));
+                }
+            t.SetPixels32(px); t.Apply();
+            var sa = ScriptableObject.CreateInstance<TMP_SpriteAsset>();
+            sa.name = "EtherionCoin"; sa.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            // 판 번호가 비면 TMP가 옛 자산으로 보고 고치려다(UpgradeSpriteAsset) 멈춘다 — 지금 판(1.1.0)이라 적어 둔다
+            var vf = typeof(TMP_SpriteAsset).GetField("m_Version", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (vf != null) vf.SetValue(sa, "1.1.0");
+            sa.spriteSheet = t;
+            var m = new Material(shader) { name = "EtherionCoin", hideFlags = HideFlags.DontUnloadUnusedAsset }; m.mainTexture = t; sa.material = m;
+            var g = new TMP_SpriteGlyph(0, new UnityEngine.TextCore.GlyphMetrics(N, N, N * .02f, N * .84f, N * 1.06f), new UnityEngine.TextCore.GlyphRect(0, 0, N, N), 1, 0);
+            sa.spriteGlyphTable.Add(g);
+            sa.spriteCharacterTable.Add(new TMP_SpriteCharacter(0xE0C0, g) { name = "coin" });
+            sa.UpdateLookupTables();
+            return sa;
+        }
+        public static string Many(int n) { var sb = new System.Text.StringBuilder(); for (int i = 0; i < n; i++) sb.Append(Tag); return sb.ToString(); }
+    }
+
     public static class CoinTex
     {
         static Sprite front, back, shine;

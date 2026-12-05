@@ -59,7 +59,7 @@ namespace Etherion.Client
             Gfx.Outline(gate.rectTransform, Theme.LineGold);
             eyebrow = Gfx.Text(root, "Eyebrow", Theme.Number, 14, Theme.Gold, TextAlignmentOptions.Center); eyebrow.text = "The First Milestone";
             eyebrow.characterSpacing = 8;
-            title = Gfx.Text(root, "Title", Theme.Body, 38, Theme.GoldHi, TextAlignmentOptions.Center); title.text = "모험가의 첫 돌"; title.fontStyle = FontStyles.Bold;
+            title = Gfx.Text(root, "Title", Theme.Body, 30, Theme.GoldHi, TextAlignmentOptions.Center); title.text = "모험가의 첫 돌"; title.fontStyle = FontStyles.Bold; title.characterSpacing = 6;
             lead = Gfx.Text(root, "Lead", Theme.Body, 16, Theme.Ink2, TextAlignmentOptions.Center); lead.text = "길의 첫 돌에 이름을 새기고 모험을 떠나세요.";
             tabLogin = new FlatButton(root, "TabLogin", "로그인", 17); tabNew = new FlatButton(root, "TabNew", "새 모험가", 17);
 
@@ -327,7 +327,7 @@ namespace Etherion.Client
                 bool on = Picks.IsPicked(t.g), view = Picks.View == t.g;
                 var line = t.box.transform.Find("Line").GetComponent<Image>();
                 line.color = on ? Theme.Group(t.g) : view ? Theme.GoldHi : Theme.LineGold;
-                line.pixelsPerUnitMultiplier = on ? .4f : view ? .7f : 1;
+                line.pixelsPerUnitMultiplier = on ? .75f : view ? .85f : 1;   // 고른 것: 조금만 굵게
                 t.box.color = on ? new Color(.14f, .13f, .1f, .96f) : new Color(.06f, .07f, .11f, .92f);
                 t.name.color = on ? Theme.GoldHi : Theme.Ink;
             }

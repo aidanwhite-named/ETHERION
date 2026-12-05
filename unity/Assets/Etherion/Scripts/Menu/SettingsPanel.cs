@@ -54,7 +54,7 @@ namespace Etherion.Client
 
         public void Show(Vector2 size, Net net, bool inMatch = false)
         {
-            canvas = size; Net = net; Mode = "settings"; msg = null; this.inMatch = inMatch;
+            canvas = size; Net = net; Mode = "settings"; msg = null; this.inMatch = inMatch; fullPick = null;
             root.gameObject.SetActive(true); root.SetAsLastSibling();
             Draw();
             if (Admin && Net != null && Net.Token != null) _ = Bots(null);
@@ -82,10 +82,12 @@ namespace Etherion.Client
             foreach (var c in chips) { var k = c.key; cx += Chip(draw, cx, y, c.text, c.on, Theme.Gold, "set:" + label + ":" + k, () => { pick(k); Draw(); }) + 8; }
             y += 40;
         }
+        static bool? fullPick;   // 방금 고른 화면 모드(Unity가 바꾸는 것은 다음 장면이라 그때까지 이것으로 그림)
         void DrawSettings(float W, float H)
         {
             bool admin = Admin;
-            float w = 720, h = 426 + (AccountOk ? 66 : 0) + (admin ? 150 : 0);
+            bool desk = !Application.isMobilePlatform;
+            float w = 720, h = 426 + (desk ? 66 : 0) + (AccountOk ? 66 : 0) + (admin ? 150 : 0);
             box = new Rect((W - w) / 2, Mathf.Max(TopBar.Height + 8, (H - h) / 2), w, Mathf.Min(h, H - TopBar.Height - 16));
             Box(draw, box, Theme.PanelSolid, Theme.LineGold); HotAdd("box", box, () => { });
             float x = box.x + 28, y = box.y + 18, cw = w - 56;
@@ -102,6 +104,13 @@ namespace Etherion.Client
                 k => { if (k == "off") { if (Sfx.Level != "off") SoundPrefs.ToggleSfx(); } else Sfx.Level = k; Changed?.Invoke(); });
             Row(x, ref y, cw, "배경음", "입장 화면은 타이틀 곡, 그 밖의 화면은 여러 곡을 무작위로 (M 키)", new[] { ("off", "끄기"), ("low", "작게"), ("mid", "보통") }.Select(c => (c.Item1, c.Item2, Bgm.Level == c.Item1)),
                 k => { if (k == "off") { if (Bgm.Level != "off") SoundPrefs.ToggleMusic(); } else Bgm.SetLevel(k); Changed?.Invoke(); });
+            if (desk)
+            {
+                // PC: 창 최대화는 윈도우 작업 표시줄을 남긴다 — 화면 전부를 쓰려면 전체 화면(F11 · Alt+Enter와 같음)
+                bool full = fullPick ?? Screen.fullScreenMode != FullScreenMode.Windowed;
+                Row(x, ref y, cw, "화면", "전체 화면은 작업 표시줄까지 덮습니다 (F11 · Alt+Enter)", new[] { ("win", "창", !full), ("full", "전체 화면", full) },
+                    k => { bool f = k == "full"; fullPick = f; if (f != (Screen.fullScreenMode != FullScreenMode.Windowed)) AppBoot.ToggleFullscreen(); });
+            }
             if (AccountOk)
             {
                 Txt(draw, new Rect(x, y, cw, 22), "계정  <size=78%><color=#8a8577>— 이메일 · 암호 · 로그인한 기기 · 탈퇴</color></size>", 15, Theme.GoldHi); y += 26;

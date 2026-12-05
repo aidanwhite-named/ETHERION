@@ -45,7 +45,8 @@ namespace Etherion.Client
         Image ring, border, frame, back, embImg, orb;
         RawImage art;
         Image emblemImg;
-        TMP_Text nameT, lvT, boxT, badgeT;
+        TMP_Text nameT, lvT, boxT, badgeT, kindT;
+        RectTransform kindBand; Image kindIc, kindLine;
         readonly TMP_Text[] statT = new TMP_Text[3];
         readonly List<Image> pips = new List<Image>();
         CanvasGroup group;
@@ -116,6 +117,15 @@ namespace Etherion.Client
             pipBox = Box(inner, "Pips", .022f, .136f, .074f, .70f);
             textBox = Box(inner, "TextBox", .066f, .684f, .81f, .966f);
             boxT = Txt(textBox, Theme.Body, TextAlignmentOptions.TopLeft);
+            if (CoinGlyph.Asset != null) boxT.spriteAsset = CoinGlyph.Asset;   // 코인 줄의 코인 그림
+            // 종류 띠(글 상자 맨 위): 종류 그림표(유닛 투구 · 마법 칼/방패/눈 · 아이템 보석) + 종류 · 단체 · 등급 — 밑의 가는 금선이 코인 · 능력 줄과 나눈다
+            kindBand = R(textBox, "Kind", new Vector2(0, 1), new Vector2(1, 1)); kindBand.pivot = new Vector2(.5f, 1);
+            kindIc = R(kindBand, "Ic", new Vector2(0, .5f), new Vector2(0, .5f)).gameObject.AddComponent<Image>();
+            kindIc.preserveAspect = true; kindIc.raycastTarget = false;
+            kindT = Txt(R(kindBand, "T", Vector2.zero, Vector2.one), Theme.Body, TextAlignmentOptions.MidlineLeft);
+            kindT.textWrappingMode = TextWrappingModes.NoWrap;
+            kindLine = R(kindBand, "Line", new Vector2(0, 0), new Vector2(1, 0)).gameObject.AddComponent<Image>();
+            kindLine.sprite = Gfx.HFade(); kindLine.raycastTarget = false; kindLine.color = new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, .55f);
             statBox = Box(inner, "Stats", .814f, .68f, .964f, .966f);
             for (int i = 0; i < 3; i++)
             {
@@ -166,7 +176,7 @@ namespace Etherion.Client
             Width = w;
             rt.sizeDelta = new Vector2(w, w * Ratio);
             float emU = w * .1f;
-            float bw = w * .025f;
+            float bw = Mathf.Max(1.5f, w * .014f);   // 등급 색 테: 얇게(.025 → .014 — 상점 · 덱 칸에서 테가 굵어 보이던 것)
             inner.offsetMin = new Vector2(bw, bw); inner.offsetMax = new Vector2(-bw, -bw);
             float rw = emU * .3f;
             ring.rectTransform.offsetMin = new Vector2(-rw, -rw); ring.rectTransform.offsetMax = new Vector2(rw, rw);
@@ -179,15 +189,27 @@ namespace Etherion.Client
             emb.anchoredPosition = new Vector2(lvx, -lvy);
             emb.sizeDelta = Vector2.zero;
             embImg.rectTransform.sizeDelta = Vector2.one * 2.3f * emU;
-            float orbK = full ? 1f : 1.5f;
+            // 작은 카드: 구슬은 1.18배만(1.5배는 문장 안쪽 고리를 덮어 문양이 가려졌다) · 숫자는 1.4배로 읽히게
+            float orbK = full ? 1f : 1.18f, numK = full ? 1f : 1.4f;
             orb.rectTransform.sizeDelta = Vector2.one * .86f * emU * orbK;
-            lvT.rectTransform.sizeDelta = Vector2.one * .86f * emU * orbK;
-            lvT.fontSize = .6f * emU * orbK;
+            lvT.rectTransform.sizeDelta = Vector2.one * .86f * emU * numK;
+            lvT.fontSize = .6f * emU * numK;
+            // 작은 카드: 이름 줄은 문장 오른쪽 끝 뒤에서(웹 frames.css .c-head — 돌린 신탁 문장은 날개가 더 들어와 1.45em)
+            bool faA = Face != null && !string.IsNullOrEmpty(Face.group) && Face.group[0] == 'A';
+            float nameX = full ? .195f : Mathf.Max(.195f, (lvx + (faA ? 1.45f : 1.25f) * emU) / Mathf.Max(1, iw));
+            nameBox.anchorMin = new Vector2(nameX, nameBox.anchorMin.y);
             nameT.fontSize = (full ? .6f : .7f) * emU;
             nameT.enableAutoSizing = true; nameT.fontSizeMax = nameT.fontSize; nameT.fontSizeMin = nameT.fontSize * .55f;
             for (int i = 0; i < 3; i++) { statT[i].fontSize = 1.12f * emU * fit.ss; }
             boxT.fontSize = (full ? .41f : .5f) * emU;
-            boxT.enableAutoSizing = true; boxT.fontSizeMax = boxT.fontSize; boxT.fontSizeMin = boxT.fontSize * (full ? .7f : .6f);   // 크게 보기의 넘치는 문단을 카드 아래 판으로 옮기는 일(STYLE 3.4 v6.42)은 크게 보기 화면(Task 8)에서
+            boxT.enableAutoSizing = true; boxT.fontSizeMax = boxT.fontSize; boxT.fontSizeMin = boxT.fontSize * (full ? .7f : .6f);
+            float kh = boxT.fontSize * 1.18f;   // 종류 띠 높이
+            kindBand.sizeDelta = new Vector2(0, kh); kindBand.anchoredPosition = Vector2.zero;
+            kindIc.rectTransform.sizeDelta = new Vector2(kh * .86f, kh * .86f); kindIc.rectTransform.anchoredPosition = new Vector2(kh * .43f, 0);
+            var kr = kindT.rectTransform; kr.offsetMin = new Vector2(kh * 1.02f, 0); kr.offsetMax = Vector2.zero;
+            kindT.fontSize = boxT.fontSize * .86f; kindT.enableAutoSizing = true; kindT.fontSizeMax = kindT.fontSize; kindT.fontSizeMin = kindT.fontSize * .6f;
+            var lr = kindLine.rectTransform; lr.offsetMin = new Vector2(0, -.5f); lr.offsetMax = new Vector2(0, .5f);
+            boxT.margin = new Vector4(0, kh + Mathf.Max(1.5f, kh * .18f), 0, 0);   // 크게 보기의 넘치는 문단을 카드 아래 판으로 옮기는 일(STYLE 3.4 v6.42)은 크게 보기 화면(Task 8)에서
             badgeT.fontSize = .7f * emU;
             LayoutPips(emU);
             if (art.texture != null) Cover();
@@ -226,6 +248,10 @@ namespace Etherion.Client
             lvT.color = elc.grayscale > .62f ? new Color32(0x22, 0x1a, 0x10, 0xff) : new Color32(0xff, 0xf6, 0xdd, 0xff);
 
             BuildPips(f);
+            // 진영별 문장(웹 frames.css): 용맥 맹약(G)은 그대로 용, 신탁 성회(A)는 시계 방향 120° 돌려 신, 거골 연합(B)은 좌우로 뒤집어 거인 — 구멍이 정중앙이라 구슬은 그대로
+            char fac = !string.IsNullOrEmpty(f.group) ? f.group[0] : ' ';
+            embImg.rectTransform.localEulerAngles = new Vector3(0, 0, fac == 'A' ? -120 : 0);
+            embImg.rectTransform.localScale = new Vector3(fac == 'B' ? -1 : 1, 1, 1);
             var fit = Fit(f.group);
             bool hasStats = f.stats != null;
             statBox.gameObject.SetActive(hasStats);
@@ -235,6 +261,8 @@ namespace Etherion.Client
             if (hasStats) for (int i = 0; i < 3; i++) statT[i].text = StatText(f.stats[i]);
 
             boxT.text = BoxText(f, Size);
+            kindT.text = KindText(f);
+            kindIc.sprite = ArtLib.Kind(f.type); kindIc.color = KindColor(f.type); kindIc.enabled = kindIc.sprite != null;
             badgeT.text = Badges(f);
             SetWidth(Width);
         }
@@ -259,10 +287,7 @@ namespace Etherion.Client
         // 글 상자: (틀 카드) 종류 띠 → 코인 줄 → 능력 칩 → 마법 짧은 문구. 크게 보기는 능력 뜻 · 분위기 글까지
         static string BoxText(CardFace f, CardSize size)
         {
-            var sb = new StringBuilder();
-            sb.Append("<size=84%><b><color=").Append(Hex(KindColor(f.type))).Append('>').Append(f.kindWord).Append("</color></b>");
-            if (!string.IsNullOrEmpty(f.kindRest)) sb.Append(" · ").Append(f.kindRest);
-            sb.Append("  <color=").Append(Hex(Theme.Grade(f.grade))).Append('>').Append(f.gradeName).Append("</color></size>\n");
+            var sb = new StringBuilder();   // 종류 줄은 위 종류 띠(KindText)로 — 여기는 코인 줄부터
             var coin = CoinLine(f);
             if (coin.Length > 0) sb.Append(coin).Append('\n');
             if (f.chips.Count > 0)
@@ -284,9 +309,25 @@ namespace Etherion.Client
         }
 
         // 카드에는 ⚔ ⛨ ♥ 글자를 보이지 않는다(STYLE 3.3) — 그림 문양이 생기기 전까지 색 글자 공 · 방 · 체로
+        static readonly System.Text.RegularExpressions.Regex CoinInText = new System.Text.RegularExpressions.Regex(@"([+\-−])(\d+)C(?![0-9A-Za-z])");
         static string StatGlyphs(string s)
         {
-            return s.Replace("⚔", "<color=#ff9a7a>공</color>").Replace("⛨", "<color=#8fc0ff>방</color>").Replace("♥", "<color=#ff6f82>체</color>");
+            s = s.Replace("⚔", "<color=#ff9a7a>공</color>").Replace("⛨", "<color=#8fc0ff>방</color>").Replace("♥", "<color=#ff6f82>체</color>");
+            // 카드 글의 코인 "+1C" · "−1C" · "+2C"도 코인 줄과 같은 꼴(부호 · 2 이상이면 값 · 코인 그림)로 — 글자 C와 코인 그림이 섞여 보이던 것
+            return CoinInText.Replace(s, m =>
+            {
+                bool plus = m.Groups[1].Value == "+"; int v; int.TryParse(m.Groups[2].Value, out v);
+                return "<color=" + (plus ? "#d9c07a>+" : "#ef6a5c>−") + (v > 1 ? v.ToString() : "") + (CoinGlyph.Asset != null ? CoinGlyph.Tag : "●") + "</color>";
+            });
+        }
+
+        static string KindText(CardFace f)
+        {
+            var sb = new StringBuilder();
+            sb.Append("<b><color=").Append(Hex(KindColor(f.type))).Append('>').Append(f.kindWord).Append("</color></b>");
+            if (!string.IsNullOrEmpty(f.kindRest)) sb.Append(" · ").Append(f.kindRest);
+            sb.Append("  <color=").Append(Hex(Theme.Grade(f.grade))).Append('>').Append(f.gradeName).Append("</color>");
+            return sb.ToString();
         }
 
         static string CoinLine(CardFace f)
@@ -301,7 +342,7 @@ namespace Etherion.Client
                 {
                     sb.Append(m.v > 0 ? "<color=#d9c07a>+" : "<color=#ef6a5c>−");
                     if (Mathf.Abs(m.v) > 1) sb.Append(Mathf.Abs(m.v));
-                    sb.Append(new string('●', m.n)).Append("</color>");
+                    sb.Append(CoinGlyph.Asset != null ? CoinGlyph.Many(m.n) : new string('●', m.n)).Append("</color>");
                 }
                 sb.Append(' ');
             }

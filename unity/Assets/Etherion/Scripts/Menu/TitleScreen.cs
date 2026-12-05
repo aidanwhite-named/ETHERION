@@ -11,9 +11,8 @@ namespace Etherion.Client
     {
         const float EnterTime = .9f;
         readonly RectTransform root;
-        readonly Image art, shade, flash;
+        readonly Image art, shade, flash, low, lineL, lineR;
         readonly TMP_Text eyebrow, logo, sub, subKo, begin, foot;
-        readonly Image beginBox;
         Vector2 canvas; Rect artRect, beginRect;
         float t, leaving = -1;
 
@@ -27,14 +26,16 @@ namespace Etherion.Client
             var bg = Gfx.Image(root, "Night", null, Theme.Night); Gfx.Fill(bg.rectTransform);
             art = Gfx.Image(root, "Art", ArtLib.Title(), Color.white);
             shade = Gfx.Image(root, "Shade", null, new Color(.02f, .02f, .04f, .25f)); Gfx.Fill(shade.rectTransform);
+            // 아래 그늘: 부제 · 시작 글이 밝은 그림 위에서도 읽히게(아래가 진하고 위로 사라짐)
+            low = Gfx.Image(root, "Low", Gfx.VFade(), new Color(.01f, .01f, .03f, .88f));
             eyebrow = Gfx.Text(root, "Eyebrow", Theme.Number, 15, Theme.Gold, TextAlignmentOptions.Center); eyebrow.text = "Chronicles of the Seven-Dragon Ring"; eyebrow.characterSpacing = 10;
             logo = Gfx.Text(root, "Logo", Theme.Title, 92, Theme.GoldHi, TextAlignmentOptions.Center); logo.text = "ETHERION"; logo.characterSpacing = 6;
-            sub = Gfx.Text(root, "Sub", Theme.Number, 16, Theme.Ink2, TextAlignmentOptions.Center); sub.text = "The Land Where Ether Flows"; sub.characterSpacing = 6;
-            subKo = Gfx.Text(root, "SubKo", Theme.Body, 16, Theme.Ink2, TextAlignmentOptions.Center); subKo.text = "에테르가 흐르는 땅, 카일란";
-            beginBox = Gfx.Image(root, "BeginBox", Gfx.Rounded(), new Color(.05f, .045f, .04f, .7f));
-            Gfx.Outline(beginBox.rectTransform, Theme.Gold);
-            begin = Gfx.Text(beginBox.rectTransform, "Begin", Theme.Number, 20, Theme.GoldHi, TextAlignmentOptions.Center); begin.text = "Press to Begin"; begin.characterSpacing = 8;
-            Gfx.Fill(begin.rectTransform);
+            sub = Gfx.Text(root, "Sub", Theme.Number, 16, Theme.GoldHi, TextAlignmentOptions.Center); sub.text = "The Land Where Ether Flows"; sub.characterSpacing = 8;
+            subKo = Gfx.Text(root, "SubKo", Theme.Body, 21, new Color(.96f, .93f, .86f), TextAlignmentOptions.Center); subKo.text = "에테르가 흐르는 땅, 카일란"; subKo.characterSpacing = 4;
+            // 시작 글: 상자 없이 글과 양옆 가는 금선(가운데가 밝고 끝이 사라짐)
+            lineL = Gfx.Image(root, "LineL", Gfx.HFade(), new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, .8f));
+            lineR = Gfx.Image(root, "LineR", Gfx.HFade(), new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, .8f));
+            begin = Gfx.Text(root, "Begin", Theme.Number, 16, Theme.GoldHi, TextAlignmentOptions.Center); begin.text = "Press to Begin"; begin.characterSpacing = 10;
             foot = Gfx.Text(root, "Foot", Theme.Body, 13, Theme.Muted, TextAlignmentOptions.Center);
             flash = Gfx.Image(root, "Flash", null, new Color(1, .95f, .85f, 0)); Gfx.Fill(flash.rectTransform);
             root.gameObject.SetActive(false);
@@ -55,13 +56,17 @@ namespace Etherion.Client
             // 그림이 로고를 담고 있으면(title-art.css) 코드 로고 · 윗줄은 숨기고 부제와 시작 단추만 아래에(바닥에서 15vh)
             bool hasArt = s != null;
             eyebrow.gameObject.SetActive(!hasArt); logo.gameObject.SetActive(!hasArt);
-            float bottom = hasArt ? H - Mathf.Max(96, H * .15f) : cy + 158;
-            beginRect = new Rect(W / 2 - 150, bottom - 54, 300, 54);
+            float bottom = hasArt ? H - Mathf.Max(80, H * .11f) : cy + 158;
+            beginRect = new Rect(W / 2 - 160, bottom - 40, 320, 40);   // 누르는 자리(보이는 글보다 넉넉히)
             Gfx.Place(eyebrow.rectTransform, new Rect(0, cy - 120, W, 24));
             Gfx.Place(logo.rectTransform, new Rect(0, cy - 96, W, 110));
-            Gfx.Place(sub.rectTransform, new Rect(0, beginRect.y - 14 - 50, W, 24));
-            Gfx.Place(subKo.rectTransform, new Rect(0, beginRect.y - 14 - 26, W, 24));
-            Gfx.Place(beginBox.rectTransform, beginRect);
+            Gfx.Place(sub.rectTransform, new Rect(0, beginRect.y - 92, W, 22));
+            Gfx.Place(subKo.rectTransform, new Rect(0, beginRect.y - 68, W, 30));
+            Gfx.Place(begin.rectTransform, beginRect);
+            Gfx.Place(lineL.rectTransform, new Rect(W / 2 - 150 - 120, beginRect.center.y - .75f, 120, 1.5f));
+            Gfx.Place(lineR.rectTransform, new Rect(W / 2 + 150, beginRect.center.y - .75f, 120, 1.5f));
+            float lowTop = beginRect.y - 150;
+            Gfx.Place(low.rectTransform, new Rect(0, lowTop, W, H - lowTop));
             Gfx.Place(foot.rectTransform, new Rect(0, H - 34, W, 22));
             Tick(0);
         }
@@ -83,6 +88,8 @@ namespace Etherion.Client
             // Begin 숨쉬기
             float br = .65f + .35f * Mathf.Sin(t * 2.4f);
             begin.alpha = Leaving ? 0 : br;
+            float la = Leaving ? 0 : .45f + .4f * br;
+            lineL.color = lineR.color = new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, la);
             if (!Leaving) { flash.color = new Color(1, .95f, .85f, 0); return; }
             leaving += dt;
             float k = Mathf.Clamp01(leaving / EnterTime);
@@ -92,7 +99,7 @@ namespace Etherion.Client
             Gfx.Place(art.rectTransform, r);
             float textA = 1 - Mathf.Clamp01(k * 3);
             foreach (var x in new[] { eyebrow, logo, sub, subKo, foot }) x.alpha = textA;
-            beginBox.color = new Color(.05f, .045f, .04f, .7f * textA);
+            low.color = new Color(.01f, .01f, .03f, .88f * textA);
             float fl = k < .6f ? k / .6f * .55f : .55f * (1 - (k - .6f) / .4f);
             flash.color = new Color(1, .95f, .85f, fl);
             shade.color = new Color(.02f, .02f, .04f, .25f + .75f * Mathf.Clamp01((k - .7f) / .3f));
@@ -101,6 +108,7 @@ namespace Etherion.Client
                 leaving = -1;
                 Hide();
                 foreach (var x in new[] { eyebrow, logo, sub, subKo, foot }) x.alpha = 1;
+                low.color = new Color(.01f, .01f, .03f, .88f);
                 shade.color = new Color(.02f, .02f, .04f, .25f); flash.color = new Color(1, .95f, .85f, 0);
                 if (Entered != null) Entered();
             }

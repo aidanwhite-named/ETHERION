@@ -27,6 +27,7 @@ namespace Etherion.Client
                 if (!Application.isPlaying) return null;
                 if (inst == null)
                 {
+                    AppBoot.EnsureListener();
                     var go = new GameObject("Sfx"); DontDestroyOnLoad(go);
                     inst = go.AddComponent<Sfx>();
                     for (int i = 0; i < 16; i++) { var a = go.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 0; inst.pool.Add(a); }

@@ -163,8 +163,12 @@ namespace Etherion.Client
         {
             if (Guest) return new List<int>();
             int left = StockLeft(id), price = Math.Max(1, Price(id));
-            int room = Admin ? left : Math.Max(0, Math.Min(left, Math.Min(Max(id) - Owned(id), Gold / price)));
-            return new[] { 1, 4, 10 }.Where(n => n <= room).ToList();
+            // 구매 단추는 둘까지: 1장 · (2장 이상 살 수 있으면) 살 수 있는 만큼 — 최대 보유 · 재고 · 지갑 안에서(관리자는 최대 보유 · 재고 안)
+            int room = Admin ? Math.Max(0, Math.Min(left, Max(id) - Owned(id))) : Math.Max(0, Math.Min(left, Math.Min(Max(id) - Owned(id), Gold / price)));
+            var q = new List<int>();
+            if (room >= 1) q.Add(1);
+            if (room >= 2) q.Add(room);
+            return q;
         }
         public int Room(string id) { int left = StockLeft(id), price = Math.Max(1, Price(id)); return Admin ? left : Math.Max(0, Math.Min(left, Math.Min(Max(id) - Owned(id), Gold / price))); }
 

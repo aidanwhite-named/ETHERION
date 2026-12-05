@@ -14,16 +14,20 @@ namespace Etherion.Client
         public struct Fit { public float scale; public Rect frame; public Vector2 canvas; }
 
         // screen: 화면 픽셀, safe: 안전 영역(픽셀, 왼쪽 아래 기준 — Unity Screen.safeArea). 돌려주는 frame은 Canvas 단위 · 왼쪽 위 기준
-        public static Fit Compute(Vector2 screen, Rect safe)
+        //   넓은 판(roomy · PC 메뉴): 폭을 RoomyW(1600) 이상으로 잡고 높이는 안전 영역 전부 — 1920×1080이면 1600×900 단위(배율 1.2).
+        //   폰 기준(1280~1600 × 720)으로 짠 메뉴가 PC 16:9 창에서 1.5배로 커져 붐비고 굵어 보이던 것을 막는다. 판(전장)은 720 높이 그대로.
+        public const float RoomyW = 1600;
+        public static Fit Compute(Vector2 screen, Rect safe) { return Compute(screen, safe, false); }
+        public static Fit Compute(Vector2 screen, Rect safe, bool roomy)
         {
             if (safe.width < 1 || safe.height < 1) safe = new Rect(0, 0, screen.x, screen.y);
-            float s = Mathf.Min(safe.height / RefH, safe.width / MinW);
+            float s = Mathf.Min(safe.height / RefH, safe.width / (roomy ? RoomyW : MinW));
             s = Mathf.Max(.01f, s);
             var canvas = screen / s;
             float sx = safe.x / s, sw = safe.width / s, sh = safe.height / s;
             float sTop = (screen.y - (safe.y + safe.height)) / s;
             // s를 그렇게 골랐으니 sw ≥ MinW · sh ≥ 720: 폭은 안전 영역 전부, 높이 720을 위아래 가운데에
-            var frame = new Rect(sx, sTop + (sh - RefH) / 2, sw, RefH);
+            var frame = roomy ? new Rect(sx, sTop, sw, sh) : new Rect(sx, sTop + (sh - RefH) / 2, sw, RefH);
             return new Fit { scale = s, frame = frame, canvas = canvas };
         }
 
@@ -33,10 +37,12 @@ namespace Etherion.Client
         Vector2 lastScreen; Rect lastSafe;
         public RectTransform Frame { get { return frame; } }
         public Fit Current { get; private set; }
+        public bool Roomy { get; private set; }
 
-        public static ScreenFit Attach(Canvas c)
+        public static ScreenFit Attach(Canvas c, bool roomy = false)
         {
             var f = c.gameObject.AddComponent<ScreenFit>();
+            f.Roomy = roomy;
             f.canvas = c; f.scaler = c.GetComponent<CanvasScaler>();
             f.scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             var go = new GameObject("Frame", typeof(RectTransform));
@@ -52,7 +58,7 @@ namespace Etherion.Client
             var scr = new Vector2(Screen.width, Screen.height); var safe = Screen.safeArea;
             if (!force && scr == lastScreen && safe == lastSafe) return;
             lastScreen = scr; lastSafe = safe;
-            var fit = Compute(scr, safe);
+            var fit = Compute(scr, safe, Roomy);
             Current = fit;
             scaler.scaleFactor = fit.scale;
             Gfx.Place(frame, fit.frame);

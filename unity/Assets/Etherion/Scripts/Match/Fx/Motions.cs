@@ -106,7 +106,7 @@ namespace Etherion.Client
             {
                 case BlowKind.Melee:
                     {
-                        float reach = .46f;
+                        float reach = b.counter ? .28f : .46f;   // 반격은 짧게 되받아치는 동작(공격과 구분 — 사용자: "두 번 공격하는 것 같다")
                         tw.Add(0, dur * .92f, k =>
                         {
                             float tt = k * dur * .92f, f, s = 1;

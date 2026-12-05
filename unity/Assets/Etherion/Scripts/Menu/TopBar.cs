@@ -18,6 +18,7 @@ namespace Etherion.Client
         readonly Image goldBox, seal, crestArt;
         readonly List<(string key, FlatButton b)> left = new List<(string, FlatButton)>();
         readonly FlatButton sound, exit, settings;
+        readonly Image settingsIcon, soundIcon;
         Rect goldRect, crestRect;
         public string Current;
         public int TradeUnread;   // 교역소 안 읽은 소식(단추 옆 숫자)
@@ -38,8 +39,11 @@ namespace Etherion.Client
             crestArt = Gfx.Image(root, "CrestArt", ArtLib.Ui("crest/crest_logo"), Color.white, true);
             crest = Gfx.Text(root, "Crest", Theme.Title, 26, Theme.GoldHi, TextAlignmentOptions.Center); crest.text = "ETHERION";
             crestSub = Gfx.Text(root, "CrestSub", Theme.Body, 12, Theme.Gold, TextAlignmentOptions.Center);
-            sound = new FlatButton(root, "Sound", "소리", 14);
-            settings = new FlatButton(root, "Settings", "설정", 14);   // 6단계 Task 12: 설정 창(연출 · 소리 · 계정 관리 · 관리자 설정)
+            sound = new FlatButton(root, "Sound", "", 14);
+            settings = new FlatButton(root, "Settings", "", 14);   // 6단계 Task 12: 설정 창(연출 · 소리 · 계정 관리 · 관리자 설정)
+            // 설정 · 소리는 글 단추 대신 작은 그림표 단추(옅은 판) — 위 띠를 가볍게
+            settingsIcon = Gfx.Image(settings.bg.rectTransform, "Icon", Gfx.Gear(), Theme.Gold, true); settingsIcon.raycastTarget = false;
+            soundIcon = Gfx.Image(sound.bg.rectTransform, "Icon", Gfx.Speaker(true), Theme.Gold, true); soundIcon.raycastTarget = false;
             goldBox = Gfx.Image(root, "Gold", Gfx.Rounded(), new Color(.08f, .07f, .05f, .95f)); Gfx.Outline(goldBox.rectTransform, Theme.Gold);
             gold = Gfx.Text(goldBox.rectTransform, "T", Theme.Body, 16, Theme.GoldHi, TextAlignmentOptions.Center); Gfx.Fill(gold.rectTransform, 8, 0, 8, 0);
             seal = Gfx.Image(root, "Seal", Gfx.Rounded(), new Color(.06f, .065f, .1f, .95f)); Gfx.Outline(seal.rectTransform, Theme.LineGold);
@@ -74,16 +78,6 @@ namespace Etherion.Client
                 b.Place(new Rect(x, 12, w, 40)); b.Style(on);
                 x += w + 6;
             }
-            float cx = Mathf.Max(W / 2, x + 180);
-            // 문장 그림이 있으면 그림만(crest.css .has-art — 글자 ETHERION은 숨김), 대기실에서는 화면 이름도 숨김
-            bool art = crestArt.sprite != null;
-            float ch = H * .84f, cw = art ? Mathf.Min(300, ch * crestArt.sprite.rect.width / crestArt.sprite.rect.height) : 220;
-            crestRect = new Rect(cx - cw / 2, 0, cw, H);
-            crestArt.gameObject.SetActive(art); crest.gameObject.SetActive(!art);
-            Gfx.Place(crestArt.rectTransform, new Rect(cx - cw / 2, (H - ch) / 2, cw, ch));
-            Gfx.Place(crest.rectTransform, new Rect(cx - 100, 6, 200, 32));
-            crestSub.text = Current == "lobby" && art ? "" : title ?? "";
-            Gfx.Place(crestSub.rectTransform, new Rect(cx - 100, art ? H - 16 : 38, 200, 18));
             float r = W - 14;
             exit.Place(new Rect(r - 92, 12, 92, 40)); exit.Style(false); r -= 100;
             string id = me != null ? (string)me["id"] : "";
@@ -100,9 +94,26 @@ namespace Etherion.Client
             gold.text = admin ? "무제한 <size=75%>조각</size>" : g.ToString("N0") + " <size=75%>조각</size>";
             float gw = Mathf.Max(96, gold.Pref(gold.text).x + 24);
             goldRect = new Rect(r - gw, 12, gw, 40); Gfx.Place(goldBox.rectTransform, goldRect); r -= gw + 8;
-            sound.label.text = soundOn ? "소리 켬" : "소리 끔";
-            sound.Place(new Rect(r - 84, 12, 84, 40)); sound.Style(false); r -= 92;
-            settings.Place(new Rect(r - 64, 12, 64, 40)); settings.Style(false);
+            soundIcon.sprite = Gfx.Speaker(soundOn); soundIcon.color = soundOn ? Theme.Gold : Theme.Muted;
+            sound.Place(new Rect(r - 38, 14, 38, 36)); sound.Ghost(); r -= 44;
+            settings.Place(new Rect(r - 38, 14, 38, 36)); settings.Ghost(); r -= 38;
+            Gfx.Place(soundIcon.rectTransform, new Rect(8, 7, 22, 22));
+            Gfx.Place(settingsIcon.rectTransform, new Rect(8, 7, 22, 22));
+            // 문장은 화면 가운데 — 왼쪽 단추 · 오른쪽 묶음과 겹치면 둘 사이 가운데로 옮기고 폭을 줄인다
+            // 문장 그림이 있으면 그림만(crest.css .has-art — 글자 ETHERION은 숨김), 대기실에서는 화면 이름도 숨김
+            bool art = crestArt.sprite != null;
+            float ch = H * .84f, cw = art ? Mathf.Min(300, ch * crestArt.sprite.rect.width / crestArt.sprite.rect.height) : 220;
+            float gapL = x + 8, gapR = r - 8;
+            cw = Mathf.Min(cw, Mathf.Max(80, gapR - gapL));
+            float cx = W / 2;
+            if (cx - cw / 2 < gapL || cx + cw / 2 > gapR) cx = (gapL + gapR) / 2;
+            if (art) ch = Mathf.Min(ch, cw * crestArt.sprite.rect.height / crestArt.sprite.rect.width);
+            crestRect = new Rect(cx - cw / 2, 0, cw, H);
+            crestArt.gameObject.SetActive(art); crest.gameObject.SetActive(!art);
+            Gfx.Place(crestArt.rectTransform, new Rect(cx - cw / 2, (H - ch) / 2, cw, ch));
+            Gfx.Place(crest.rectTransform, new Rect(cx - 100, 6, 200, 32));
+            crestSub.text = Current == "lobby" && art ? "" : title ?? "";
+            Gfx.Place(crestSub.rectTransform, new Rect(cx - 100, art ? H - 16 : 38, 200, 18));
         }
 
         // 6단계 Task 11: 대기실 둘러보기 · 소리 창이 짚는 칸(화면 좌표)

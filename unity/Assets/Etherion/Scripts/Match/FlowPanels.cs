@@ -74,6 +74,15 @@ namespace Etherion.Client
             label.fontStyle = primary ? FontStyles.Bold : FontStyles.Normal;
             label.alpha = Enabled ? 1 : .45f;
         }
+        // 옅은 단추(위 띠의 설정 · 소리처럼 자주 안 누르는 것): 어두운 반투명 판 · 가는 금 테 · 금 글/그림
+        public void Ghost()
+        {
+            bg.sprite = Gfx.Rounded(); bg.type = Image.Type.Sliced;
+            bg.color = new Color(.05f, .055f, .085f, .55f);
+            Gfx.Fill(line.rectTransform);
+            line.color = new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, .45f);
+            label.color = Theme.Gold; label.fontStyle = FontStyles.Normal; label.alpha = 1;
+        }
         public bool Visible { get { return bg.gameObject.activeInHierarchy; } }
         // 부모 기준 왼쪽 위 좌표로 맞았나(offset = 부모의 왼쪽 위 자리)
         public bool Hit(Vector2 p, Vector2 offset)

@@ -26,6 +26,7 @@ namespace Etherion.Client
         public string speedLabel = "×1";
         public string fxLabel = "화려함";   // 4단계 Task 9: 연출 단계 단추(끔 · 낮음 · 보통 · 화려함, F)
         public bool tools = true;      // 속도 · 규칙 · 이모티콘 · 설정 · 나가기 단추
+        public HashSet<int> later;     // 컴퓨터 수 중 아직 보이지 않은 것의 카드(판은 이미 그 차례 끝 상태) — 핸드에 있는 것처럼 그린다
     }
 
     public sealed class BoardView : MonoBehaviour
@@ -172,7 +173,8 @@ namespace Etherion.Client
             PyreMe.Set(L.pyreMe, me.burn.Count, true);
             DeckOpp.Set(L.deckOpp, op.deck.Count);
             DeckMe.Set(L.deckMe, me.deck.Count);
-            LifeOpp.Set(L.lifeOpp, op.life, D.RULES.lifeCap, op.hand.Count, true);
+            int heldN = 0; if (ui.later != null) foreach (var u in ui.later) if (!op.hand.Exists(h => h != null && h.uid == u)) heldN++;
+            LifeOpp.Set(L.lifeOpp, op.life, D.RULES.lifeCap, op.hand.Count + heldN, true);
             LifeMe.Set(L.lifeMe, me.life, D.RULES.lifeCap, me.hand.Count, false);
             string phase, ready; bool hot;
             PhaseLine(m, viewer, out phase, out ready, out hot);
@@ -197,13 +199,16 @@ namespace Etherion.Client
 
             // 카드: 전장(상대 위 · 나 아래) → 내 핸드. 쓰인 uid를 모아 나머지를 지운다
             var seen = new HashSet<int>();
+            laterNow = ui.later;
+            int heldBack = 0;   // 아직 안 보인 컴퓨터 수의 카드 중 핸드를 떠난 것 — 상대 핸드 뒷면에 더한다
+            if (laterNow != null) foreach (var u in laterNow) if (!op.hand.Exists(h => h != null && h.uid == u)) heldBack++;
             PlaceField(m, op, L.slotsTop, viewer, seen, ui);
             PlaceField(m, me, L.slotsBot, viewer, seen, ui);
             PlaceHand(m, me, L.handMe, viewer, seen, ui);
             var gone = new List<int>();
             foreach (var kv in cards) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
             foreach (var u in gone) { Kill(cards[u].gameObject); cards.Remove(u); }
-            PlaceOppHand(op.hand.Count, L.handOpp);
+            PlaceOppHand(op.hand.Count + heldBack, L.handOpp);
             NoticeChanges(m, viewer);
             ApplyDrops();
             // 고른 카드 테두리
@@ -278,6 +283,7 @@ namespace Etherion.Client
         // 새 판: 앞 그림 기억을 지운다(다음 그림은 연출 없이 기억만)
         public void ResetFx() { primed = false; drops.Clear(); prevField.Clear(); prevEquip.Clear(); prevCrys[0] = prevCrys[1] = prevBurn[0] = prevBurn[1] = -1; if (Fx != null) Fx.Clear(); }
 
+        HashSet<int> laterNow;
         void NoticeChanges(Match m, int viewer)
         {
             var D = m.D;
@@ -286,7 +292,7 @@ namespace Etherion.Client
             foreach (var p in m.players)
                 foreach (var it in p.field)
                 {
-                    if (it == null) continue;
+                    if (it == null || (laterNow != null && laterNow.Contains(it.uid))) continue;   // 아직 안 보인 컴퓨터 카드는 나타날 때 내려앉는 연출
                     nowField.Add(it.uid);
                     if (it.item.HasValue && it.item.Value != null) nowEquip[it.uid] = it.item.Value.id;
                 }
@@ -455,7 +461,7 @@ namespace Etherion.Client
             for (int i = 0; i < p.field.Count && i < slots.Length; i++)
             {
                 var it = p.field[i];
-                if (it == null) continue;
+                if (it == null || (ui.later != null && ui.later.Contains(it.uid))) continue;
                 var v = Card(it, CardSize.Field);
                 v.Bind(CardFace.Of(m, it, viewer, CardSize.Field));
                 if (it.uid != ui.dragUid) PutAt(v, slots[i]);

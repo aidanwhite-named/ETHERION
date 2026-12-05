@@ -124,7 +124,7 @@ namespace Etherion.Client
         {
             var line = box.transform.Find("Line").GetComponent<Image>();
             line.color = on ? (g != null ? Theme.Group(g) : Theme.GoldHi) : Theme.LineGold;
-            line.pixelsPerUnitMultiplier = on ? .4f : 1;
+            line.pixelsPerUnitMultiplier = on ? .75f : 1;   // 고른 것: 조금만 굵게(두꺼운 둥근 테가 타원처럼 보이던 것)
             box.color = on ? new Color(.13f, .12f, .1f, .95f) : new Color(.06f, .07f, .11f, .9f);
         }
 

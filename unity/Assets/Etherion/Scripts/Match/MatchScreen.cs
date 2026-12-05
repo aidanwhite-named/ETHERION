@@ -22,7 +22,9 @@ namespace Etherion.Client
         int Human { get { return session != null ? session.Me : 0; } }
 
         GameData D;
-        RectTransform canvasRoot;
+        RectTransform canvasRoot, menuRoot;
+        ScreenFit menuFit;
+        Vector2 menuSizeSeen; float menuSizeAt;
         BoardView board;
         PrepInput input;
         StartScreen start;
@@ -122,9 +124,13 @@ namespace Etherion.Client
             result = new ResultPanel(canvasRoot);
             start = new StartScreen(canvasRoot, D);
             demo = new FxDemo(canvasRoot, D);
-            homeToast = new ToastView(canvasRoot);
-            rotate = new RotateOverlay(canvas.transform);
-            menus = new MenuHost(canvasRoot, D, () => Size, homeToast);
+            // 메뉴(타이틀 · 대기실 · 상점 · 창)는 판 위 따로 된 캔버스 — PC는 넓은 판(1600 폭 · 높이 전부, ScreenFit.RoomyW), 폰은 판과 같은 720 높이
+            var menuCanvas = Ui.Canvas("MenuCanvas", RefW, RefH); menuCanvas.sortingOrder = 10;
+            menuFit = ScreenFit.Attach(menuCanvas, !Application.isMobilePlatform);
+            menuRoot = menuFit.Frame;
+            homeToast = new ToastView(menuRoot);
+            rotate = new RotateOverlay(menuCanvas.transform);
+            menus = new MenuHost(menuRoot, D, () => MenuSize, homeToast);
             menus.ShowPractice = () => { lastLaunch = null; ShowStart(); };
             menus.LaunchAi = r => { lastLaunch = r; start.Hide(); NewGame(r, false); };
             menus.PendingResume = ResumeStore.Load;
@@ -153,6 +159,7 @@ namespace Etherion.Client
         }
 
         Vector2 Size { get { var s = canvasRoot.rect.size; return s.x < 10 ? new Vector2(RefW, RefH) : s; } }
+        Vector2 MenuSize { get { var s = menuRoot.rect.size; return s.x < 10 ? new Vector2(RefW, RefH) : s; } }
 
         async void AccountPressed()
         {
@@ -269,7 +276,7 @@ namespace Etherion.Client
                 input.OnSpeed = () => { Pace.Speed = Pace.Next(Pace.Speed); if (!viewing) SettingsPanel.SaveSpeed(Pace.Speed); input.Refresh(); };
                 input.OnRules = () => { emote.Close(); rules.Show(Size); };
                 input.OnEmote = () => emote.Toggle(board.EmoteButton, board.Layout.canvas.x > 10 ? board.Layout.canvas : Size, now);
-                input.OnSettings = () => { emote.Close(); menus.Settings.Show(Size, Online.Net, true); };
+                input.OnSettings = () => { emote.Close(); menus.Settings.Show(MenuSize, Online.Net, true); };
                 input.OnExit = AskExit;
             }
             else input.Rebind(session);
@@ -359,7 +366,7 @@ namespace Etherion.Client
                     else if (coinPanel.Flow != null) coinPanel.Flow.Close();
                     break;
                 case BackAct.AskSurrender: if (viewing) GoHome(); else if (!quitting && !Replaying) AskExit(); break;
-                case BackAct.QuitHint: homeToast.Show("한 번 더 누르면 게임을 끝냅니다.", Size); break;
+                case BackAct.QuitHint: homeToast.Show("한 번 더 누르면 게임을 끝냅니다.", MenuSize); break;
                 case BackAct.Quit: Application.Quit(); break;
             }
         }
@@ -597,11 +604,26 @@ namespace Etherion.Client
             if (!FirstGuide.HintOff && guideView != null) guideView.LevelUp(MatchFlow.Ether(session.M, session.M.players[Human]), board.Layout.altarMe);
         }
 
+        // 아직 꺼내지 않은 컴퓨터 수가 핸드에서 꺼내는 카드(놓기 · 장착 · 결정 · 핸드 태우기의 첫 인자) — 하나씩 나타나게
+        static HashSet<int> LaterUids(IReadOnlyCollection<VlogEntry> acts)
+        {
+            if (acts == null || acts.Count == 0) return null;
+            HashSet<int> s = null;
+            foreach (var e in acts)
+            {
+                if (e == null || e.a == null || e.a.Count == 0 || e.a[0] == null) continue;
+                if (e.fn != "actPlace" && e.fn != "actEquip" && e.fn != "actCrystal" && e.fn != "actBurnHand") continue;
+                try { (s ?? (s = new HashSet<int>())).Add(System.Convert.ToInt32(e.a[0], System.Globalization.CultureInfo.InvariantCulture)); } catch (System.Exception) { }
+            }
+            return s;
+        }
+
         void Decorate(BoardUi ui)
         {
             ui.clockText = input.Ctrl ? turnClock.Text : null;
             ui.clockLow = turnClock.Low;
             ui.thinking = session.AiThinking || session.PendingAiActs != null;
+            ui.later = LaterUids(session.PendingAiActs);
             ui.speedLabel = "×" + Pace.Speed.ToString("0.#");
             ui.fxLabel = FxTier.Name(FxTier.Current);
             ui.tools = !viewing;   // 다시보기는 띠(ReplayBar)가 속도 · 나가기
@@ -673,6 +695,10 @@ namespace Etherion.Client
             homeToast.Tick(dt);
             rotate.Tick();
             menus.Tick(dt);
+            // 창 크기가 바뀌면 잠깐(0.25초) 멈춘 뒤 메뉴를 다시 놓는다
+            var ms = MenuSize;
+            if ((ms - menuSizeSeen).sqrMagnitude > 1) { menuSizeSeen = ms; menuSizeAt = Time.unscaledTime; }
+            else if (menuSizeAt > 0 && Time.unscaledTime - menuSizeAt > .25f) { menuSizeAt = 0; if (menus.Open) menus.Relayout(); }
             if (!rotate.Visible) Pointers();
             SoundKeys();
             var kbd = Keyboard.current;
@@ -810,7 +836,7 @@ namespace Etherion.Client
                 return;
             }
             if (demo.Open) { var fd = PointerFrame.Read(canvasRoot); if (fd.any && fd.up && demo.Tap(fd.at)) ShowStart(); return; }
-            if (menus.Open) { var fl = PointerFrame.Read(canvasRoot); menus.Pointer(fl); return; }
+            if (menus.Open) { var fl = PointerFrame.Read(menuRoot); menus.Pointer(fl); return; }
             if (viewing && replayBar.Open && !result.Open)
             {
                 var fv = PointerFrame.Read(canvasRoot);

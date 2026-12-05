@@ -11,6 +11,14 @@ namespace Etherion.EditorTools
 
         void OnPreprocessTexture()
         {
+            // 작은 그림표(Resources/Icons — 카드 종류: 웹 view.js의 SVG를 128px PNG로): 작게 그려도 곱게 밉맵 · 압축 없음
+            if (assetPath.StartsWith("Assets/Etherion/Resources/Icons/"))
+            {
+                var ti = (TextureImporter)assetImporter;
+                ti.textureType = TextureImporterType.Sprite; ti.spriteImportMode = SpriteImportMode.Single;
+                ti.mipmapEnabled = true; ti.alphaIsTransparency = true; ti.textureCompression = TextureImporterCompression.Uncompressed;
+                return;
+            }
             if (!assetPath.StartsWith(Root + "Art/")) return;
             var t = (TextureImporter)assetImporter;
             t.textureType = TextureImporterType.Sprite;

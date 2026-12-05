@@ -13,6 +13,16 @@ namespace Etherion.Client
     {
         public const string SelfCheckArg = "-etherion-selfcheck";
 
+        // 소리를 들을 귀(AudioListener): 장면 카메라에 없어 Unity가 아무 소리도 내지 않던 것 — 장면이 바뀌어도 남는 것 하나
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Ears() { EnsureListener(); }
+        public static void EnsureListener()
+        {
+            if (!Application.isPlaying || UnityEngine.Object.FindAnyObjectByType<AudioListener>() != null) return;
+            var go = new GameObject("Ears"); UnityEngine.Object.DontDestroyOnLoad(go);
+            go.AddComponent<AudioListener>();
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
         {

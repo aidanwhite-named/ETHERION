@@ -68,10 +68,10 @@ namespace Etherion.Client.Tests
             me["gold"] = 100000; me["collection"][outside] = s.Max(outside);
             Assert.AreEqual("모두 보유", s.BuyState(outside, false).label);
             me["collection"][outside] = 0;
-            CollectionAssert.AreEqual(new[] { 1 }.Concat(s.Max(outside) >= 4 ? new[] { 4 } : new int[0]).ToArray(), s.Qty(outside).ToArray(), "최대 장수 안에서");
+            CollectionAssert.AreEqual(new[] { 1 }.Concat(s.Max(outside) >= 2 ? new[] { s.Max(outside) } : new int[0]).ToArray(), s.Qty(outside).ToArray(), "1장 · 최대 장수까지(단추 둘)");
             // 관리자: 무료 · 장수 무제한(재고만)
             var ad = S(Me(true, 0));
-            Assert.IsFalse(ad.BuyState(outside, false).off); Assert.Contains(10, ad.Qty(outside));
+            Assert.IsFalse(ad.BuyState(outside, false).off); CollectionAssert.AreEqual(new[] { 1 }.Concat(ad.Max(outside) >= 2 ? new[] { ad.Max(outside) } : new int[0]).ToArray(), ad.Qty(outside).ToArray());
             // 강화 카드 · 사고팔 수 없는 등급
             var up = D.CARD_LIST.FirstOrDefault(c => !string.IsNullOrEmpty(c.@base));
             if (up != null) Assert.AreEqual(0, s.Sellable(up.id));

@@ -687,6 +687,14 @@ namespace Etherion.Client
         }
 
         // ── 매 프레임 · 누르기 · 키 ──
+        // 창 크기가 바뀌었을 때(최대화 · 창 끌기 · 전체 화면) 지금 화면을 새 크기로 다시 놓는다 — 타이틀 · 대기실(창이 떠 있으면 그대로 둔다)
+        public void Relayout()
+        {
+            if (Ask.Open || Settings.Open || Tut.Open || Sound.Open || AiSetup.Open || TrialWin.Open) return;
+            if (Title.Open && !Title.Leaving) Title.Show(size());
+            else if (Lobby.Open) ShowLobby();
+        }
+
         public void Tick(float dt)
         {
             Title.Tick(dt); Login.Tick(dt); Lobby.Tick(dt); Editor.Tick(dt); Forge.Tick(dt); Trade.Tick(dt); Rooms.Tick(dt); Book.Tick(dt);

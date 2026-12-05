@@ -64,8 +64,10 @@ namespace Etherion.Client
             Gfx.Place(panel.rectTransform, new Rect(at.x, at.y, w, h));
             Gfx.Place(title.rectTransform, new Rect(0, 18, w, 34));
             normal.Place(new Rect(w / 2 - 250, 66, 240, 64)); hard.Place(new Rect(w / 2 + 10, 66, 240, 64));
-            Gfx.Place(normal.label.rectTransform, new Rect(0, 6, 240, 30)); Gfx.Place(hard.label.rectTransform, new Rect(0, 6, 240, 30));
-            Gfx.Place(normalSub.rectTransform, new Rect(0, 34, 240, 24)); Gfx.Place(hardSub.rectTransform, new Rect(0, 34, 240, 24));
+            // 단추 몸통(아래 그림자 몫을 뺀 59) 안에 이름 · 설명 두 줄을 가운데로 모은다(설명이 단추 아래 끝에 붙어 보이던 것)
+            Gfx.Place(normal.label.rectTransform, new Rect(0, 9, 240, 26)); Gfx.Place(hard.label.rectTransform, new Rect(0, 9, 240, 26));
+            Gfx.Place(normalSub.rectTransform, new Rect(0, 34, 240, 18)); Gfx.Place(hardSub.rectTransform, new Rect(0, 34, 240, 18));
+            normalSub.alignment = hardSub.alignment = TextAlignmentOptions.Top;
             Gfx.Place(note.rectTransform, new Rect(60, 142, w - 120, 44));
             float tw = 96, gap = 8, x0 = (w - (10 * tw + 9 * gap)) / 2;
             for (int i = 0; i < tiles.Count; i++)
@@ -90,9 +92,12 @@ namespace Etherion.Client
             {
                 bool on = t.g == Opp;
                 var line = t.box.transform.Find("Line").GetComponent<Image>();
-                line.color = on ? (t.g != null ? Theme.Group(t.g) : Theme.GoldHi) : Theme.LineGold;
-                line.pixelsPerUnitMultiplier = on ? .4f : 1;
-                t.box.color = on ? new Color(.14f, .13f, .1f, .96f) : new Color(.06f, .07f, .11f, .92f);
+                var gc = t.g != null ? Theme.Group(t.g) : Theme.GoldHi;
+                line.color = on ? gc : Theme.LineGold;
+                line.pixelsPerUnitMultiplier = 1;   // 고른 것도 가는 테(두꺼운 둥근 테가 타원처럼 보이던 것) — 판 색 · 깃발 크기로 고른 것을 보인다
+                t.box.color = on ? Color.Lerp(new Color(.1f, .1f, .12f, .96f), new Color(gc.r, gc.g, gc.b, .96f), .2f) : new Color(.06f, .07f, .11f, .92f);
+                t.emb.rectTransform.localScale = on ? new Vector3(1.08f, 1.08f, 1) : Vector3.one;
+                t.name.color = on ? Theme.GoldHi : Theme.Ink;
             }
             cancel.Style(false); go.Style(true);
         }

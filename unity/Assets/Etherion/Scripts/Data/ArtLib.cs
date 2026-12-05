@@ -34,6 +34,8 @@ namespace Etherion.Client
         // 6단계 Task 13: 판 이모티콘(img/ui/emote → sync.py가 PNG로) — 0부터
         public static Sprite Emote(int i) { return i < 0 ? null : Load("Art/emote/emote_" + (i + 1).ToString("00")); }
         public static Sprite Title() { return Load("Art/title/title_art_m"); }
+        // 카드 종류 그림표(유닛 투구 · 공격 칼 · 방어 방패 · 공용 칼+방패 · 계략 눈 · 아이템 보석) — Resources/Icons/kind_<type>
+        public static Sprite Kind(string type) { return string.IsNullOrEmpty(type) ? null : Load("Icons/kind_" + type); }
 
         // img/ui/ 기준 상대 경로(확장자 · ?v= 있어도 됨), 예 "pyre/pyre_back.png"
         public static Sprite Ui(string path)

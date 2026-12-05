@@ -53,7 +53,7 @@ namespace Etherion.Client
             bg = Gfx.Image(root, "Bg", ArtLib.Ui("menu/menu_bg"), Color.white);
             var shade = Gfx.Image(root, "Shade", null, new Color(.02f, .02f, .04f, .72f)); Gfx.Fill(shade.rectTransform);
             vaultHead = Gfx.Text(root, "VaultHead", Theme.Body, 18, Theme.GoldHi, TextAlignmentOptions.MidlineLeft);
-            vaultHead.text = "덱 보관함 <size=70%><color=#8a8577>단체마다 덱 하나</color></size>";
+            vaultHead.text = "덱 보관함";
             foreach (var kv in D.T.FACTIONS)
             {
                 var F = kv.Value;
@@ -64,6 +64,9 @@ namespace Etherion.Client
                 {
                     var box = Gfx.Image(root, "Deck" + g, Gfx.Rounded(), new Color(.06f, .07f, .11f, .92f));
                     Gfx.Outline(box.rectTransform, Theme.LineGold);
+                    // 고른 덱: 깃발 뒤 단체 빛(부드러운 원) + 왼쪽 단체 색 줄 — 두꺼운 테 대신
+                    var glow = Gfx.Image(box.rectTransform, "Glow", Gfx.SoftDot(), Color.white); glow.raycastTarget = false; glow.gameObject.SetActive(false);
+                    var acc = Gfx.Image(box.rectTransform, "Accent", Gfx.Rounded(), Color.white); acc.raycastTarget = false; acc.gameObject.SetActive(false);
                     var emb = Gfx.Image(box.rectTransform, "Emb", ArtLib.Emblem(g), Color.white, true);
                     var nm = Gfx.Text(box.rectTransform, "Name", Theme.Body, 15, Theme.Ink, TextAlignmentOptions.MidlineLeft);
                     var st = Gfx.Text(box.rectTransform, "State", Theme.Body, 12, Theme.Muted, TextAlignmentOptions.MidlineLeft);
@@ -222,6 +225,8 @@ namespace Etherion.Client
             Gfx.Place(t.box.rectTransform, a);
             float e = a.height - 8;
             Gfx.Place(t.emb.rectTransform, new Rect(6, 4, e, e));
+            Gfx.Place((RectTransform)t.box.transform.Find("Glow"), new Rect(6 - e * .3f, 4 - e * .3f, e * 1.6f, e * 1.6f));
+            Gfx.Place((RectTransform)t.box.transform.Find("Accent"), new Rect(1, 10, 3, a.height - 20));
             Gfx.Place(t.name.rectTransform, new Rect(e + 14, 4, a.width - e - 20, a.height * .5f - 2));
             Gfx.Place(t.state.rectTransform, new Rect(e + 14, a.height * .5f, a.width - e - 100, a.height * .5f - 4));
             Gfx.Place(t.bar.rectTransform, new Rect(a.width - 80, a.height * .5f + 6, 68, 6));
@@ -244,9 +249,13 @@ namespace Etherion.Client
             {
                 bool on = t.g == Group, own = LobbyData.Owns(Me, t.g);
                 var line = t.box.transform.Find("Line").GetComponent<Image>();
-                line.color = on ? Theme.Group(t.g) : Theme.LineGold;
-                line.pixelsPerUnitMultiplier = on ? .4f : 1;
-                t.box.color = on ? new Color(.14f, .13f, .1f, .96f) : own ? new Color(.06f, .07f, .11f, .92f) : new Color(.04f, .04f, .06f, .8f);
+                var gc = Theme.Group(t.g);
+                line.color = on ? new Color(gc.r, gc.g, gc.b, .75f) : Theme.LineGold;
+                line.pixelsPerUnitMultiplier = 1;   // 고른 덱도 가는 테(두꺼운 둥근 테가 타원처럼 보이던 것)
+                var glow = t.box.transform.Find("Glow").GetComponent<Image>(); glow.gameObject.SetActive(on); glow.color = new Color(gc.r, gc.g, gc.b, .55f);
+                var acc = t.box.transform.Find("Accent").GetComponent<Image>(); acc.gameObject.SetActive(on); acc.color = gc;
+                t.emb.rectTransform.localScale = on ? new Vector3(1.06f, 1.06f, 1) : Vector3.one;
+                t.box.color = on ? Color.Lerp(new Color(.1f, .1f, .12f, .96f), new Color(gc.r, gc.g, gc.b, .96f), .16f) : own ? new Color(.06f, .07f, .11f, .92f) : new Color(.04f, .04f, .06f, .8f);
                 t.name.color = own ? (on ? Theme.GoldHi : Theme.Ink) : Theme.Muted;
             }
         }
