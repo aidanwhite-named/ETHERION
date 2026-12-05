@@ -87,4 +87,4 @@
 ## 확인한 것
 
 - 두 기기 온라인 끝까지(로컬 서버): EditMode `OnlineTests`(서버 판 · 방 화면) · PlayMode `OnlineMatchTests`(로그인 → 방 → 판 화면 끝까지 → 방으로).
-- 빌드: `python3 tools/unity/build.py mac` → `unity/Builds/Mac/ETHERION.app` · 자체 검사 PASS 36/36(도구 칸 앞 코드). `build.py windows` → `unity/Builds/Windows/ETHERION.exe`.
+- 빌드: `python3 tools/unity/build.py mac` → `unity/Builds/Mac/ETHERION.app` · 자체 검사 PASS 36/36. `build.py windows` → `unity/Builds/Windows/ETHERION.exe`.
