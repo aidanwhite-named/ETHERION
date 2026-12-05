@@ -2,9 +2,10 @@
 # -*- coding: utf-8 -*-
 """ETHERION Unity 빌드 (tools/unity/build.py, 3단계 계획 Task 1 · "호스트 변경" 절 — 맥에서 짓는다)
 
-  python3 tools/unity/build.py android|mac|ios|ios-sim|windows|all [--zip]
+  python3 tools/unity/build.py android|mac|ios|ios-sim|windows|all [--zip] [--server]
 
 sync.py를 먼저 돌리고 Unity를 일괄 모드로 띄워 Etherion.EditorTools.Builder.Build<플랫폼>을 부른다.
+--server 를 주면 tools/desktop/server.txt 의 서버 주소를 Imported/Resources/server.txt 로 넣어 빌드한 뒤 지운다.
   android  unity/Builds/Android/ETHERION-unitytest-<git 짧은 해시>.apk   (IL2CPP · ARM64)
   mac      unity/Builds/Mac/ETHERION.app                                  (IL2CPP · Apple Silicon + Intel) → 자체 검사를 돌려 PASS가 아니면 실패
   ios      unity/Builds/iOS/Xcode                                         (기기 SDK Xcode 프로젝트 — 서명은 7단계)
@@ -111,10 +112,32 @@ def build_windows(z):
         zip_dir(os.path.dirname(out))
 
 
+def stage_server():
+    """tools/desktop/server.txt 의 http(s) 주소를 Imported/Resources/server.txt 로 임시 복사한다."""
+    src = os.path.join(ROOT, "tools", "desktop", "server.txt")
+    if not os.path.exists(src):
+        sys.exit("build: server.txt 없음 — " + src)
+    url = ""
+    with open(src, encoding="utf-8") as h:
+        for line in h:
+            l = line.strip()
+            if l.startswith("http://") or l.startswith("https://"):
+                url = l
+                break
+    if not url:
+        sys.exit("build: server.txt 에 http(s) 주소가 없다 — " + src)
+    dst = os.path.join(PROJ, "Assets", "Etherion", "Imported", "Resources", "server.txt")
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with open(dst, "w", encoding="utf-8") as h:
+        h.write(url + "\n")
+    print("build: 서버 주소 포함 → " + url, flush=True)
+    return dst
+
+
 def main(argv):
     if not argv:
         sys.exit(__doc__)
-    what, z = argv[0], "--zip" in argv
+    what, z, srv = argv[0], "--zip" in argv, "--server" in argv
     r = subprocess.run([sys.executable, os.path.join(HERE, "sync.py")])
     if r.returncode != 0:
         sys.exit("build: sync 실패")
@@ -124,8 +147,15 @@ def main(argv):
     }
     if what not in steps:
         sys.exit(__doc__)
-    for f in steps[what]:
-        f(z)
+    staged = stage_server() if srv else None
+    try:
+        for f in steps[what]:
+            f(z)
+    finally:
+        if staged:
+            for p in (staged, staged + ".meta"):
+                if os.path.exists(p):
+                    os.remove(p)
     print("build: 끝 — " + what)
 
 
