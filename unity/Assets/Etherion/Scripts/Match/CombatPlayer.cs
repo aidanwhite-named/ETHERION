@@ -16,13 +16,13 @@ namespace Etherion.Client
     //   다 끝나면 session.CombatDone() 뒤 Finished. 시간은 Tick(dt)이 쥔다(시험은 큰 dt로).
     public sealed class CombatPlayer
     {
-        readonly MatchSession session;
+        readonly IMatchSession session;
         readonly BoardView board;
         readonly Tweens tw = new Tweens();
         readonly Motions mo;
         readonly Action render;
 
-        CombatRun run;
+        ICombat run;
         int idx;
         double wait;
         bool casting;
@@ -33,20 +33,20 @@ namespace Etherion.Client
         public bool WaitingCoin { get; private set; }
         public int StepsPlayed { get; private set; }
         public Step LastStep { get; private set; }
-        public event Action<CombatRun, FxCoin> Clash;
+        public event Action<ICombat, FxCoin> Clash;
         public event Action<FxSpellCoin> SpellCoin;
         public Func<CoinAsk, bool> Script;   // 6단계 Task 8 다시보기: 남은 내 물음을 기록대로 답한다(없으면 "아니요")
         FxCoin waitClash;
         public event Action Finished;
 
         // render: 지금 판(View 또는 session.M)을 다시 그리는 일 — 화면은 PrepInput.Refresh
-        public CombatPlayer(MatchSession session, BoardView board, Action render)
+        public CombatPlayer(IMatchSession session, BoardView board, Action render)
         {
             this.session = session; this.board = board; this.render = render;
             mo = new Motions(board, tw);
         }
 
-        public void Play(CombatRun r)
+        public void Play(ICombat r)
         {
             run = r; idx = 0; wait = 0; casting = false; spellRun = 0; StepsPlayed = 0; LastStep = null; waitClash = null;
             View = session.M.CloneLive(() => .5);

@@ -15,7 +15,7 @@ namespace Etherion.Client
     public sealed class PrepInput : MonoBehaviour
     {
         BoardView board;
-        MatchSession session;
+        IMatchSession session;
         FocusPanel focus;
         ToastView toast;
         AskModal ask;
@@ -50,7 +50,7 @@ namespace Etherion.Client
 
         float now;   // 시험이 Tick으로 돌리는 시계(초)
 
-        public static PrepInput Attach(BoardView board, MatchSession session)
+        public static PrepInput Attach(BoardView board, IMatchSession session)
         {
             var pi = board.gameObject.AddComponent<PrepInput>();
             pi.board = board; pi.session = session;
@@ -60,7 +60,7 @@ namespace Etherion.Client
             return pi;
         }
 
-        public void Rebind(MatchSession s) { session = s; Selected = Sel.None; InspectUid = -1; PeekId = null; press = null; dragging = false; backs.Clear(); ask.Close(); Refresh(); }
+        public void Rebind(IMatchSession s) { session = s; Selected = Sel.None; InspectUid = -1; PeekId = null; press = null; dragging = false; backs.Clear(); ask.Close(); Refresh(); }
 
         Match M { get { return session.M; } }
         int Me { get { return Math.Max(0, session.Me); } }

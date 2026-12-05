@@ -912,6 +912,63 @@ namespace Etherion.EditorTools
                 });
         }
 
+        // 6단계 Task 10: 온라인 대전 방 — 방 목록 · 방 만들기 창 · 방(두 자리 · 깃발 · 채팅) · 빠른 입장 창. 서버 대신 정해 둔 답을 주는 운반
+        sealed class RoomCanned : ITransport
+        {
+            public JObject List, Room;
+            public System.Threading.Tasks.Task<(int, string)> Send(string method, string url, string body, string token)
+            {
+                if (!url.EndsWith("/api/room")) return System.Threading.Tasks.Task.FromResult((200, "{\"ok\":true}"));
+                var a = (string)JObject.Parse(body)["a"];
+                if (a == "poll") return System.Threading.Tasks.Task.FromResult((200, "{\"ok\":false}"));   // 소식은 오지 않는다(찍은 뒤 나가면 멈춘다)
+                if (a == "list") return System.Threading.Tasks.Task.FromResult((200, List.ToString()));
+                if (a == "quick") return System.Threading.Tasks.Task.FromResult((200, "{\"ok\":true,\"none\":true}"));
+                return System.Threading.Tasks.Task.FromResult((200, new JObject { ["ok"] = true, ["room"] = Room }.ToString()));
+            }
+        }
+        public static void CaptureRooms()
+        {
+            string dir = OutDir(); var D = DataBundle.Shared;
+            var g = D.Manifest.groups;
+            var deck = new JObject(); foreach (var kv in D.STARTER_DECKS[g[1]]) deck[kv.Key] = kv.Value;
+            var deck0 = new JObject(); foreach (var kv in D.STARTER_DECKS[g[0]]) deck0[kv.Key] = kv.Value;
+            var me = JObject.FromObject(new { id = "가람", gold = 12840, group = g[1], stats = new { w = 41, l = 23 } });
+            me["owned"] = new JObject { [g[0]] = true, [g[1]] = true, [g[5]] = true };
+            me["decks"] = new JObject { [g[1]] = new JObject { ["name"] = "용숨 불꽃 덱", ["cards"] = deck }, [g[0]] = new JObject { ["name"] = "기본 덱", ["cards"] = deck0 } };
+            long now = ShopData.NowMs;
+            JObject R(string id, string title, string host, int n, string st, bool lk, bool sf, string flag) { return new JObject { ["id"] = id, ["title"] = title, ["host"] = new JObject { ["id"] = host, ["lv"] = 9 + title.Length % 7 * 3 }, ["n"] = n, ["max"] = 2, ["status"] = st, ["lock"] = lk, ["showFlag"] = sf, ["flag"] = sf ? flag : null }; }
+            var list = new JObject { ["ok"] = true, ["total"] = 5, ["rooms"] = new JArray(
+                R("r1", "아무나 한 판", "바람결", 1, "wait", false, true, g[2]),
+                R("r2", "친구만 (비번)", "달빛", 1, "wait", true, true, g[3]),
+                R("r3", "덱 점수 S 환영", "모래바람", 1, "wait", false, false, null),
+                R("r4", "결승 연습", "새벽별", 2, "play", false, true, g[4]),
+                R("r5", "초보 환영합니다", "은하수", 2, "wait", false, true, g[6])) };
+            var room = new JObject
+            {
+                ["id"] = "r9", ["title"] = "유니티판 첫 방", ["lock"] = false, ["showFlag"] = true, ["status"] = "wait", ["host"] = "가람", ["ver"] = 7, ["max"] = 2, ["match"] = null,
+                ["members"] = new JArray(
+                    new JObject { ["id"] = "가람", ["lv"] = 14, ["w"] = 41, ["l"] = 23, ["admin"] = false, ["guest"] = false, ["ready"] = true, ["inGame"] = false, ["host"] = true, ["flag"] = g[1], ["score"] = Grades.DeckScore(D, D.STARTER_DECKS[g[1]]).total + 40 },
+                    new JObject { ["id"] = "하늘빛", ["lv"] = 12, ["w"] = 30, ["l"] = 28, ["admin"] = false, ["guest"] = false, ["ready"] = false, ["inGame"] = false, ["host"] = false, ["flag"] = g[4], ["score"] = Grades.DeckScore(D, D.STARTER_DECKS[g[4]]).total - 30 }),
+                ["chat"] = new JArray(
+                    new JObject { ["n"] = 1, ["from"] = "", ["text"] = "하늘빛님이 들어왔습니다.", ["at"] = now - 90000 },
+                    new JObject { ["n"] = 2, ["from"] = "하늘빛", ["text"] = "안녕하세요! 한 판 부탁드려요", ["at"] = now - 60000 },
+                    new JObject { ["n"] = 3, ["from"] = "가람", ["text"] = "좋아요, 준비되면 눌러 주세요", ["at"] = now - 30000 }),
+            };
+            Net N() { var n = new Net(new RoomCanned { List = list, Room = room }, "http://gallery"); n.Apply(new JObject { ["me"] = me.DeepClone() }, true); return n; }
+            var size = new Vector2(1600, 720);
+            RoomScreen Make(RectTransform root)
+            {
+                var net = N();
+                var t = new RoomScreen(root, D); t.Show(size, net, g[1]);
+                var b = new TopBar(root); b.Current = "lobby"; b.Show(size, net.Me, "온라인 대전", true);
+                return t;
+            }
+            Shot(Path.Combine(dir, "menu_rooms.png"), 1600, 720, root => Make(root));
+            Shot(Path.Combine(dir, "menu_rooms_create.png"), 1600, 720, root => { var t = Make(root); t.Press("create"); t.SetText("title", "유니티판 첫 방"); t.Draw(); });
+            Shot(Path.Combine(dir, "menu_rooms_none.png"), 1600, 720, root => { var t = Make(root); t.Press("quick"); });
+            Shot(Path.Combine(dir, "menu_room.png"), 1600, 720, root => { var t = Make(root); t.Press("create"); t.SetText("title", "유니티판 첫 방"); t.Press("w:ok"); });
+        }
+
         static void Shot(string outPath, int W, int H, System.Action<RectTransform> fill)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

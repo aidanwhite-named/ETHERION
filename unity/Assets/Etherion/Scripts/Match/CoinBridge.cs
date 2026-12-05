@@ -12,43 +12,53 @@ namespace Etherion.Client
     //   컴퓨터 쪽은 MatchSession이 이미 답했다(AiWantsReflip) — CombatRun.Flips에서 읽는다.
     public sealed class CoinBridge : ICoinHost
     {
-        readonly MatchSession s;
-        readonly CombatRun run;
+        readonly IMatchSession s;
+        readonly ICombat run;
         readonly int n;
         readonly int[] uid = new int[2];
         public readonly CoinSideIn[] Sides = new CoinSideIn[2];
 
         // script(6단계 Task 8 다시보기): 내 물음도 기록대로 먼저 답하고, 두 쪽 모두 컴퓨터처럼(창이 고른 것을 보여 주기만) 연다
-        public CoinBridge(MatchSession s, CombatRun run, FxCoin c, System.Func<CoinAsk, bool> script = null)
+        public CoinBridge(IMatchSession s, ICombat run, FxCoin c, System.Func<CoinAsk, bool> script = null)
         {
             this.s = s; this.run = run; n = c.n;
             if (script != null) while (MineHere) s.AnswerCoin(script(run.Pending));
             uid[0] = c.a; uid[1] = c.d;
+            var sides = BuildSides(s, run, c, script != null);
+            Sides[0] = sides[0]; Sides[1] = sides[1];
+        }
+
+        // 창에 보일 두 쪽(다시 던지기 전 면). scripted = 다시보기(두 쪽 모두 컴퓨터처럼)
+        public static CoinSideIn[] BuildSides(IMatchSession s, ICombat run, FxCoin c, bool scripted)
+        {
             var m = s.M;
+            var outs = new CoinSideIn[2];
             for (int i = 0; i < 2; i++)
             {
                 string who = i == 0 ? "a" : "d";
                 int p = i == 0 ? c.pa : c.pd;
+                int u0 = i == 0 ? c.a : c.d;
                 var coins = (i == 0 ? c.coinsA : c.coinsD) ?? new List<ClashCoin>();
                 var groups = Engine.CoinGroups(null, coins);
-                // 이미 들어간 다시 던지기(컴퓨터가 먼저 답한 공격 쪽 등)는 손해였던 면으로 되돌려 보인다 — 창이 다시 던지는 모습을 보인다
+                // 이미 들어간 다시 던지기(컴퓨터가 먼저 답한 공격 쪽 · 먼저 온 상대 결정 등)는 손해였던 면으로 되돌려 보인다 — 창이 다시 던지는 모습을 보인다
                 foreach (var f in run.Flips)
-                    if (f.n == n && f.uid == uid[i])
+                    if (f.n == c.n && f.uid == u0)
                     {
                         var o = groups.FirstOrDefault(x => x.g == f.idx);
                         if (o != null) o.heads = MatchFlow.CoinNeg(o, who);
                     }
                 var P = p >= 0 && p < m.players.Length ? m.players[p] : null;
-                CardInst u; m.reg.TryGetValue(uid[i], out u);
+                CardInst u; m.reg.TryGetValue(u0, out u);
                 var c0 = coins.Count > 0 ? coins[0] : null;
-                Sides[i] = new CoinSideIn
+                outs[i] = new CoinSideIn
                 {
-                    who = who, p = p, human = script == null && p == s.Me, kept = i == 1 && c.keptD && coins.Count > 0,
+                    who = who, p = p, human = !scripted && p == s.Me, kept = i == 1 && c.keptD && coins.Count > 0,
                     name = P != null ? P.name : "", unit = u != null && m.D.CARDS.ContainsKey(u.id) ? m.D.CARDS[u.id].name : "",
                     groups = groups, canReflip = MatchFlow.CanReflip(m, p), ether = P != null ? MatchFlow.Ether(m, P) : 0,
                     clean = c0 != null && c0.clean, fate = c0 != null && c0.fate, jam = c0 != null && c0.jam, coinP = m.D.RULES.coinP,
                 };
             }
+            return outs;
         }
 
         bool MineHere { get { return run.Pending != null && run.PendingPlayer == s.Me && run.Pending.n == n; } }

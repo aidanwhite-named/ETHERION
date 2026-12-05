@@ -17,7 +17,7 @@ namespace Etherion.Client
     //     첫 ApplyNextAiAct에서 M이 그 컴퓨터 차례가 끝난 판으로 바뀐다. 화면은 자기가 보던 판에서 수 목록(LastAiAct)을 따라 연출한다.
     //   코인 다시 던지기: 사람 쪽(me)은 Combat.Pending을 보고 AnswerCoin. 컴퓨터 쪽은 aiReflips가 참이면 MatchFlow.AiWantsReflip으로 곧바로 답한다
     //     (웹판 coinClash와 같다 — 컴퓨터전 화면에서 컴퓨터도 다시 던진다). 거짓이면 묻지 않는다(Headless와 같다 — 시험용).
-    public sealed class MatchSession
+    public sealed class MatchSession : IMatchSession
     {
         readonly MatchDriver driver;
         readonly IMoveSource[] ai = new IMoveSource[2];
@@ -38,7 +38,9 @@ namespace Etherion.Client
         public DriverNeed Need { get { return driver.Need; } }
         public bool AiThinking { get; private set; }
         public bool Paused { get; private set; }
-        public CombatRun Combat { get; private set; }
+        public CombatRun Run { get; private set; }
+        LocalCombat combat;
+        public ICombat Combat { get { return combat; } }
         // 컴퓨터가 정한 수 중 아직 꺼내지 않은 것(없으면 null). LastAiAct = 방금 꺼낸 수
         public IReadOnlyCollection<VlogEntry> PendingAiActs { get { return aiQueue; } }
         public VlogEntry LastAiAct { get; private set; }
@@ -46,7 +48,7 @@ namespace Etherion.Client
 
         public event Action Changed;
         public event Action AiReady;
-        public event Action<CombatRun> CombatStarted;
+        public event Action<ICombat> CombatStarted;
         public event Action Over;
         public event Action<Exception> Failed;
 
@@ -69,7 +71,7 @@ namespace Etherion.Client
             Next();
         }
 
-        bool Mine(NeedKind k) { var n = Need; return Me >= 0 && n.kind == k && n.who == Me && Combat == null; }
+        bool Mine(NeedKind k) { var n = Need; return Me >= 0 && n.kind == k && n.who == Me && Run == null; }
 
         // 사람의 준비 수: 지금이 내 준비일 때만 부르고 결과를 돌려준다(거짓이면 판은 그대로 — Core의 Act*가 거절한 것)
         public bool Act(Func<Match, Player, bool> act)
@@ -102,7 +104,7 @@ namespace Etherion.Client
             if (M.phase == "over") return;
             MatchFlow.Surrender(M, Me >= 0 ? Me : 0);
             Drop();
-            Combat = null;
+            Run = null; combat = null;
             Fire(Changed);
             Next();
         }
@@ -110,8 +112,8 @@ namespace Etherion.Client
         // 지금 사람 쪽 코인 물음에 답한다. 그 뒤 컴퓨터 쪽 물음은 곧바로 답하고, 화면은 Combat.Steps를 다시 읽는다
         public void AnswerCoin(bool reflip)
         {
-            if (Combat == null || Combat.Pending == null || Combat.PendingPlayer != Me) throw new InvalidOperationException("MatchSession.AnswerCoin: no coin question for me");
-            Combat.Answer(reflip);
+            if (Run == null || Run.Pending == null || Run.PendingPlayer != Me) throw new InvalidOperationException("MatchSession.AnswerCoin: no coin question for me");
+            Run.Answer(reflip);
             AnswerAiCoins();
             Fire(Changed);
         }
@@ -119,10 +121,10 @@ namespace Etherion.Client
         // 화면이 전투 재생을 마쳤다
         public void CombatDone()
         {
-            if (Combat == null) throw new InvalidOperationException("MatchSession.CombatDone: no combat");
-            if (Combat.Pending != null) throw new InvalidOperationException("MatchSession.CombatDone: a coin question is pending");
-            Combat.Finish();
-            Combat = null;
+            if (Run == null) throw new InvalidOperationException("MatchSession.CombatDone: no combat");
+            if (Run.Pending != null) throw new InvalidOperationException("MatchSession.CombatDone: a coin question is pending");
+            Run.Finish();
+            Run = null; combat = null;
             Fire(Changed);
             Next();
         }
@@ -176,7 +178,7 @@ namespace Etherion.Client
         // 다음 할 일: 사람 차례면 기다리고, 컴퓨터 차례면 생각을 띄우고, 전투면 CombatRun을 시작한다
         void Next()
         {
-            if (Error != null || Combat != null || AiThinking || aiQueue != null || held != null) return;
+            if (Error != null || Run != null || AiThinking || aiQueue != null || held != null) return;
             var n = Need;
             switch (n.kind)
             {
@@ -184,9 +186,10 @@ namespace Etherion.Client
                     if (!overSent) { overSent = true; Fire(Over); }
                     return;
                 case NeedKind.Combat:
-                    Combat = driver.BeginCombat(Asks(0), Asks(1));
+                    Run = driver.BeginCombat(Asks(0), Asks(1));
+                    combat = new LocalCombat(Run);
                     AnswerAiCoins();
-                    var c = Combat;
+                    var c = combat;
                     if (CombatStarted != null) CombatStarted(c);
                     return;
                 default:
@@ -201,8 +204,8 @@ namespace Etherion.Client
 
         void AnswerAiCoins()
         {
-            while (Combat.Pending != null && Combat.PendingPlayer != Me)
-                Combat.Answer(MatchFlow.AiWantsReflip(M, Combat.PendingP, Combat.Pending));
+            while (Run.Pending != null && Run.PendingPlayer != Me)
+                Run.Answer(MatchFlow.AiWantsReflip(M, Run.PendingP, Run.Pending));
         }
 
         void Think(DriverNeed n)

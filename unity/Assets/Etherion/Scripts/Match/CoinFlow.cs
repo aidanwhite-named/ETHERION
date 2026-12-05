@@ -47,13 +47,22 @@ namespace Etherion.Client
         int CpuPick(int side, out bool heads);
     }
 
+    // 6단계 Task 10: 서버가 갖는 온라인 판 — 사람이 아닌 쪽은 상대 기기(결정이 나중에 온다), 내 다시 던지기 결과는 서버가 정한다(나중에 온다)
+    public interface IRemoteCoins
+    {
+        // 상대 쪽의 결정이 왔나: gi = 다시 던진 동전 번호(−1 = 넘어감) · heads = 결과 면
+        bool RemoteKnown(int side, out int gi, out bool heads);
+        // 사람이 gi번째 동전을 다시 굴렸다 → 결과 면(못 던지면 null — 넘어가기)
+        void BeginReflip(int side, int gi, Action<bool?> done);
+    }
+
     public sealed class CoinSide
     {
         public CoinSideIn In;
         public int index;             // 0 = 공격 · 1 = 방어
         public List<CoinGroup> groups;
         public List<CoinView> coins;
-        public bool stopped, landed, hide, decided, reflipped, deciding;
+        public bool stopped, landed, hide, decided, reflipped, deciding, asking;
         public int pick = -1;
         public HashSet<int> canFlip = new HashSet<int>();
         public string res = "", hint = "", cpuState = "";
@@ -72,6 +81,7 @@ namespace Etherion.Client
         public static readonly Dictionary<string, string> StatKo = new Dictionary<string, string> { { "a", "공격" }, { "d", "방어" }, { "h", "체력" } };
 
         readonly ICoinHost host;
+        readonly IRemoteCoins remote;
         readonly double k;
         readonly Func<double> rand;
         bool auto, noFlip, finished;
@@ -97,7 +107,7 @@ namespace Etherion.Client
 
         public CoinFlow(CoinSideIn a, CoinSideIn d, int me, ICoinHost host, double k = 1, bool auto = false, bool noFlip = false, Func<double> rand = null)
         {
-            this.host = host; this.k = k <= 0 ? 1 : k; this.auto = auto; this.noFlip = noFlip;
+            this.host = host; remote = host as IRemoteCoins; this.k = k <= 0 ? 1 : k; this.auto = auto; this.noFlip = noFlip;
             var rnd = new Random(); this.rand = rand ?? (() => rnd.NextDouble());
             Sides = new[] { Make(a, 0), Make(d, 1) };
             Sides[1].In.kept = d.kept && d.groups.Count > 0;
@@ -239,7 +249,7 @@ namespace Etherion.Client
             {
                 if (sd.In.kept) continue;
                 var tails = Tails(sd);
-                if (sd.hide) continue;   // 가린 컴퓨터 쪽은 드러낼 때 판에서 읽는다(사람이 정한 뒤 판이 답했다)
+                if (sd.hide && remote == null) continue;   // 가린 컴퓨터 쪽은 드러낼 때 판에서 읽는다(사람이 정한 뒤 판이 답했다)
                 if (tails.Count == 0 || !sd.In.canReflip || (noFlip && sd.Human))
                 {
                     if (sd.Human) sd.hint = "";
@@ -256,6 +266,13 @@ namespace Etherion.Client
                         : negs == 0 ? "뒷면 코인을" : negs == tails.Count ? "앞면이 나온 − 코인을" : "뒷면 + 코인 · 앞면 − 코인을";
                     sd.hint = what + " 에테르 1로 다시 굴릴 수 있습니다" + (tails.Count > 1 ? ". 굴릴 코인은 눌러서 바꿉니다" : "") + " (남은 에테르 " + sd.In.ether + " · 한 번)";
                     sd.buttons = true;
+                }
+                else if (remote != null)
+                {
+                    // 상대 기기의 결정을 기다린다(다시 굴린 결과도 그쪽에서 정해 온다) — 가린 창은 아무 말 없이
+                    pending.Add(sd);
+                    if (!sd.hide) sd.hint = sd.In.name + "이(가) 다시 굴릴지 정하는 중…";
+                    WaitRemote(sd);
                 }
                 else
                 {
@@ -283,8 +300,11 @@ namespace Etherion.Client
         {
             if (!sd.hide) return 0;
             sd.hide = false;
-            bool heads; int g = host.CpuPick(sd.index, out heads);
-            if (g >= 0 && g < sd.groups.Count) { sd.groups[g].heads = heads; sd.reflipped = true; }
+            if (remote == null)
+            {
+                bool heads; int g = host.CpuPick(sd.index, out heads);
+                if (g >= 0 && g < sd.groups.Count) { sd.groups[g].heads = heads; sd.reflipped = true; }
+            }
             for (int i = 0; i < sd.coins.Count; i++) { var c = sd.coins[i]; c.heads = sd.groups[i].heads; c.anim = CoinAnim.Land; c.animAt = Now; c.animDur = 620 * k; }
             Later(640 * k, () =>
             {
@@ -318,7 +338,7 @@ namespace Etherion.Client
 
         void SkipSide(CoinSide sd)
         {
-            if (!sd.Human || !left.Contains(sd.index) || sd.decided) return;
+            if (!sd.Human || !left.Contains(sd.index) || sd.decided || sd.asking) return;
             sd.decided = true; sd.deciding = false; sd.decision = false;
             sd.canFlip.Clear(); sd.pick = -1; sd.buttons = false; sd.hint = ""; sd.sandAt = -1;
             host.Skip(sd.index);
@@ -328,8 +348,16 @@ namespace Etherion.Client
         void DoFlip(CoinSide sd, int i, bool? forced = null)
         {
             if (!left.Contains(sd.index) || sd.decided || i < 0 || i >= sd.groups.Count) return;
+            if (sd.Human && remote != null && forced == null)
+            {
+                // 다시 던진 결과는 서버가 정한다 — 물어보고 받은 면으로 돌린다(못 던지는 코인이면 넘어가기)
+                if (sd.asking) return;
+                sd.asking = true; sd.buttons = false; sd.hint = "에테르 1 — 다시 던지는 중…";
+                remote.BeginReflip(sd.index, i, h => { sd.asking = false; if (finished) return; if (h == null) SkipSide(sd); else DoFlip(sd, i, h); });
+                return;
+            }
             sd.decided = true; sd.deciding = false; sd.sandAt = -1;
-            bool heads = sd.Human ? host.Reflip(sd.index, i) : forced.Value;
+            bool heads = forced.HasValue ? forced.Value : host.Reflip(sd.index, i);
             if (sd.Human) sd.decision = true;
             sd.canFlip.Clear(); sd.pick = -1; sd.buttons = false;
             var o = sd.groups[i]; o.heads = heads; sd.reflipped = true;
@@ -352,6 +380,28 @@ namespace Etherion.Client
                     Emit((good ? "slam:" : "hit:") + sd.index);
                     Done(sd, null);
                 });
+            });
+        }
+
+        // 상대 기기의 결정이 올 때까지 120ms마다 본다
+        void WaitRemote(CoinSide sd)
+        {
+            Later(120, () =>
+            {
+                if (finished || sd.decided) return;
+                int gi; bool heads;
+                if (!remote.RemoteKnown(sd.index, out gi, out heads)) { WaitRemote(sd); return; }
+                if (gi >= 0 && gi < sd.groups.Count)
+                {
+                    if (sd.hide)
+                    {
+                        // 가린 상대는 조용히 다시 던진다(결과와 에테르는 창을 열 때 보인다)
+                        sd.decided = true; sd.groups[gi].heads = heads; sd.reflipped = true;
+                        Done(sd, 900);
+                    }
+                    else DoFlip(sd, gi, heads);
+                }
+                else { sd.decided = true; sd.hint = ""; Done(sd, 900); }
             });
         }
 
